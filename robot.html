@@ -32,7 +32,11 @@ if(!window.speechSynthesis){
     align-items:center;justify-content:center;flex-direction:column}
   #face.on{display:flex}
   #face svg{width:min(92vw,92vh);height:auto}
-  #faceExit{position:fixed;top:10px;left:10px;z-index:91;background:#ffffff22;font-size:16px;padding:8px 12px}
+  #faceExit{position:fixed;top:10px;right:10px;z-index:91;background:#ffffff22;font-size:18px;padding:10px 16px}
+  #faceTalk{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:91;font-size:24px;padding:16px 34px;border-radius:40px;background:#2f855a;box-shadow:0 4px 14px #0006}
+  #faceTalk.on{background:#c53030}
+  #video{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01}
+  body.showcam #video{position:static;width:100%;max-width:400px;height:auto;opacity:1}
   #faceStatus{color:#9fc3e8;font-size:20px;margin-top:6px;min-height:26px}
   .games button{background:#6b46c1}
   #settingsBox{display:none}
@@ -42,7 +46,7 @@ if(!window.speechSynthesis){
 <body>
 <div id="sleep" onclick="wake(true)"><div style="font-size:60px">😴</div><div id="sleepText">הרובוט ישן – לגעת במסך או לעמוד מול המצלמה כדי להעיר</div></div>
 <div id="face" onclick="faceTap()">
-  <button id="faceExit" onclick="event.stopPropagation();faceMode(false)">✕ יציאה</button>
+  <button id="faceExit" onclick="event.stopPropagation();faceMode(false)">☰ תפריט</button>
   <svg viewBox="0 0 400 300">
     <g id="eyes">
       <g id="eyeL"><ellipse cx="130" cy="120" rx="48" ry="58" fill="#fff"/><circle id="pupL" cx="130" cy="125" r="22" fill="#10233d"/><circle id="shineL" cx="138" cy="115" r="7" fill="#fff"/></g>
@@ -52,8 +56,12 @@ if(!window.speechSynthesis){
     <path id="mouth" d="M150 220 Q200 250 250 220" stroke="#fff" stroke-width="10" fill="#ffffff00" stroke-linecap="round"/>
   </svg>
   <div id="faceStatus"></div>
+  <button id="faceTalk" onclick="event.stopPropagation();toggleTalk()">🎤 התחל שיחה</button>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 24</h1>
+<button class="green" style="font-size:20px" onclick="faceMode(true)">🤖 חזרה לרובוט</button>
+<button onclick="document.body.classList.toggle('showcam')">📷 הצג/הסתר מצלמה</button>
+<button onclick="clearSavedLog()">🗑 מחק היסטוריית שיחות</button>
+<h1>🤖 הרובוט המשפחתי – גרסה 25</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -208,7 +216,8 @@ function savePeople(){
 
 // ---------- start: camera + microphone (asked once) ----------
 async function start(){
-  loadSettings(); savePeople(); showUsage();
+  loadSettings(); savePeople(); showUsage(); loadSavedLog();
+  if(getKeys().length) faceMode(true);
   status("טוען את זיהוי הפנים (פעם ראשונה זה לוקח רגע)...");
   const url = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
   await faceapi.nets.tinyFaceDetector.loadFromUri(url);
@@ -588,7 +597,7 @@ async function heard(chs, rate){
     if(!spokenUpTo && !left) queueSay(text);
     endSpeechQueue();
     addLog("me", (p ? p.name : "?") + ": " + said);
-    if(p){ p.history.push({role:"user",text:said},{role:"model",text}); p.history = p.history.slice(-20); addDayLog(p, said, text); savePeople(); }
+    if(p){ p.history.push({role:"user",text:said},{role:"model",text}); p.history = p.history.slice(-20); savePeople(); } addDayLog(p, said, text);
     addLog("bot", botName() + ": " + text);
   }catch(e){
     if(queueOpen) endSpeechQueue();
@@ -807,9 +816,10 @@ function liveTurnDone(){
     })();
     return;
   }
+  if(said || answer) addDayLog(p, said || "(לא נקלט)", answer);
   if(p && said){
     p.history.push({role:"user",text:said},{role:"model",text:answer}); p.history = p.history.slice(-20);
-    addDayLog(p, said, answer); savePeople();
+    savePeople();
     rememberInBackground(p, said, answer);
   }
   // a different person is now in front of the robot – start a fresh conversation with the right memory
@@ -990,6 +1000,7 @@ function drawFace(){
   const o = mouthOpen * 45;
   mouth.setAttribute("d", o > 3 ? `M150 215 Q200 ${235 + o} 250 215 Q200 ${215 + o*0.3} 150 215` : "M150 220 Q200 250 250 220");
   mouth.setAttribute("fill", o > 3 ? "#5a1a2a" : "#ffffff00");
+  faceTalk.textContent = talking ? "⏹ עצור שיחה" : "🎤 התחל שיחה"; faceTalk.classList.toggle("on", talking);
   faceStatus.textContent = sleeping ? "😴" : (!talking ? "לגעת במסך כדי לדבר איתי" : (livePlaying() ? "" : "🎤 " + "▮".repeat(Math.min(10, Math.round(micLevel * 200)))));
 }
 requestAnimationFrame(drawFace);
@@ -1064,19 +1075,19 @@ setInterval(() => {
 
 // ---------- daily summary for parents ----------
 function addDayLog(p, said, answer){
-  p.day = p.day || [];
-  p.day.push({d: todayStr(), t: new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"}), u: said, b: (answer||"").slice(0,300)});
-  p.day = p.day.filter(x => x.d === todayStr()).slice(-150);
+  try{
+    const all = JSON.parse(localStorage.getItem("daylog") || "[]").filter(x => x.d === todayStr());
+    all.push({d: todayStr(), t: new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"}),
+              w: p ? p.name + (personAge(p) ? " (גיל " + personAge(p) + ")" : "") : "לא מזוהה", u: said, b: (answer||"").slice(0,300)});
+    localStorage.setItem("daylog", JSON.stringify(all.slice(-300)));
+  }catch(e){}
 }
 async function parentSummary(){
   if(!askPin()) { alert("קוד לא נכון"); return; }
   summaryBox.style.display = "block";
-  const parts = people.map(p => {
-    const today = (p.day || []).filter(x => x.d === todayStr());
-    if(!today.length) return "";
-    return "=== " + p.name + (personAge(p) ? " (גיל " + personAge(p) + ")" : "") + " ===\n" +
-      today.map(x => x.t + " " + p.name + ": " + x.u + "\nרובוט: " + x.b).join("\n");
-  }).filter(Boolean);
+  let today = [];
+  try{ today = JSON.parse(localStorage.getItem("daylog") || "[]").filter(x => x.d === todayStr()); }catch(e){}
+  const parts = today.length ? [today.map(x => x.t + " " + x.w + ": " + x.u + "\nרובוט: " + x.b).join("\n")] : [];
   if(!parts.length){ summary.textContent = "היום עוד לא היו שיחות."; return; }
   summary.textContent = "⏳ מכין סיכום...";
   try{
@@ -1109,10 +1120,27 @@ async function copyReport(){
 }
 
 // ---------- buttons ----------
-function addLog(cls, text){
+function addLog(cls, text, noSave){
   const d = document.createElement("div"); d.className = cls; d.textContent = text;
   log.appendChild(d); log.scrollTop = log.scrollHeight;
+  if(noSave) return;
+  try{
+    const all = JSON.parse(localStorage.getItem("convlog") || "[]");
+    all.push({d: new Date().toLocaleDateString("he-IL"), t: new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"}), c: cls, x: text});
+    localStorage.setItem("convlog", JSON.stringify(all.slice(-600)));
+  }catch(e){}
 }
+function loadSavedLog(){        // show earlier conversations after the app was closed
+  try{
+    const all = JSON.parse(localStorage.getItem("convlog") || "[]").slice(-200);
+    let lastDay = "";
+    for(const r of all){
+      if(r.d !== lastDay){ lastDay = r.d; const h = document.createElement("div"); h.style.cssText = "text-align:center;color:#888;margin:10px 0;font-size:15px"; h.textContent = "— " + r.d + " —"; log.appendChild(h); }
+      addLog(r.c, r.t + "  " + r.x, true);
+    }
+  }catch(e){}
+}
+function clearSavedLog(){ if(askPin() && confirm("למחוק את כל היסטוריית השיחות?")){ localStorage.removeItem("convlog"); log.innerHTML = ""; } }
 function toggleTalk(greeting){
   if(!curKey()){ alert("קודם צריך להדביק מפתח וללחוץ 'שמור הגדרות'"); settingsBox.style.display = "block"; return; }
   talking = !talking;
@@ -1121,7 +1149,7 @@ function toggleTalk(greeting){
     if(audioCtx) audioCtx.resume(); calib = []; lastActivity = Date.now();
     if(!playCtx) playCtx = new AudioContext(); playCtx.resume();   // unlock the speaker (phones need a button press)
     liveFailed = false; liveRetries = 0;
-    if(window.innerWidth < 800) faceMode(true);      // phone: show the robot face
+    faceMode(true);      // show the robot face
     if(isLive()) liveConnect(typeof greeting === "string" ? greeting : undefined); else status("🎧 מקשיב... (דבר רגיל, ובסוף עצור לשנייה)");
   }
   else { speechSynthesis.cancel(); recording = false; liveClose(); status("עצרתי"); }
