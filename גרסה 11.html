@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>הרובוט המשפחתי – גרסה 6 (Gemini)</title>
+<script>
+// Some phone apps (WebView) have no built-in voice. Make that safe instead of crashing.
+if(!window.speechSynthesis){
+  window.speechSynthesis = {speak(u){ setTimeout(()=>{ u.onend && u.onend(); }, 0); }, cancel(){}, getVoices(){ return []; }, onvoiceschanged:null};
+  window.SpeechSynthesisUtterance = function(t){ this.text = t; };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+<style>
+  body{font-family:Arial,sans-serif;background:#f4f6f8;margin:0;padding:20px;color:#222}
+  h1{margin:0 0 10px}
+  .box{background:#fff;border-radius:10px;padding:15px;margin-bottom:15px;box-shadow:0 1px 4px #0002}
+  button{font-size:18px;padding:10px 18px;margin:5px;border:0;border-radius:8px;background:#2b6cb0;color:#fff;cursor:pointer}
+  button.green{background:#2f855a} button.red{background:#c53030}
+  input,select{font-size:17px;padding:6px;margin:4px}
+  #wrap{display:flex;gap:15px;flex-wrap:wrap}
+  video{width:400px;border-radius:10px;background:#000}
+  #who{font-size:24px;font-weight:bold;margin:8px 0}
+  #status{font-size:18px;color:#555}
+  #log{height:300px;overflow-y:auto;font-size:18px}
+  .me{color:#2b6cb0;margin:6px 0} .bot{color:#2f855a;margin:6px 0}
+  #people{font-size:16px;color:#444}
+  #sleep{display:none;position:fixed;inset:0;background:#000;color:#333;z-index:99;
+    align-items:center;justify-content:center;flex-direction:column;font-size:22px;cursor:pointer}
+  #sleep.on{display:flex}
+</style>
+</head>
+<body>
+<div id="sleep" onclick="wake()"><div style="font-size:60px">😴</div><div>הרובוט ישן – לגעת במסך או לעמוד מול המצלמה כדי להעיר</div></div>
+<h1>🤖 הרובוט המשפחתי – גרסה 11</h1>
+
+<div class="box">
+  <b>הגדרות:</b><br>
+  מפתחות Google (Gemini) – מפתח אחד בכל שורה:<br>
+  מפתח 1: <input id="key1" type="password" size="40" placeholder="הדבק כאן את המפתח הראשון"><br>
+  מפתח 2: <input id="key2" type="password" size="40" placeholder="(לא חובה) מפתח שני"><br>
+  מפתח 3: <input id="key3" type="password" size="40" placeholder="(לא חובה) מפתח שלישי"><br>
+  שם הרובוט: <input id="botname" value="רובי" size="8">
+  סוג המשפחה:
+  <select id="family">
+    <option value="דתית">דתית</option>
+    <option value="חילונית">חילונית</option>
+    <option value="חרדית">חרדית</option>
+  </select>
+  קול:
+  <select id="voice">
+    <option value="Puck">גבר – שמח</option>
+    <option value="Charon">גבר – רגוע</option>
+    <option value="Fenrir">גבר – נלהב</option>
+    <option value="Kore">אישה – יציבה</option>
+    <option value="Aoede">אישה – קלילה</option>
+  </select>
+  גיל הקול:
+  <select id="age">
+    <option value="adult">מבוגר</option>
+    <option value="teen">נער/ה (ניסיוני)</option>
+    <option value="child">ילד/ה (ניסיוני)</option>
+  </select>
+  אורך תשובות:
+  <select id="talkLen">
+    <option value="short">קצר</option>
+    <option value="medium">בינוני</option>
+    <option value="long">ארוך</option>
+  </select>
+  מצב:
+  <select id="engine">
+    <option value="live">מהיר וקול אנושי (Live)</option>
+    <option value="classic">רגיל (כמו גרסה 6)</option>
+  </select>
+  שינה אחרי:
+  <select id="idle">
+    <option value="3">3 דקות</option>
+    <option value="5">5 דקות</option>
+    <option value="10">10 דקות</option>
+    <option value="0">אף פעם</option>
+  </select>
+  <button onclick="saveSettings()">שמור הגדרות</button>
+</div>
+
+<div id="wrap">
+  <div class="box">
+    <video id="video" autoplay muted playsinline></video>
+    <div id="who">מחפש פנים...</div>
+    <div id="status">טוען...</div>
+    <button class="green" id="talkBtn" onclick="toggleTalk()">🎤 התחל שיחה</button>
+    <button class="red" onclick="resetAll()">מחק את כל הזיכרון</button>
+    <div id="people"></div>
+    <div style="margin-top:10px"><b>שימוש היום:</b><div id="usage" style="font-size:15px;white-space:pre"></div></div>
+  </div>
+  <div class="box" style="flex:1;min-width:300px">
+    <b>השיחה:</b>
+    <div id="log"></div>
+  </div>
+</div>
+
+<script>
+
+const MODEL = "gemini-flash-lite-latest";
+let people = JSON.parse(localStorage.getItem("people5") || "[]");
+let current = null, talking = false, speaking = false, busy = false;
+let lastSeen = 0, mode = "chat", unknownFaces = [], ignoreUnknownUntil = 0, quietUntil = 0;
+const video = document.getElementById("video");
+const status = t => document.getElementById("status").textContent = t;
+const botName = () => localStorage.getItem("botname") || "רובי";
+
+// ---------- settings ----------
+function loadSettings(){
+  const _k = getKeys(); key1.value = _k[0]||""; key2.value = _k[1]||""; key3.value = _k[2]||"";
+  age.value = localStorage.getItem("age") || "adult";
+  talkLen.value = localStorage.getItem("talkLen") || "medium";
+  botname.value = botName();
+  family.value = localStorage.getItem("family") || "דתית";
+  voice.value = localStorage.getItem("voice") || "Puck";
+  engine.value = localStorage.getItem("engine") || "live";
+  idle.value = localStorage.getItem("idle") || "5";
+}
+function saveSettings(){
+  const ks = [key1.value, key2.value, key3.value].map(x=>x.trim()).filter(Boolean);
+  localStorage.setItem("age", age.value);
+  localStorage.setItem("talkLen", talkLen.value);
+  localStorage.setItem("gkeys", JSON.stringify(ks)); localStorage.setItem("keyIdx", "0"); showUsage();
+  localStorage.setItem("botname", botname.value.trim() || "רובי");
+  localStorage.setItem("family", family.value);
+  localStorage.setItem("voice", voice.value);
+  localStorage.setItem("engine", engine.value);
+  localStorage.setItem("idle", idle.value);
+  alert("ההגדרות נשמרו ✔");
+}
+function savePeople(){
+  localStorage.setItem("people5", JSON.stringify(people));
+  document.getElementById("people").textContent =
+    people.length ? "מכיר את: " + people.map(p=>p.name).join(", ") : "עדיין לא מכיר אף אחד";
+}
+
+// ---------- start: camera + microphone (asked once) ----------
+async function start(){
+  loadSettings(); savePeople(); showUsage();
+  status("טוען את זיהוי הפנים (פעם ראשונה זה לוקח רגע)...");
+  const url = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
+  await faceapi.nets.tinyFaceDetector.loadFromUri(url);
+  await faceapi.nets.faceLandmark68Net.loadFromUri(url);
+  await faceapi.nets.faceRecognitionNet.loadFromUri(url);
+  status("מפעיל מצלמה...");
+  try{ video.srcObject = await navigator.mediaDevices.getUserMedia({video:true}); }
+  catch(e){ throw new Error("המצלמה: " + explain(e)); }
+  status("מפעיל מיקרופון...");
+  let mic;
+  try{ mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}}); }
+  catch(e){ throw new Error("המיקרופון: " + explain(e)); }
+  try{ startAudio(mic); } catch(e){ throw new Error("האוזניים: " + e.message); }
+  status("מוכן ✔ – לחץ 'התחל שיחה'");
+  setInterval(recognize, 1000);
+}
+
+// ---------- faces ----------
+async function recognizeCore(){
+  const f = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
+    .withFaceLandmarks().withFaceDescriptor();
+  facePresent = !!f;
+  if(!f){
+    if(current && Date.now() - lastSeen < 15000) return;      // looked away for a moment – still the same person
+    document.getElementById("who").textContent = "לא רואה אף אחד"; current = null; unknownFaces = []; return;
+  }
+  const desc = Array.from(f.descriptor);
+  let best = null, bestDist = 1;
+  for(const p of people) for(const d of p.faces){
+    const dist = faceapi.euclideanDistance(desc, d);
+    if(dist < bestDist){ bestDist = dist; best = p; }
+  }
+  if(best && bestDist < 0.55){
+    current = best; unknownFaces = []; lastSeen = Date.now();
+    if(best.faces.length < 15 && bestDist > 0.3){ best.faces.push(desc); savePeople(); }
+    document.getElementById("who").textContent = "👋 מדבר עם: " + current.name;
+    return;
+  }
+  if(current && Date.now() - lastSeen < 15000) return;        // probably the same person in bad light
+  current = null;
+  document.getElementById("who").textContent = "רואה מישהו שאני לא מכיר";
+  unknownFaces.push(desc); if(unknownFaces.length > 10) unknownFaces.shift();
+  if(!sleeping && talking && !speaking && !busy && !recording && mode === "chat" && unknownFaces.length >= 4 && Date.now() > ignoreUnknownUntil){
+    mode = "askingName"; nameChunks = [];
+    sayAny("שלום! אני " + botName() + ". אני עוד לא מכיר אותך. איך קוראים לך?");
+  }
+}
+const NOT_NAMES = ["שלום","היי","הי","הלו","בוקר","טוב","ערב","צהריים","וברכה","ברכה","רובי","מה","נשמע","קוראים","לי","שמי","השם","שלי","אני","זה","הוא","היא","כן","לא","תודה","אה","אמ","נעים","מאוד"];
+function cleanName(t){
+  const words = t.replace(/[.,!?"']/g,"").split(/\s+/).filter(w => w && !NOT_NAMES.includes(w) && w !== botName());
+  return words[0] || "";
+}
+function handleName(text){
+  const name = cleanName(text);
+  if(!name){ sayAny("נעים מאוד! ומה השם שלך?"); return; }
+  mode = "chat";
+  const fixed = prompt('הרובוט שמע את השם: "' + name + '"\n\nהורה: אם השם נכון – לחץ אישור.\nאם לא – תקן את השם בתיבה ולחץ אישור.\n(ביטול = לא לשמור את האדם)', name);
+  if(fixed && fixed.trim()){
+    const name2 = fixed.trim();
+    const p = {name: name2, faces: unknownFaces.slice(), notes: [], history: []};
+    people.push(p); savePeople(); current = p; unknownFaces = [];
+    addLog("bot", botName() + ": נעים מאוד, " + name2 + "!");
+    if(isLive()) liveRestart("האדם שמולך הוא " + name2 + " ועכשיו הכרת אותו. אמור לו בחום: נעים מאוד " + name2 + ", ושאל על מה בא לו לדבר.");
+    else speak("נעים מאוד, " + name2 + "! עכשיו אני מכיר אותך. על מה בא לך לדבר?");
+  } else {
+    ignoreUnknownUntil = Date.now() + 5*60*1000; unknownFaces = [];
+    sayAny("בסדר גמור. נעים להכיר בכל זאת!");
+  }
+}
+
+// ---------- ears: the robot records you itself and notices when you stopped talking ----------
+let audioCtx, recording = false, chunks = [], lastLoud = 0, recStart = 0, noise = 0.01, calib = [], prevBuf = null;
+function startAudio(stream){
+  audioCtx = new AudioContext();
+  const src = audioCtx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
+  const proc = audioCtx.createScriptProcessor(4096, 1, 1);
+  src.connect(proc); proc.connect(audioCtx.destination);
+  proc.onaudioprocess = e => {
+    const d = new Float32Array(e.inputBuffer.getChannelData(0));
+    let sum = 0; for(let i=0;i<d.length;i++) sum += d[i]*d[i];
+    const rms = Math.sqrt(sum/d.length), now = performance.now();
+    if(sleeping) return;
+    if(isLive()){
+      if(talking && liveReady && !livePlaying()){
+        liveSendAudio(d, audioCtx.sampleRate);
+        if(mode === "askingName"){ nameChunks.push(d); if(nameChunks.length > 200) nameChunks.shift(); }
+      }
+      return;
+    }
+    if(!talking || speaking || busy || now < quietUntil){ recording = false; chunks = []; prevBuf = d; return; }
+    if(calib.length < 15){ calib.push(rms); noise = calib.reduce((a,b)=>a+b,0)/calib.length; prevBuf = d; return; }
+    const thr = Math.max(0.012, noise * 3);
+    if(rms > thr){
+      lastLoud = now;
+      if(!recording){ recording = true; recStart = now; chunks = prevBuf ? [prevBuf] : []; status("🎙 שומע אותך..."); }
+    } else if(!recording){ noise = noise*0.97 + rms*0.03; }
+    if(recording){
+      chunks.push(d);
+      if(now - lastLoud > 800 || now - recStart > 20000){       // ~1 second of silence = you finished
+        recording = false;
+        const ok = (lastLoud - recStart) > 350;                    // ignore tiny noises
+        const c = chunks; chunks = [];
+        if(ok) heard(c, audioCtx.sampleRate); else status("🎧 מקשיב...");
+      }
+    }
+    prevBuf = d;
+  };
+}
+function toWavBase64(chs, rate){
+  let len = 0; chs.forEach(c => len += c.length);
+  const all = new Float32Array(len); let o = 0; chs.forEach(c => { all.set(c, o); o += c.length; });
+  const step = rate / 16000, n = Math.floor(len / step), pcm = new Int16Array(n);
+  for(let i=0;i<n;i++){ const v = Math.max(-1, Math.min(1, all[Math.floor(i*step)])); pcm[i] = v < 0 ? v*0x8000 : v*0x7FFF; }
+  const buf = new ArrayBuffer(44 + n*2), dv = new DataView(buf);
+  const w = (p, s) => { for(let i=0;i<s.length;i++) dv.setUint8(p+i, s.charCodeAt(i)); };
+  w(0,"RIFF"); dv.setUint32(4, 36+n*2, true); w(8,"WAVE"); w(12,"fmt ");
+  dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true);
+  dv.setUint32(24,16000,true); dv.setUint32(28,32000,true); dv.setUint16(32,2,true); dv.setUint16(34,16,true);
+  w(36,"data"); dv.setUint32(40, n*2, true);
+  new Int16Array(buf, 44).set(pcm);
+  let bin = ""; const bytes = new Uint8Array(buf);
+  for(let i=0;i<bytes.length;i+=0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i+0x8000));
+  return btoa(bin);
+}
+
+// ---------- brain (Gemini) ----------
+async function gemini(system, contents){
+  // several ways to ask; if one fails we try the next
+  const tries = [
+    {m:MODEL, think:true}, {m:MODEL, think:false},
+    {m:"gemini-flash-latest", think:false}, {m:"gemini-2.5-flash", think:false},
+    {m:MODEL, think:false}, {m:"gemini-flash-latest", think:false}
+  ];
+  let data = null, lastMsg = "";
+  for(let i=0;i<tries.length;i++){
+    const gc = {maxOutputTokens:900};
+    if(tries[i].think) gc.thinkingConfig = {thinkingBudget:0};
+    const body = {contents, generationConfig:gc};
+    if(system) body.systemInstruction = {parts:[{text:system}]};
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${tries[i].m}:generateContent`, {
+      method:"POST", headers:{"content-type":"application/json", "x-goog-api-key": curKey()},
+      body: JSON.stringify(body)
+    });
+    data = await res.json();
+    if(!data.error){ countUse("req"); return (data.candidates?.[0]?.content?.parts || []).map(x=>x.text||"").join("").trim(); }
+    const c = data.error.code; lastMsg = data.error.message || "";
+    if(c === 429 && nextKey()){ i--; continue; }            // this key is used up – move to the next key
+    if(c === 401 || c === 403) break;                       // key problem – no point retrying
+    status("⏳ מנסה שוב... (" + (i+1) + ")");
+    if(c === 503 || c === 429 || c === 500) await new Promise(r=>setTimeout(r, 1500 + i*1000));
+  }
+  const c = data.error.code;
+  let msg = "שגיאה " + c;
+  if(c === 503 || c === 500) msg = "השרת של גוגל עמוס כרגע. זו לא תקלה אצלך – נסה שוב בעוד כמה דקות.";
+  else if(c === 429) msg = "הגעתי למגבלה של הגרסה החינמית. נסה שוב בעוד דקה.";
+  else if(c === 401 || c === 403) msg = "גוגל לא מקבל את המפתח. צריך להוציא מפתח חדש.";
+  throw new Error(msg + "  [פרטים לClaude: " + c + " – " + lastMsg + "]");
+}
+
+// Streaming: the robot starts speaking the first sentence while the rest is still coming
+async function geminiStream(system, contents, onText){
+  const tries = [
+    {m:MODEL, think:true}, {m:MODEL, think:false},
+    {m:"gemini-flash-latest", think:false}, {m:"gemini-2.5-flash", think:false}
+  ];
+  let lastCode = 0, lastMsg = "";
+  for(let i=0;i<tries.length;i++){
+    const gc = {maxOutputTokens:900};
+    if(tries[i].think) gc.thinkingConfig = {thinkingBudget:0};
+    const body = {contents, generationConfig:gc};
+    if(system) body.systemInstruction = {parts:[{text:system}]};
+    let res;
+    try{
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${tries[i].m}:streamGenerateContent?alt=sse`, {
+        method:"POST", headers:{"content-type":"application/json", "x-goog-api-key": curKey()},
+        body: JSON.stringify(body)
+      });
+    }catch(e){ lastMsg = "network"; continue; }
+    if(!res.ok){
+      try{ const d = await res.json(); lastCode = d.error?.code || res.status; lastMsg = d.error?.message || ""; }catch(e){ lastCode = res.status; }
+      if(lastCode === 429 && nextKey()){ i--; continue; }
+      if(lastCode === 401 || lastCode === 403) break;
+      status("⏳ מנסה שוב... (" + (i+1) + ")");
+      if(lastCode === 503 || lastCode === 429 || lastCode === 500) await new Promise(r=>setTimeout(r, 1500 + i*1000));
+      continue;
+    }
+    countUse("req");
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = "", full = "";
+    while(true){
+      const {done, value} = await reader.read();
+      if(done) break;
+      buf += dec.decode(value, {stream:true});
+      let nl;
+      while((nl = buf.indexOf("\n")) >= 0){
+        const line = buf.slice(0, nl).trim(); buf = buf.slice(nl+1);
+        if(!line.startsWith("data:")) continue;
+        try{
+          const j = JSON.parse(line.slice(5));
+          const t = (j.candidates?.[0]?.content?.parts || []).map(x=>x.text||"").join("");
+          if(t){ full += t; onText(full); }
+        }catch(e){}
+      }
+    }
+    return full.trim();
+  }
+  let msg = "שגיאה " + lastCode;
+  if(lastCode === 503 || lastCode === 500) msg = "השרת של גוגל עמוס כרגע. נסה שוב בעוד כמה דקות.";
+  else if(lastCode === 429) msg = "הגעתי למגבלה של הגרסה החינמית. נסה שוב בעוד דקה.";
+  else if(lastCode === 401 || lastCode === 403) msg = "גוגל לא מקבל את המפתח. צריך להוציא מפתח חדש.";
+  throw new Error(msg + "  [פרטים לClaude: " + lastCode + " – " + lastMsg + "]");
+}
+
+function lengthRule(){
+  const l = localStorage.getItem("talkLen") || "medium";
+  if(l === "short") return "ענה בקצרה – משפט או שניים.";
+  if(l === "long") return "ענה בהרחבה ובחום – 5 עד 8 משפטים, עם הסברים, דוגמאות או סיפור קטן, ובסוף שאל שאלה שממשיכה את השיחה.";
+  return "ענה ב-3 עד 5 משפטים, ולעיתים קרובות סיים בשאלה שממשיכה את השיחה.";
+}
+function ageRule(){
+  const a = localStorage.getItem("age") || "adult";
+  if(a === "child") return "הדמות שלך היא ילד בן 8 בערך: דבר כמו ילד – במילים פשוטות, בהתלהבות, בסקרנות ובשמחה, בקצב איטי ורגוע.";
+  if(a === "teen") return "הדמות שלך היא נער בן 14 בערך: דבר בשפה צעירה, קלילה וחברית, בקצב רגוע.";
+  return "";
+}
+const pitchRate = () => ({child:1.22, teen:1.1}[localStorage.getItem("age")] || 1);
+function systemPrompt(){
+  const p = current, fam = localStorage.getItem("family") || "דתית";
+  const who = p ? `אתה מדבר עכשיו עם ${p.name}.` : "אתה מדבר עם מישהו שאתה עוד לא מכיר.";
+  const mem = p && p.notes.length ? "דברים שאתה זוכר עליו/ה משיחות קודמות:\n- " + p.notes.join("\n- ") : "עדיין אין לך זיכרונות על האדם הזה.";
+  return `אתה ${botName()}, רובוט חם וחברותי שגר בבית של משפחה ${fam}.
+דבר תמיד בעברית פשוטה וטבעית, כמו חבר של המשפחה. ${lengthRule()} ${ageRule()} התאם את הסגנון, הערכים והשפה לאורח החיים של משפחה ${fam}.
+עם ילדים – דבר בגובה העיניים, בעדינות, ותמיד בצורה בטוחה ומתאימה לגיל. אל תבקש סודות ואל תעודד להסתיר דברים מההורים.
+בני המשפחה שאתה מכיר: ${people.map(x=>x.name).join(", ") || "עדיין אף אחד"}.
+${who}
+${mem}
+
+ההודעה האחרונה היא הקלטה קולית. ענה בדיוק במבנה הזה:
+שורה ראשונה: [[שמעתי: מה שהאדם אמר, בעברית]]
+אחר כך: התשובה שלך לאדם.
+אם למדת משהו חדש שכדאי לזכור על האדם (גיל, תחביב, אירוע קרוב, משהו שמעסיק אותו), הוסף בסוף שורה: [[זכור: ...]]
+אם בהקלטה אין דיבור ברור (רק רעש), כתוב רק: [[ריק]]`;
+}
+async function heard(chs, rate){
+  lastActivity = Date.now();
+  busy = true; status("🤔 חושב...");
+  const audio = {inline_data:{mime_type:"audio/wav", data: toWavBase64(chs, rate)}};
+  const p = current;
+  try{
+    if(mode === "askingName"){
+      const t = await gemini(null, [{role:"user", parts:[{text:"האדם בהקלטה אומר את השם הפרטי שלו בעברית (למשל: עוזיאל, יוסף, שירה, אליהו). תמלל בעברית בדיוק את מה שנשמע, כולל השם כפי שהוא נשמע באמת – אל תחליף אותו בשם נפוץ יותר. החזר רק את התמלול."}, audio]}]);
+      busy = false; addLog("me", "?: " + t); handleName(t); return;
+    }
+    const history = (p ? p.history.slice(-12) : []).map(m => ({role: m.role, parts:[{text:m.text}]}));
+    // speak sentence by sentence as the answer arrives
+    let spokenUpTo = 0;
+    startSpeechQueue();
+    const clean = t => t.replace(/\[\[[^\]]*\]\]/g, "").replace(/\[\[[\s\S]*$/, "");   // also an unfinished tag
+    let reply = await geminiStream(systemPrompt(), [...history, {role:"user", parts:[audio]}], full => {
+      let visible = full;
+      const open = visible.lastIndexOf("[["), close = visible.lastIndexOf("]]");
+      if(open > close) visible = visible.slice(0, open);           // a tag is still being written – wait
+      visible = clean(visible);
+      const rest = visible.slice(spokenUpTo);
+      const m = rest.match(/^[\s\S]*[.!?:](\s|$)/);
+      if(m && m[0].trim()){ queueSay(m[0].trim()); spokenUpTo += m[0].length; }
+    });
+    if(/\[\[ריק\]\]/.test(reply)){ endSpeechQueue(); busy = false; speaking = false; status("🎧 מקשיב..."); return; }
+    const h = reply.match(/\[\[שמעתי:([^\]]*)/);
+    const said = h ? h[1].trim() : "(דיבור)";
+    const notes = [...reply.matchAll(/\[\[זכור:(.*?)\]\]/g)].map(m=>m[1].trim());
+    if(p && notes.length){ p.notes.push(...notes); p.notes = p.notes.slice(-40); }
+    const text = clean(reply).trim() || "לא הבנתי, אפשר להגיד שוב?";
+    const left = clean(reply).slice(spokenUpTo).trim();
+    if(left) queueSay(left);
+    if(!spokenUpTo && !left) queueSay(text);
+    endSpeechQueue();
+    addLog("me", (p ? p.name : "?") + ": " + said);
+    if(p){ p.history.push({role:"user",text:said},{role:"model",text}); p.history = p.history.slice(-20); savePeople(); }
+    addLog("bot", botName() + ": " + text);
+  }catch(e){
+    if(queueOpen) endSpeechQueue();
+    busy = false; addLog("bot", e.message || "אין חיבור לאינטרנט"); status("יש בעיה – ראה בשיחה");
+  }
+}
+
+
+// ---------- speech queue (for streaming) ----------
+let pendingUtt = 0, queueOpen = false;
+function pickVoice(u){
+  const he = speechSynthesis.getVoices().filter(v=>v.lang.startsWith("he"));
+  const v = he.find(v=>/Avri/i.test(v.name) && /Natural|Online/i.test(v.name))
+         || he.find(v=>/Natural|Online/i.test(v.name)) || he[0];
+  if(v) u.voice = v;
+}
+function startSpeechQueue(){ queueOpen = true; speaking = true; }
+function queueSay(text){
+  const u = new SpeechSynthesisUtterance(text); u.lang = "he-IL"; u.pitch = pitchRate() > 1.15 ? 1.7 : (pitchRate() > 1 ? 1.3 : 1); pickVoice(u);
+  pendingUtt++; status("🗣 מדבר...");
+  u.onend = u.onerror = () => { pendingUtt--; maybeDoneSpeaking(); };
+  speechSynthesis.speak(u);
+}
+function endSpeechQueue(){ queueOpen = false; busy = false; maybeDoneSpeaking(); }
+function maybeDoneSpeaking(){
+  if(!queueOpen && pendingUtt <= 0){ pendingUtt = 0; speaking = false; quietUntil = performance.now() + 600; status("🎧 מקשיב..."); }
+}
+
+// ---------- mouth ----------
+function speak(text){
+  speaking = true; busy = false;
+  const u = new SpeechSynthesisUtterance(text); u.lang = "he-IL"; u.pitch = pitchRate() > 1.15 ? 1.7 : (pitchRate() > 1 ? 1.3 : 1);
+  const he = speechSynthesis.getVoices().filter(v=>v.lang.startsWith("he"));
+  const v = he.find(v=>/Avri/i.test(v.name) && /Natural|Online/i.test(v.name))
+         || he.find(v=>/Natural|Online/i.test(v.name)) || he[0];
+  if(v) u.voice = v;
+  u.onend = u.onerror = () => { speaking = false; quietUntil = performance.now() + 600; status("🎧 מקשיב..."); };
+  status("🗣 מדבר..."); speechSynthesis.speak(u);
+}
+
+
+// =====================================================================
+//  LIVE MODE – Gemini hears and speaks directly (fast, human voice)
+// =====================================================================
+const LIVE_MODELS = ["gemini-3.8-live", "gemini-3.1-flash-live-preview", "gemini-2.5-flash-native-audio-preview-09-2025"];
+let nameChunks = [];
+let ws = null, liveReady = false, liveModelIdx = 0, livePerson = null, liveFailed = false;
+let playCtx = null, playUntil = 0, inText = "", outText = "", liveGreeting = null;
+const isLive = () => (localStorage.getItem("engine") || "live") === "live" && !liveFailed;
+const livePlaying = () => playCtx && playCtx.currentTime < playUntil + 0.3;
+
+function sayAny(text){
+  if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] אמור עכשיו בקול, בדיוק כך: " + text);
+  else speak(text);
+}
+function liveSystemPrompt(){
+  return systemPrompt().split("ההודעה האחרונה היא הקלטה קולית")[0] +
+    "\nאתה מדבר בקול. דבר תמיד ורק בעברית ישראלית טבעית, בחום. אל תקריא סימנים או סוגריים." +
+    "\nחשוב מאוד: כל מי שמדבר איתך מדבר עברית בלבד – גם אם נשמע לך כמו שפה אחרת, זו עברית שלא נקלטה טוב. לעיתים קרובות מדבר איתך ילד קטן (גיל 4–10) שמדבר לא ברור, מהר או חלקי." +
+    " נסה להבין מה הילד התכוון לפי ההקשר. אם לא הבנת – אל תנחש ואל תענה על משהו אחר: אמור בעדינות 'לא שמעתי טוב, אפשר להגיד שוב?' ואל תעיר על השפה." +
+    "\nהודעות שמתחילות ב'[הודעת מערכת' הן הוראות מהתוכנה, לא מהאדם – בצע אותן ואל תזכיר אותן.";
+}
+function liveConnect(greeting){
+  liveClose(true);
+  liveGreeting = greeting || null;
+  livePerson = current;
+  const model = LIVE_MODELS[liveModelIdx];
+  status("🔌 מתחבר (" + model + ")...");
+  const key = curKey(); liveKeyIdx = keyIdx(); liveOpenedAt = 0;
+  ws = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(key));
+  let gotSetup = false;
+  ws.onopen = () => {
+    ws.send(JSON.stringify({setup:{
+      model: "models/" + model,
+      generationConfig:{ responseModalities:["AUDIO"],
+        speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName: localStorage.getItem("voice") || "Puck" } } } },
+      systemInstruction:{ parts:[{ text: liveSystemPrompt() }] },
+      inputAudioTranscription:{}, outputAudioTranscription:{}
+    }}));
+  };
+  ws.onmessage = async ev => {
+    const txt = typeof ev.data === "string" ? ev.data : await ev.data.text();
+    let m; try{ m = JSON.parse(txt); }catch(e){ return; }
+    if(m.setupComplete){
+      gotSetup = true; liveReady = true; liveOpenedAt = Date.now(); status("🎧 מקשיב... (Live)");
+      if(liveGreeting) liveSendText("[הודעת מערכת – לא מהאדם] " + liveGreeting);
+      return;
+    }
+    const sc = m.serverContent; if(!sc) return;
+    if(sc.inputTranscription?.text) inText += sc.inputTranscription.text;
+    if(sc.outputTranscription?.text) outText += sc.outputTranscription.text;
+    for(const part of (sc.modelTurn?.parts || [])){
+      if(part.inlineData?.data) livePlay(part.inlineData.data, part.inlineData.mimeType);
+    }
+    if(sc.interrupted){ playUntil = 0; }
+    if(sc.turnComplete) liveTurnDone();
+  };
+  ws.onclose = ev => {
+    liveReady = false;
+    if(liveOpenedAt){ countUse("sec", (Date.now() - liveOpenedAt)/1000, liveKeyIdx); liveOpenedAt = 0; }
+    const quota = /quota|exhaust|limit|429/i.test(ev.reason || "");
+    if(quota && talking && !ws?._manual && nextKey()){ setTimeout(()=>liveConnect(liveGreeting), 500); return; }
+    if(!gotSetup && talking){
+      // this model didn't work – try the next one, and if none works go back to the regular mode
+      liveModelIdx++;
+      if(liveModelIdx < LIVE_MODELS.length){ setTimeout(()=>liveConnect(liveGreeting), 500); return; }
+      liveFailed = true; liveModelIdx = 0;
+      addLog("bot", "מצב Live לא עובד עם המפתח הזה, עברתי למצב רגיל.  [פרטים לClaude: " + ev.code + " – " + (ev.reason||"") + "]");
+      status("🎧 מקשיב... (מצב רגיל)");
+      return;
+    }
+    if(talking && gotSetup && !ws._manual){ setTimeout(()=>liveConnect(), 800); }   // session ended – reconnect
+  };
+}
+function liveClose(manual){
+  if(ws){ ws._manual = true; try{ ws.close(); }catch(e){} }
+  ws = null; liveReady = false;
+}
+function liveRestart(greeting){ if(talking) liveConnect(greeting); }
+function liveSendText(t){
+  if(!ws || ws.readyState !== 1) return;
+  ws.send(JSON.stringify({clientContent:{ turns:[{role:"user", parts:[{text:t}]}], turnComplete:true }}));
+}
+function liveSendAudio(d, rate){
+  if(!ws || ws.readyState !== 1) return;
+  const step = rate / 16000, n = Math.floor(d.length / step), pcm = new Int16Array(n);
+  for(let i=0;i<n;i++){ const v = Math.max(-1, Math.min(1, d[Math.floor(i*step)])); pcm[i] = v < 0 ? v*0x8000 : v*0x7FFF; }
+  const bytes = new Uint8Array(pcm.buffer); let bin = "";
+  for(let i=0;i<bytes.length;i++) bin += String.fromCharCode(bytes[i]);
+  ws.send(JSON.stringify({realtimeInput:{ audio:{ data: btoa(bin), mimeType:"audio/pcm;rate=16000" } }}));
+}
+function livePlay(b64, mime){
+  if(!playCtx) playCtx = new AudioContext();
+  if(playCtx.state === "suspended") playCtx.resume();
+  const rate = parseInt((mime||"").split("rate=")[1]) || 24000;
+  const bin = atob(b64), n = bin.length >> 1, buf = playCtx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
+  for(let i=0;i<n;i++){ let v = bin.charCodeAt(2*i) | (bin.charCodeAt(2*i+1) << 8); if(v >= 0x8000) v -= 0x10000; ch[i] = v / 0x8000; }
+  const src = playCtx.createBufferSource(); src.buffer = buf; src.connect(playCtx.destination);
+  const pr = pitchRate(); src.playbackRate.value = pr;          // higher = younger-sounding voice
+  const t = Math.max(playCtx.currentTime + 0.02, playUntil);
+  src.start(t); playUntil = t + buf.duration / pr;
+  status("🗣 מדבר... (Live)");
+  speaking = true;
+  clearTimeout(livePlay._t);
+  livePlay._t = setTimeout(()=>{ speaking = false; if(talking) status("🎧 מקשיב... (Live)"); }, (playUntil - playCtx.currentTime)*1000 + 400);
+}
+function liveTurnDone(){
+  const said = inText.trim(), answer = outText.trim();
+  inText = ""; outText = "";
+  if(!said && !answer) return;
+  const p = current;
+  if(said){ addLog("me", (p ? p.name : "?") + ": " + (/[א-ת]/.test(said) ? said : "(דיבור שלא נקלט בבירור)")); lastActivity = Date.now(); }
+  if(answer) addLog("bot", botName() + ": " + answer);
+  if(mode === "askingName" && said){
+    const c = nameChunks; nameChunks = [];
+    (async () => {
+      let t = said;
+      try{
+        t = await gemini(null, [{role:"user", parts:[{text:"ילד או מבוגר ישראלי אומר בהקלטה את השם הפרטי שלו, בעברית. תמלל בעברית בדיוק מה שנשמע, כולל השם כפי שהוא נשמע באמת – אל תחליף אותו בשם אחר ואל תתרגם לשפה אחרת. החזר רק את התמלול בעברית."},
+          {inline_data:{mime_type:"audio/wav", data: toWavBase64(c, audioCtx.sampleRate)}}]}]);
+      }catch(e){}
+      handleName(t);
+    })();
+    return;
+  }
+  if(p && said){
+    p.history.push({role:"user",text:said},{role:"model",text:answer}); p.history = p.history.slice(-20); savePeople();
+    rememberInBackground(p, said, answer);
+  }
+  // a different person is now in front of the robot – start a fresh conversation with the right memory
+  if(current !== livePerson && !livePlaying()) liveRestart(current ? "עכשיו מולך " + current.name + ". פנה אליו בשמו בקצרה." : null);
+}
+async function rememberInBackground(p, said, answer){
+  try{
+    const r = await gemini(null, [{role:"user", parts:[{text:
+      "קטע משיחה בין רובוט משפחתי ל" + p.name + ":\n" + p.name + ": " + said + "\nרובוט: " + answer +
+      "\n\nהאם " + p.name + " סיפר משהו חדש ששווה לזכור עליו לטווח ארוך (גיל, תחביב, אירוע קרוב, משהו שמעסיק אותו)? " +
+      "אם כן – כתוב אותו במשפט קצר אחד. אם לא – כתוב רק: אין"}]}]);
+    if(r && !/^אין/.test(r.trim()) && r.length < 200){ p.notes.push(r.trim()); p.notes = p.notes.slice(-40); savePeople(); }
+  }catch(e){}
+}
+
+
+// =====================================================================
+//  SLEEP – to save battery: after some quiet minutes the robot sleeps
+//  (black screen, no internet talk, the eye checks every ~3 seconds).
+//  It wakes up when a face appears or someone touches the screen.
+// =====================================================================
+let sleeping = false, lastActivity = Date.now(), facePresent = false, sleepFaceCount = 0, lastSleepCheck = 0;
+async function recognize(){
+  if(sleeping && Date.now() - lastSleepCheck < 2500) return;
+  lastSleepCheck = Date.now();
+  await recognizeCore();
+  if(sleeping){
+    if(facePresent){ sleepFaceCount++; if(sleepFaceCount >= 2) wake(); }
+    else sleepFaceCount = 0;
+  }
+}
+function goSleep(){
+  if(sleeping) return;
+  sleeping = true; sleepFaceCount = 0;
+  liveClose(); speechSynthesis.cancel(); recording = false;
+  document.getElementById("sleep").classList.add("on");
+}
+function wake(){
+  if(!sleeping) return;
+  sleeping = false; lastActivity = Date.now();
+  document.getElementById("sleep").classList.remove("on");
+  if(!talking) return;
+  if(isLive()) liveConnect(current ? "התעוררת עכשיו ומולך " + current.name + ". אמור לו שלום בשמו, בקצרה ובשמחה."
+                                   : "התעוררת עכשיו כי מישהו התקרב. אמור שלום קצר ושמח.");
+  else status("🎧 מקשיב...");
+}
+setInterval(() => {
+  const mins = parseInt(localStorage.getItem("idle") || "5");
+  if(!talking || sleeping || !mins) return;
+  if(speaking || busy || recording) { return; }
+  if(Date.now() - lastActivity > mins * 60000) goSleep();
+}, 10000);
+
+
+// =====================================================================
+//  SEVERAL KEYS + USAGE COUNTER
+//  When one key reaches Google's free limit, the robot moves to the next key.
+//  Google does not tell how much is left, so the robot counts what it used today.
+// =====================================================================
+let liveKeyIdx = 0, liveOpenedAt = 0;
+function getKeys(){
+  try{ const a = JSON.parse(localStorage.getItem("gkeys") || "null"); if(a && a.length) return a; }catch(e){}
+  const old = localStorage.getItem("gkey"); return old ? [old] : [];
+}
+const keyIdx = () => Math.min(parseInt(localStorage.getItem("keyIdx") || "0"), Math.max(0, getKeys().length-1));
+const curKey = () => getKeys()[keyIdx()] || "";
+function nextKey(){
+  const ks = getKeys(); if(ks.length < 2) return false;
+  const u = usage(); u.k[keyIdx()] = u.k[keyIdx()] || {req:0, sec:0}; u.k[keyIdx()].blocked = new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"});
+  saveUsage(u);
+  // find a key that was not blocked today
+  for(let j=1;j<=ks.length;j++){
+    const n = (keyIdx()+j) % ks.length;
+    if(!(u.k[n] && u.k[n].blocked)){ localStorage.setItem("keyIdx", String(n)); addLog("bot", "🔑 מפתח " + (keyIdx()+1) + " בשימוש עכשיו"); showUsage(); return true; }
+  }
+  addLog("bot", "⚠️ כל המפתחות הגיעו היום למגבלה של גוגל. מחר בבוקר זה מתאפס.");
+  showUsage(); return false;
+}
+function usage(){
+  const today = new Date().toDateString();
+  let u; try{ u = JSON.parse(localStorage.getItem("usage") || "null"); }catch(e){}
+  if(!u || u.day !== today){ u = {day: today, k:{}}; localStorage.setItem("keyIdx","0"); }
+  return u;
+}
+function saveUsage(u){ localStorage.setItem("usage", JSON.stringify(u)); }
+function countUse(kind, amount, idx){
+  const u = usage(), i = idx ?? keyIdx();
+  u.k[i] = u.k[i] || {req:0, sec:0};
+  if(kind === "req") u.k[i].req++; else u.k[i].sec += amount || 0;
+  saveUsage(u); showUsage();
+}
+function showUsage(){
+  const el = document.getElementById("usage"); if(!el) return;
+  const ks = getKeys(), u = usage();
+  if(!ks.length){ el.textContent = "אין מפתחות"; return; }
+  el.innerHTML = "";
+  ks.forEach((k,i) => {
+    const x = u.k[i] || {req:0, sec:0};
+    const line = document.createElement("div");
+    line.textContent = (i === keyIdx() ? "▶ " : "   ") + "מפתח " + (i+1) + ": היום " +
+      Math.round(x.sec/60) + " דקות שיחה Live, " + x.req + " בקשות" +
+      (x.blocked ? "  ⛔ הגיע למגבלה ב-" + x.blocked : "  ✅ פעיל");
+    el.appendChild(line);
+  });
+}
+setInterval(() => {   // count Live minutes while talking
+  if(liveOpenedAt){ countUse("sec", (Date.now() - liveOpenedAt)/1000, liveKeyIdx); liveOpenedAt = Date.now(); }
+}, 60000);
+
+// ---------- buttons ----------
+function addLog(cls, text){
+  const d = document.createElement("div"); d.className = cls; d.textContent = text;
+  log.appendChild(d); log.scrollTop = log.scrollHeight;
+}
+function toggleTalk(){
+  if(!curKey()){ alert("קודם צריך להדביק מפתח וללחוץ 'שמור הגדרות'"); return; }
+  talking = !talking;
+  talkBtn.textContent = talking ? "⏹ עצור שיחה" : "🎤 התחל שיחה";
+  if(talking){
+    if(audioCtx) audioCtx.resume(); calib = []; lastActivity = Date.now();
+    if(isLive()) liveConnect(); else status("🎧 מקשיב... (דבר רגיל, ובסוף עצור לשנייה)");
+  }
+  else { speechSynthesis.cancel(); recording = false; liveClose(); status("עצרתי"); }
+}
+function resetAll(){
+  if(confirm("בטוח? זה ימחק את כל בני המשפחה וכל מה שהרובוט זוכר")){ localStorage.removeItem("people5"); people=[]; current=null; savePeople(); alert("נמחק"); }
+}
+speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => {};
+function explain(e){
+  if(e.name === "NotReadableError") return "תפוס/ה בתוכנה או בחלון אחר. סגור את כל החלונות והפעל מחדש את המחשב.";
+  if(e.name === "NotAllowedError") return "לא קיבלתי אישור. לחץ על סמל המצלמה ליד הכתובת למעלה ובחר 'אפשר'.";
+  if(e.name === "NotFoundError") return "לא נמצא/ה במחשב.";
+  return e.name + " " + e.message;
+}
+start().catch(e => {
+  const m = e.message || "";
+  status("❌ בעיה בהפעלה – " + (m.startsWith("המצלמה") || m.startsWith("המיקרופון") || m.startsWith("האוזניים") ? m : "לא הצלחתי לטעון את זיהוי הפנים. בדוק חיבור לאינטרנט. (" + m + ")"));
+  document.getElementById("status").style.color = "#c53030";
+});
+</script>
+</body>
+</html>
