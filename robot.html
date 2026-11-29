@@ -32,7 +32,7 @@ if(!window.speechSynthesis){
 </head>
 <body>
 <div id="sleep" onclick="wake()"><div style="font-size:60px">😴</div><div>הרובוט ישן – לגעת במסך או לעמוד מול המצלמה כדי להעיר</div></div>
-<h1>🤖 הרובוט המשפחתי – גרסה 11</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 12</h1>
 
 <div class="box">
   <b>הגדרות:</b><br>
@@ -57,9 +57,16 @@ if(!window.speechSynthesis){
   </select>
   גיל הקול:
   <select id="age">
+    <option value="auto">אוטומטי – לפי גיל מי שמדבר</option>
     <option value="adult">מבוגר</option>
     <option value="teen">נער/ה (ניסיוני)</option>
     <option value="child">ילד/ה (ניסיוני)</option>
+  </select>
+  סינון רעשים:
+  <select id="noise">
+    <option value="normal">רגיל</option>
+    <option value="strong">חזק (כשיש הרבה רעש)</option>
+    <option value="off">כבוי</option>
   </select>
   אורך תשובות:
   <select id="talkLen">
@@ -111,7 +118,8 @@ const botName = () => localStorage.getItem("botname") || "רובי";
 // ---------- settings ----------
 function loadSettings(){
   const _k = getKeys(); key1.value = _k[0]||""; key2.value = _k[1]||""; key3.value = _k[2]||"";
-  age.value = localStorage.getItem("age") || "adult";
+  age.value = localStorage.getItem("age") || "auto";
+  noise.value = localStorage.getItem("noise") || "normal";
   talkLen.value = localStorage.getItem("talkLen") || "medium";
   botname.value = botName();
   family.value = localStorage.getItem("family") || "דתית";
@@ -122,6 +130,7 @@ function loadSettings(){
 function saveSettings(){
   const ks = [key1.value, key2.value, key3.value].map(x=>x.trim()).filter(Boolean);
   localStorage.setItem("age", age.value);
+  localStorage.setItem("noise", noise.value);
   localStorage.setItem("talkLen", talkLen.value);
   localStorage.setItem("gkeys", JSON.stringify(ks)); localStorage.setItem("keyIdx", "0"); showUsage();
   localStorage.setItem("botname", botname.value.trim() || "רובי");
@@ -145,12 +154,13 @@ async function start(){
   await faceapi.nets.tinyFaceDetector.loadFromUri(url);
   await faceapi.nets.faceLandmark68Net.loadFromUri(url);
   await faceapi.nets.faceRecognitionNet.loadFromUri(url);
+  await faceapi.nets.ageGenderNet.loadFromUri(url);
   status("מפעיל מצלמה...");
   try{ video.srcObject = await navigator.mediaDevices.getUserMedia({video:true}); }
   catch(e){ throw new Error("המצלמה: " + explain(e)); }
   status("מפעיל מיקרופון...");
   let mic;
-  try{ mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}}); }
+  try{ mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true, channelCount:1}}); }
   catch(e){ throw new Error("המיקרופון: " + explain(e)); }
   try{ startAudio(mic); } catch(e){ throw new Error("האוזניים: " + e.message); }
   status("מוכן ✔ – לחץ 'התחל שיחה'");
@@ -160,7 +170,7 @@ async function start(){
 // ---------- faces ----------
 async function recognizeCore(){
   const f = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
-    .withFaceLandmarks().withFaceDescriptor();
+    .withFaceLandmarks().withFaceDescriptor().withAgeAndGender();
   facePresent = !!f;
   if(!f){
     if(current && Date.now() - lastSeen < 15000) return;      // looked away for a moment – still the same person
@@ -182,6 +192,7 @@ async function recognizeCore(){
   current = null;
   document.getElementById("who").textContent = "רואה מישהו שאני לא מכיר";
   unknownFaces.push(desc); if(unknownFaces.length > 10) unknownFaces.shift();
+  unknownAges.push(f.age); if(unknownAges.length > 10) unknownAges.shift();
   if(!sleeping && talking && !speaking && !busy && !recording && mode === "chat" && unknownFaces.length >= 4 && Date.now() > ignoreUnknownUntil){
     mode = "askingName"; nameChunks = [];
     sayAny("שלום! אני " + botName() + ". אני עוד לא מכיר אותך. איך קוראים לך?");
@@ -199,10 +210,12 @@ function handleName(text){
   const fixed = prompt('הרובוט שמע את השם: "' + name + '"\n\nהורה: אם השם נכון – לחץ אישור.\nאם לא – תקן את השם בתיבה ולחץ אישור.\n(ביטול = לא לשמור את האדם)', name);
   if(fixed && fixed.trim()){
     const name2 = fixed.trim();
-    const p = {name: name2, faces: unknownFaces.slice(), notes: [], history: []};
+    const ages = unknownAges.slice().sort((a,b)=>a-b);
+    const est = ages.length ? Math.round(ages[Math.floor(ages.length/2)]) : null;
+    const p = {name: name2, faces: unknownFaces.slice(), notes: [], history: [], ageEst: est};
     people.push(p); savePeople(); current = p; unknownFaces = [];
     addLog("bot", botName() + ": נעים מאוד, " + name2 + "!");
-    if(isLive()) liveRestart("האדם שמולך הוא " + name2 + " ועכשיו הכרת אותו. אמור לו בחום: נעים מאוד " + name2 + ", ושאל על מה בא לו לדבר.");
+    if(isLive()) liveRestart("האדם שמולך הוא " + name2 + " ועכשיו הכרת אותו. אמור לו בחום: נעים מאוד " + name2 + ", ושאל אותו בן כמה הוא.");
     else speak("נעים מאוד, " + name2 + "! עכשיו אני מכיר אותך. על מה בא לך לדבר?");
   } else {
     ignoreUnknownUntil = Date.now() + 5*60*1000; unknownFaces = [];
@@ -224,7 +237,11 @@ function startAudio(stream){
     if(sleeping) return;
     if(isLive()){
       if(talking && liveReady && !livePlaying()){
-        liveSendAudio(d, audioCtx.sampleRate);
+        // noise filter: quiet background sound is sent as silence, so only real speech reaches Gemini
+        const nm = localStorage.getItem("noise") || "normal";
+        if(rms < liveFloor * 1.5) liveFloor = liveFloor * 0.98 + rms * 0.02;   // learn the room's background level
+        const gate = nm === "off" ? 0 : liveFloor * (nm === "strong" ? 3.5 : 2.2);
+        liveSendAudio(rms < gate ? new Float32Array(d.length) : d, audioCtx.sampleRate);
         if(mode === "askingName"){ nameChunks.push(d); if(nameChunks.length > 200) nameChunks.shift(); }
       }
       return;
@@ -360,15 +377,32 @@ function lengthRule(){
   return "ענה ב-3 עד 5 משפטים, ולעיתים קרובות סיים בשאלה שממשיכה את השיחה.";
 }
 function ageRule(){
-  const a = localStorage.getItem("age") || "adult";
+  const a = voiceAgeGroup();
   if(a === "child") return "הדמות שלך היא ילד בן 8 בערך: דבר כמו ילד – במילים פשוטות, בהתלהבות, בסקרנות ובשמחה, בקצב איטי ורגוע.";
   if(a === "teen") return "הדמות שלך היא נער בן 14 בערך: דבר בשפה צעירה, קלילה וחברית, בקצב רגוע.";
   return "";
 }
-const pitchRate = () => ({child:1.22, teen:1.1}[localStorage.getItem("age")] || 1);
+function personAge(p){ p = p || current; if(!p) return null; return p.age || p.ageEst || null; }
+function voiceAgeGroup(){
+  const a = localStorage.getItem("age") || "auto";
+  if(a !== "auto") return a;
+  const y = personAge();
+  if(y == null) return "adult";
+  return y < 11 ? "child" : (y < 16 ? "teen" : "adult");
+}
+const pitchRate = () => ({child:1.22, teen:1.1}[voiceAgeGroup()] || 1);
+function listenerRule(){
+  const p = current, y = personAge(p);
+  if(!p || y == null) return "";
+  const src = p.age ? "" : " (זו הערכה לפי המראה – אם הוא יגיד את גילו, תאמין לו)";
+  if(y < 7)  return `${p.name} הוא ילד קטן בן ${y} בערך${src}: דבר במילים פשוטות מאוד, משפטים קצרים, בחום ובהתלהבות, כמו גננת אהובה. שאל שאלות קלות.`;
+  if(y < 11) return `${p.name} הוא ילד בן ${y} בערך${src}: דבר בשפה פשוטה וברורה, בכיף ובסקרנות, עם דוגמאות מעולם הילדים.`;
+  if(y < 16) return `${p.name} הוא נער/ה בן ${y} בערך${src}: דבר בגובה העיניים, בשפה צעירה וחברית, ואל תדבר אליו כמו לילד קטן.`;
+  return `${p.name} הוא מבוגר${src}: דבר כמו מבוגר למבוגר, בשפה עשירה ומכבדת.`;
+}
 function systemPrompt(){
   const p = current, fam = localStorage.getItem("family") || "דתית";
-  const who = p ? `אתה מדבר עכשיו עם ${p.name}.` : "אתה מדבר עם מישהו שאתה עוד לא מכיר.";
+  const who = (p ? `אתה מדבר עכשיו עם ${p.name}.` : "אתה מדבר עם מישהו שאתה עוד לא מכיר.") + " " + listenerRule();
   const mem = p && p.notes.length ? "דברים שאתה זוכר עליו/ה משיחות קודמות:\n- " + p.notes.join("\n- ") : "עדיין אין לך זיכרונות על האדם הזה.";
   return `אתה ${botName()}, רובוט חם וחברותי שגר בבית של משפחה ${fam}.
 דבר תמיד בעברית פשוטה וטבעית, כמו חבר של המשפחה. ${lengthRule()} ${ageRule()} התאם את הסגנון, הערכים והשפה לאורח החיים של משפחה ${fam}.
@@ -464,7 +498,7 @@ function speak(text){
 //  LIVE MODE – Gemini hears and speaks directly (fast, human voice)
 // =====================================================================
 const LIVE_MODELS = ["gemini-3.8-live", "gemini-3.1-flash-live-preview", "gemini-2.5-flash-native-audio-preview-09-2025"];
-let nameChunks = [];
+let nameChunks = [], unknownAges = [], liveFloor = 0.005;
 let ws = null, liveReady = false, liveModelIdx = 0, livePerson = null, liveFailed = false;
 let playCtx = null, playUntil = 0, inText = "", outText = "", liveGreeting = null;
 const isLive = () => (localStorage.getItem("engine") || "live") === "live" && !liveFailed;
@@ -592,6 +626,15 @@ function liveTurnDone(){
   if(current !== livePerson && !livePlaying()) liveRestart(current ? "עכשיו מולך " + current.name + ". פנה אליו בשמו בקצרה." : null);
 }
 async function rememberInBackground(p, said, answer){
+  if(!p.age){
+    try{
+      const a = await gemini(null, [{role:"user", parts:[{text:
+        "הרובוט שאל או דיבר עם " + p.name + ". " + p.name + " אמר: \"" + said + "\"\nהאם " + p.name + " אמר כאן בן/בת כמה הוא? אם כן החזר רק את המספר (למשל 6). אם לא – החזר רק: אין"}]}]);
+      const n = parseInt((a||"").replace(/[^0-9]/g,""));
+      if(n > 1 && n < 110){ p.age = n; savePeople(); addLog("bot", "📝 שמרתי: " + p.name + " בן/בת " + n);
+        setTimeout(()=>{ if(isLive() && !livePlaying()) liveRestart("המשך את השיחה עם " + p.name + " בטבעיות, מותאם לגיל " + n + "."); }, 1500); return; }
+    }catch(e){}
+  }
   try{
     const r = await gemini(null, [{role:"user", parts:[{text:
       "קטע משיחה בין רובוט משפחתי ל" + p.name + ":\n" + p.name + ": " + said + "\nרובוט: " + answer +
