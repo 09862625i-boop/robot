@@ -53,7 +53,7 @@ if(!window.speechSynthesis){
   </svg>
   <div id="faceStatus"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 15</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 16</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -205,7 +205,7 @@ async function start(){
   await faceapi.nets.faceRecognitionNet.loadFromUri(url);
   await faceapi.nets.ageGenderNet.loadFromUri(url);
   status("מפעיל מצלמה...");
-  try{ video.srcObject = await navigator.mediaDevices.getUserMedia({video:true}); }
+  try{ video.srcObject = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user", width:{ideal:640}, height:{ideal:480}}}); try{ await video.play(); }catch(e){} }
   catch(e){ throw new Error("המצלמה: " + explain(e)); }
   status("מפעיל מיקרופון...");
   let mic;
@@ -218,8 +218,10 @@ async function start(){
 
 // ---------- faces ----------
 async function recognizeCore(){
-  const f = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
-    .withFaceLandmarks().withFaceDescriptor().withAgeAndGender();
+  const opts = new faceapi.TinyFaceDetectorOptions({inputSize: 224, scoreThreshold: 0.4});
+  const f = current
+    ? await faceapi.detectSingleFace(video, opts).withFaceLandmarks().withFaceDescriptor()
+    : await faceapi.detectSingleFace(video, opts).withFaceLandmarks().withFaceDescriptor().withAgeAndGender();
   facePresent = !!f;
   if(f){ const b = f.detection.box; facePos = 1 - (b.x + b.width/2) / (video.videoWidth || 640); }
   if(!f){
@@ -242,8 +244,8 @@ async function recognizeCore(){
   current = null;
   document.getElementById("who").textContent = "רואה מישהו שאני לא מכיר";
   unknownFaces.push(desc); if(unknownFaces.length > 10) unknownFaces.shift();
-  unknownAges.push(f.age); if(unknownAges.length > 10) unknownAges.shift();
-  unknownGenders.push(f.gender); if(unknownGenders.length > 10) unknownGenders.shift();
+  if(f.age){ unknownAges.push(f.age); if(unknownAges.length > 10) unknownAges.shift(); }
+  if(f.gender){ unknownGenders.push(f.gender); if(unknownGenders.length > 10) unknownGenders.shift(); }
   if(!sleeping && talking && !speaking && !busy && !recording && mode === "chat" && unknownFaces.length >= 4 && Date.now() > ignoreUnknownUntil){
     mode = "askingName"; nameChunks = [];
     sayAny("שלום! אני " + botName() + ". אני עוד לא מכיר אותך. איך קוראים לך?");
@@ -256,7 +258,7 @@ function cleanName(t){
 }
 function handleName(text){
   const name = cleanName(text);
-  if(!name){ sayAny("נעים מאוד! ומה השם שלך?"); return; }
+  if(!name){ mode = "askingName"; sayAny("נעים מאוד! ומה השם שלך?"); return; }
   mode = "chat";
   const fixed = prompt('הרובוט שמע את השם: "' + name + '"\n\nהורה: אם השם נכון – לחץ אישור.\nאם לא – תקן את השם בתיבה ולחץ אישור.\n(ביטול = לא לשמור את האדם)', name);
   if(fixed && fixed.trim()){
@@ -293,8 +295,12 @@ function startAudio(stream){
         // noise filter: quiet background sound is sent as silence, so only real speech reaches Gemini
         const nm = localStorage.getItem("noise") || "normal";
         if(rms < liveFloor * 1.5) liveFloor = liveFloor * 0.98 + rms * 0.02;   // learn the room's background level
-        const gate = nm === "off" ? 0 : liveFloor * (nm === "strong" ? 3.5 : 2.2);
-        liveSendAudio(rms < gate ? new Float32Array(d.length) : d, audioCtx.sampleRate);
+        const gate = nm === "off" ? 0 : liveFloor * (nm === "strong" ? 3 : 1.8);
+        if(rms >= gate) lastVoiceAt = now;
+        const open = now - lastVoiceAt < 900;          // keep the mic open ~1 sec after speech, so words aren't cut
+        if(open && prevLive && !prevSent) liveSendAudio(prevLive, audioCtx.sampleRate);   // include the start of the word
+        liveSendAudio(open ? d : new Float32Array(d.length), audioCtx.sampleRate);
+        prevSent = open; prevLive = d;
         if(mode === "askingName"){ nameChunks.push(d); if(nameChunks.length > 200) nameChunks.shift(); }
       }
       return;
@@ -557,6 +563,7 @@ function speak(text){
 //  LIVE MODE – Gemini hears and speaks directly (fast, human voice)
 // =====================================================================
 const LIVE_MODELS = ["gemini-3.8-live", "gemini-3.1-flash-live-preview", "gemini-2.5-flash-native-audio-preview-09-2025"];
+let lastVoiceAt = 0, prevLive = null, prevSent = false;
 let nameChunks = [], unknownAges = [], unknownGenders = [], liveFloor = 0.005, liveEverWorked = false, liveRetries = 0;
 let ws = null, liveReady = false, liveModelIdx = 0, livePerson = null, liveFailed = false;
 let playCtx = null, playUntil = 0, inText = "", outText = "", liveGreeting = null;
@@ -661,7 +668,7 @@ function liveSendAudio(d, rate){
   const step = rate / 16000, n = Math.floor(d.length / step), pcm = new Int16Array(n);
   for(let i=0;i<n;i++){ const v = Math.max(-1, Math.min(1, d[Math.floor(i*step)])); pcm[i] = v < 0 ? v*0x8000 : v*0x7FFF; }
   const bytes = new Uint8Array(pcm.buffer); let bin = "";
-  for(let i=0;i<bytes.length;i++) bin += String.fromCharCode(bytes[i]);
+  for(let i=0;i<bytes.length;i+=0x2000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i+0x2000));
   ws.send(JSON.stringify({realtimeInput:{ audio:{ data: btoa(bin), mimeType:"audio/pcm;rate=16000" } }}));
 }
 function livePlay(b64, mime){
@@ -688,6 +695,7 @@ function liveTurnDone(){
   if(said){ addLog("me", (p ? p.name : "?") + ": " + (/[א-ת]/.test(said) ? said : "(דיבור שלא נקלט בבירור)")); lastActivity = Date.now(); }
   if(answer) addLog("bot", botName() + ": " + answer);
   if(mode === "askingName" && said){
+    mode = "naming";                                  // lock: don't ask twice
     const c = nameChunks; nameChunks = [];
     (async () => {
       let t = said;
@@ -733,10 +741,15 @@ async function rememberInBackground(p, said, answer){
 //  It wakes up when a face appears or someone touches the screen.
 // =====================================================================
 let sleeping = false, lastActivity = Date.now(), facePresent = false, sleepFaceCount = 0, lastSleepCheck = 0;
+let recognizing = false;
 async function recognize(){
+  if(recognizing) return;                       // phone is still busy with the previous look – skip
+  if(video.paused) { try{ video.play(); }catch(e){} }
   if(sleeping && Date.now() - lastSleepCheck < 2500) return;
   lastSleepCheck = Date.now();
-  await recognizeCore();
+  recognizing = true;
+  try{ await recognizeCore(); }catch(e){}
+  recognizing = false;
   if(sleeping){
     if(facePresent){ sleepFaceCount++; if(sleepFaceCount >= 2) wake(); }
     else sleepFaceCount = 0;
@@ -972,6 +985,7 @@ function toggleTalk(greeting){
     if(audioCtx) audioCtx.resume(); calib = []; lastActivity = Date.now();
     if(!playCtx) playCtx = new AudioContext(); playCtx.resume();   // unlock the speaker (phones need a button press)
     liveFailed = false; liveRetries = 0;
+    if(window.innerWidth < 800) faceMode(true);      // phone: show the robot face
     if(isLive()) liveConnect(typeof greeting === "string" ? greeting : undefined); else status("🎧 מקשיב... (דבר רגיל, ובסוף עצור לשנייה)");
   }
   else { speechSynthesis.cancel(); recording = false; liveClose(); status("עצרתי"); }
