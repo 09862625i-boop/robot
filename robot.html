@@ -53,12 +53,13 @@ if(!window.speechSynthesis){
   </svg>
   <div id="faceStatus"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 17</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 19</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
   <button class="green" onclick="faceMode(true)">😊 מסך פנים</button>
   <button onclick="parentSummary()">📋 סיכום להורים</button>
+  <button onclick="copyReport()">🐞 דוח תקלה ל-Claude</button>
 </div>
 <div class="box" id="settingsBox">
   <b>הגדרות:</b><br>
@@ -189,10 +190,20 @@ function saveSettings(){
   localStorage.setItem("idle", idle.value);
   alert("ההגדרות נשמרו ✔");
 }
+function stickyMs(){ return (Date.now() - lastActivity < 60000) ? 90000 : 15000; }   // in the middle of a talk: stay with the same person
 function savePeople(){
   localStorage.setItem("people5", JSON.stringify(people));
-  document.getElementById("people").textContent =
-    people.length ? "מכיר את: " + people.map(p=>p.name).join(", ") : "עדיין לא מכיר אף אחד";
+  const el = document.getElementById("people"); el.innerHTML = "";
+  if(!people.length){ el.textContent = "עדיין לא מכיר אף אחד"; return; }
+  el.appendChild(document.createTextNode("מכיר את: "));
+  people.forEach((p, i) => {
+    const b = document.createElement("span");
+    b.style.cssText = "display:inline-block;background:#edf2f7;border-radius:14px;padding:3px 10px;margin:3px;font-size:16px";
+    b.textContent = p.name + (personAge(p) ? " (" + personAge(p) + ")" : "") + " ";
+    const x = document.createElement("a"); x.textContent = "✕"; x.style.cssText = "color:#c53030;cursor:pointer;font-weight:bold;padding:0 4px";
+    x.onclick = () => { if(confirm("למחוק את " + p.name + " מהזיכרון?")){ people.splice(i,1); if(current === p) current = null; savePeople(); } };
+    b.appendChild(x); el.appendChild(b);
+  });
 }
 
 // ---------- start: camera + microphone (asked once) ----------
@@ -226,7 +237,7 @@ async function recognizeCore(){
   facePresent = !!f;
   if(f){ const b = f.detection.box; facePos = 1 - (b.x + b.width/2) / (video.videoWidth || 640); }
   if(!f){
-    if(current && Date.now() - lastSeen < 15000) return;      // looked away for a moment – still the same person
+    if(current && Date.now() - lastSeen < stickyMs()) return;      // looked away for a moment – still the same person
     document.getElementById("who").textContent = "לא רואה אף אחד"; current = null; unknownFaces = []; return;
   }
   const desc = Array.from(f.descriptor);
@@ -241,18 +252,20 @@ async function recognizeCore(){
     document.getElementById("who").textContent = "👋 מדבר עם: " + current.name;
     return;
   }
-  if(current && Date.now() - lastSeen < 15000) return;        // probably the same person in bad light
+  if(current && Date.now() - lastSeen < stickyMs()) return;        // probably the same person in bad light
   current = null;
   document.getElementById("who").textContent = "רואה מישהו שאני לא מכיר";
   unknownFaces.push(desc); if(unknownFaces.length > 10) unknownFaces.shift();
   if(f.age){ unknownAges.push(f.age); if(unknownAges.length > 10) unknownAges.shift(); }
   if(f.gender){ unknownGenders.push(f.gender); if(unknownGenders.length > 10) unknownGenders.shift(); }
-  if(!sleeping && talking && !speaking && !busy && !recording && mode === "chat" && unknownFaces.length >= 4 && Date.now() > ignoreUnknownUntil){
+  // ask a new face for its name only if it stays a while AND nobody was talking to the robot in the last 20 seconds
+  if(!sleeping && talking && !speaking && !busy && !recording && !livePlaying() && mode === "chat" && unknownFaces.length >= 8
+     && Date.now() - lastActivity > 20000 && Date.now() > ignoreUnknownUntil){
     mode = "askingName"; nameChunks = [];
     sayAny("שלום! אני " + botName() + ". אני עוד לא מכיר אותך. איך קוראים לך?");
   }
 }
-const NOT_NAMES = ["שלום","היי","הי","הלו","בוקר","טוב","ערב","צהריים","וברכה","ברכה","רובי","מה","נשמע","קוראים","לי","שמי","השם","שלי","אני","זה","הוא","היא","כן","לא","תודה","אה","אמ","נעים","מאוד"];
+const NOT_NAMES = ["אין","אנחנו","וחבר","חבר","גם","פה","כאן","שלנו","אתה","את","שלום","היי","הי","הלו","בוקר","טוב","ערב","צהריים","וברכה","ברכה","רובי","מה","נשמע","קוראים","לי","שמי","השם","שלי","אני","זה","הוא","היא","כן","לא","תודה","אה","אמ","נעים","מאוד"];
 function cleanName(t){
   const words = t.replace(/[.,!?"']/g,"").split(/\s+/).filter(w => w && !NOT_NAMES.includes(w) && w !== botName());
   return words[0] || "";
@@ -295,10 +308,12 @@ function startAudio(stream){
       if(talking && liveReady && !livePlaying()){
         // noise filter: quiet background sound is sent as silence, so only real speech reaches Gemini
         const nm = localStorage.getItem("noise") || "normal";
-        if(rms < liveFloor * 1.5) liveFloor = liveFloor * 0.98 + rms * 0.02;   // learn the room's background level
-        const gate = nm === "off" ? 0 : liveFloor * (nm === "strong" ? 3 : 1.8);
-        if(rms >= gate) lastVoiceAt = now;
-        const open = now - lastVoiceAt < 900;          // keep the mic open ~1 sec after speech, so words aren't cut
+        if(rms < liveFloor * 1.5) liveFloor = Math.min(0.01, liveFloor * 0.98 + rms * 0.02);   // learn the room's background level (capped, so it never "learns" your voice as noise)
+        const gate = nm === "strong" ? liveFloor * 3 : 0;   // "רגיל" = only the phone's own noise filter (never cuts your voice)
+        micLevel = Math.max(micLevel * 0.8, rms);
+        if(rms >= Math.max(gate, 0.02)){ lastVoiceAt = now; waitStart = 0; }
+        else if(!waitStart && now - lastVoiceAt > 300 && now - lastVoiceAt < 2000) waitStart = Date.now() - (now - lastVoiceAt);
+        const open = nm !== "strong" || now - lastVoiceAt < 900;          // keep the mic open ~1 sec after speech, so words aren't cut
         if(open && prevLive && !prevSent) liveSendAudio(prevLive, audioCtx.sampleRate);   // include the start of the word
         liveSendAudio(open ? d : new Float32Array(d.length), audioCtx.sampleRate);
         prevSent = open; prevLive = d;
@@ -599,7 +614,7 @@ function speak(text){
 //  LIVE MODE – Gemini hears and speaks directly (fast, human voice)
 // =====================================================================
 const LIVE_MODELS = ["gemini-3.8-live", "gemini-3.1-flash-live-preview", "gemini-2.5-flash-native-audio-preview-09-2025"];
-let lastVoiceAt = 0, prevLive = null, prevSent = false, liveFastVad = true;
+let lastVoiceAt = 0, prevLive = null, prevSent = false, liveFastVad = true, micLevel = 0, waitStart = 0;
 let nameChunks = [], unknownAges = [], unknownGenders = [], liveFloor = 0.005, liveEverWorked = false, liveRetries = 0;
 let ws = null, liveReady = false, liveModelIdx = 0, livePerson = null, liveFailed = false;
 let playCtx = null, playUntil = 0, inText = "", outText = "", liveGreeting = null;
@@ -621,6 +636,7 @@ function liveSystemPrompt(){
     " השתמש בעברית מדוברת ופשוטה ולא במילים ספרותיות או נדירות, כדי שההגייה תהיה טבעית." +
     " אל תפתח סיפור ב'היו היה' – פתח ב'פעם, לפני הרבה שנים...' או 'פעם אחת...'." +
     " הגה כמו ישראלי רגיל: 'יֶלֶד' (ye-led), 'סַבְתָּא', 'כְּשֶׁ...', 'הַיְלָדִים', ובלי להטעים בסוף מילה שהטעמה שלה בהתחלה (כמו 'בַּיִת', 'עֶרֶב', 'בֹּקֶר')." +
+    "\nענה תמיד ורק בעברית – אף פעם לא באנגלית או בשפה אחרת, בשום מצב." +
     "\nחשוב מאוד: כל מי שמדבר איתך מדבר עברית בלבד – גם אם נשמע לך כמו שפה אחרת, זו עברית שלא נקלטה טוב. לעיתים קרובות מדבר איתך ילד קטן (גיל 4–10) שמדבר לא ברור, מהר או חלקי." +
     " נסה להבין מה הילד התכוון לפי ההקשר. אם לא הבנת – אל תנחש ואל תענה על משהו אחר: אמור בעדינות 'לא שמעתי טוב, אפשר להגיד שוב?' ואל תעיר על השפה." +
     "\nהודעות שמתחילות ב'[הודעת מערכת' הן הוראות מהתוכנה, לא מהאדם – בצע אותן ואל תזכיר אותן.";
@@ -650,6 +666,7 @@ function liveConnect(greeting){
     const txt = typeof ev.data === "string" ? ev.data : await ev.data.text();
     let m; try{ m = JSON.parse(txt); }catch(e){ return; }
     if(m.setupComplete){
+      tech("Live מחובר (" + model + ")" + (liveFastVad ? "" : " בלי VAD מהיר"));
       gotSetup = true; liveReady = true; liveOpenedAt = Date.now(); liveEverWorked = true; liveRetries = 0; status("🎧 מקשיב... (Live)");
       if(liveGreeting) liveSendText("[הודעת מערכת – לא מהאדם] " + liveGreeting);
       return;
@@ -664,6 +681,7 @@ function liveConnect(greeting){
     if(sc.turnComplete) liveTurnDone();
   };
   ws.onclose = ev => {
+    tech("Live נסגר: " + ev.code + " " + (ev.reason||"") + (gotSetup ? "" : " (לפני שהתחבר)"));
     liveReady = false;
     if(!gotSetup && liveFastVad && talking && !ws?._manual){ liveFastVad = false; setTimeout(()=>liveConnect(liveGreeting), 300); return; }
     if(liveOpenedAt){ countUse("sec", (Date.now() - liveOpenedAt)/1000, liveKeyIdx); liveOpenedAt = 0; }
@@ -712,6 +730,7 @@ function liveSendAudio(d, rate){
   ws.send(JSON.stringify({realtimeInput:{ audio:{ data: btoa(bin), mimeType:"audio/pcm;rate=16000" } }}));
 }
 function livePlay(b64, mime){
+  if(waitStart){ const sec = ((Date.now() - waitStart)/1000).toFixed(1); addLog("bot", "⏱ ענה אחרי " + sec + " שניות"); tech("זמן תגובה " + sec + " שנ'"); waitStart = 0; }
   if(!playCtx) playCtx = new AudioContext();
   if(playCtx.state === "suspended") playCtx.resume();
   const rate = parseInt((mime||"").split("rate=")[1]) || 24000;
@@ -740,7 +759,7 @@ function liveTurnDone(){
     (async () => {
       let t = said;
       try{
-        t = await gemini(null, [{role:"user", parts:[{text:"ילד או מבוגר ישראלי אומר בהקלטה את השם הפרטי שלו, בעברית. תמלל בעברית בדיוק מה שנשמע, כולל השם כפי שהוא נשמע באמת – אל תחליף אותו בשם אחר ואל תתרגם לשפה אחרת. החזר רק את התמלול בעברית."},
+        t = await gemini(null, [{role:"user", parts:[{text:"הרובוט שאל 'איך קוראים לך?' וזו התשובה בהקלטה, בעברית. אם נאמר בה שם פרטי של אדם – החזר רק את השם הפרטי, בעברית, בדיוק כפי שנשמע (אל תחליף אותו בשם אחר). אם לא נאמר שם פרטי (למשל רק 'אני וחבר', 'כן', 'אנחנו') – החזר רק את המילה: אין"},
           {inline_data:{mime_type:"audio/wav", data: toWavBase64(c, audioCtx.sampleRate)}}]}]);
       }catch(e){}
       handleName(t);
@@ -900,6 +919,13 @@ function faceMode(on){
 }
 function faceTap(){ if(!talking) toggleTalk(); }
 let blinkUntil = 0, nextBlink = Date.now() + 3000, lookX = 0, mouthOpen = 0;
+setInterval(() => {
+  const el = document.getElementById("status");
+  if(talking && liveReady && !speaking && el.textContent.indexOf("מקשיב") >= 0){
+    const bars = Math.min(10, Math.round(micLevel * 200));
+    el.textContent = "🎧 מקשיב... (Live) " + "▮".repeat(bars) + "▯".repeat(10 - bars);
+  }
+}, 200);
 function drawFace(){
   requestAnimationFrame(drawFace);
   if(!document.getElementById("face").classList.contains("on")) return;
@@ -923,7 +949,7 @@ function drawFace(){
   const o = mouthOpen * 45;
   mouth.setAttribute("d", o > 3 ? `M150 215 Q200 ${235 + o} 250 215 Q200 ${215 + o*0.3} 150 215` : "M150 220 Q200 250 250 220");
   mouth.setAttribute("fill", o > 3 ? "#5a1a2a" : "#ffffff00");
-  faceStatus.textContent = sleeping ? "😴" : (!talking ? "לגעת במסך כדי לדבר איתי" : (current ? "👋 " + current.name : ""));
+  faceStatus.textContent = sleeping ? "😴" : (!talking ? "לגעת במסך כדי לדבר איתי" : (livePlaying() ? "" : "🎤 " + "▮".repeat(Math.min(10, Math.round(micLevel * 200)))));
 }
 requestAnimationFrame(drawFace);
 
@@ -1017,6 +1043,27 @@ async function parentSummary(){
       "אלה השיחות של היום בין רובוט משפחתי לבני המשפחה. כתוב להורים סיכום קצר בעברית פשוטה: לכל אחד – 2 עד 4 שורות: על מה דיבר, באיזה מצב רוח נראה, " +
       "ומשהו שכדאי להורים לשים לב אליו (אם יש). אל תמציא דברים שלא נאמרו.\n\n" + parts.join("\n\n").slice(0, 20000)}]}]);
   }catch(e){ summary.textContent = "לא הצלחתי להכין סיכום: " + e.message; }
+}
+
+
+// ---------- bug report for Claude ----------
+const techLog = [];
+function tech(msg){ techLog.push(new Date().toLocaleTimeString("he-IL") + " " + msg); if(techLog.length > 150) techLog.shift(); }
+window.addEventListener("error", e => tech("שגיאה: " + e.message + " (" + (e.lineno||"") + ")"));
+window.addEventListener("unhandledrejection", e => tech("שגיאה: " + (e.reason && e.reason.message || e.reason)));
+async function copyReport(){
+  const conv = [...document.querySelectorAll("#log div")].slice(-60).map(d => d.textContent).join("\n");
+  const txt = "=== דוח תקלה – " + document.querySelector("h1").textContent + " ===\n" +
+    "מכשיר: " + navigator.userAgent + "\nמסך: " + innerWidth + "x" + innerHeight + "\n" +
+    "הגדרות: מצב " + (localStorage.getItem("engine")||"live") + ", קול " + (localStorage.getItem("voice")||"") + ", סינון " + (localStorage.getItem("noise")||"") + "\n" +
+    "מכיר: " + people.map(p => p.name + "(" + (personAge(p)||"?") + ")").join(", ") + "\n\n--- אירועים טכניים ---\n" + techLog.join("\n") +
+    "\n\n--- השיחה ---\n" + conv;
+  try{ await navigator.clipboard.writeText(txt); alert("✔ הדוח הועתק. עכשיו פתח את השיחה עם Claude, לחץ לחיצה ארוכה ובחר 'הדבק'."); }
+  catch(e){
+    const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); alert("✔ הדוח הועתק. הדבק אותו בשיחה עם Claude."); }catch(e2){ alert("לא הצלחתי להעתיק"); }
+    ta.remove();
+  }
 }
 
 // ---------- buttons ----------
