@@ -28,7 +28,18 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);   // always take the newest robot version
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                // first run: put the built-in keys into the robot's settings (only if there are none yet)
+                String k = BuildConfig.GEMINI_KEYS.replace("\\", "").replace("'", "").replace("\"", "").trim();
+                if (k.length() > 0) {
+                    v.evaluateJavascript("(function(){try{if(!localStorage.getItem('gkeys')||localStorage.getItem('gkeys')==='[]'){" +
+                        "localStorage.setItem('gkeys', JSON.stringify('" + k + "'.split(',').map(function(x){return x.trim();}).filter(Boolean)));" +
+                        "location.reload();}}catch(e){}})();", null);
+                }
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest r) {
