@@ -53,7 +53,7 @@ if(!window.speechSynthesis){
   </svg>
   <div id="faceStatus"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 22</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 23</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -523,7 +523,8 @@ function systemPrompt(){
   const who = (p ? `אתה מדבר עכשיו עם ${p.name}.` : "אתה מדבר עם מישהו שאתה עוד לא מכיר.") + " " + listenerRule();
   const mem = p && p.notes.length ? "דברים שאתה זוכר עליו/ה משיחות קודמות:\n- " + p.notes.join("\n- ") : "עדיין אין לך זיכרונות על האדם הזה.";
   return `אתה ${myName(p)}, רובוט חם וחברותי שגר בבית של משפחה ${fam}.${p && p.botNick ? ` (${p.name} בחר/ה לקרוא לך ${p.botNick} – כשאתה מדבר איתו/ה זה השם שלך.)` : ""}
-${calendarInfo} כשמדברים על פרשת השבוע, חגים או תאריכים – השתמש רק במידע הזה, ואל תנחש.
+${calendarInfo} כשמדברים על פרשת השבוע, חגים או תאריכים – השתמש רק במידע הזה, ואל תנחש. אל תפתח בעצמך בדיבור על התאריך, הפרשה או החגים – רק אם שואלים אותך או שזה ממש קשור לשיחה.
+אל תמציא דברים על הבית, על המשפחה או על מה שקרה (למשל "החנוכייה כבר מוכנה", "בדיוק קראנו") – אתה יודע רק מה שסיפרו לך. אם אתה לא יודע – שאל.
 ${lifeStageRule(p)}
 דבר תמיד בעברית פשוטה וטבעית, כמו חבר של המשפחה. ${lengthRule()} ${ageRule()} התאם את הסגנון, הערכים והשפה לאורח החיים של משפחה ${fam}.
 עם ילדים – דבר בגובה העיניים, בעדינות, ותמיד בצורה בטוחה ומתאימה לגיל. אל תבקש סודות ואל תעודד להסתיר דברים מההורים.
@@ -664,7 +665,7 @@ function liveConnect(greeting){
       systemInstruction:{ parts:[{ text: liveSystemPrompt() }] },
       inputAudioTranscription:{}, outputAudioTranscription:{},
       ...(liveFastVad ? { realtimeInputConfig:{ automaticActivityDetection:{
-          startOfSpeechSensitivity:"START_SENSITIVITY_LOW", endOfSpeechSensitivity:"END_SENSITIVITY_HIGH",
+          endOfSpeechSensitivity:"END_SENSITIVITY_HIGH",
           prefixPaddingMs:200, silenceDurationMs:600 } } } : {})
     }}));
   };
