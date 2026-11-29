@@ -53,7 +53,7 @@ if(!window.speechSynthesis){
   </svg>
   <div id="faceStatus"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 20</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 21</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -220,7 +220,7 @@ async function start(){
   catch(e){ throw new Error("המצלמה: " + explain(e)); }
   status("מפעיל מיקרופון...");
   let mic;
-  try{ mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true, channelCount:1}}); }
+  try{ mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:false, channelCount:1}}); }
   catch(e){ throw new Error("המיקרופון: " + explain(e)); }
   try{ startAudio(mic); } catch(e){ throw new Error("האוזניים: " + e.message); }
   loadCalendar();
@@ -619,7 +619,7 @@ let nameChunks = [], unknownAges = [], unknownGenders = [], liveFloor = 0.005, l
 let ws = null, liveReady = false, liveModelIdx = 0, livePerson = null, liveFailed = false;
 let playCtx = null, playUntil = 0, inText = "", outText = "", liveGreeting = null;
 const isLive = () => (localStorage.getItem("engine") || "live") === "live" && !liveFailed;
-const livePlaying = () => playCtx && playCtx.currentTime < playUntil + 0.3;
+const livePlaying = () => playCtx && playCtx.currentTime < playUntil + 0.9;   // + echo tail, so the robot doesn't hear itself
 
 function sayAny(text){
   if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] אמור עכשיו בקול, בדיוק כך: " + text);
@@ -679,7 +679,7 @@ function liveConnect(greeting){
     for(const part of (sc.modelTurn?.parts || [])){
       if(part.inlineData?.data) livePlay(part.inlineData.data, part.inlineData.mimeType);
     }
-    if(sc.interrupted){ playUntil = 0; }
+    if(sc.interrupted){ stopAllVoice(); tech("נקטע באמצע דיבור"); }
     if(sc.turnComplete) liveTurnDone();
   };
   ws.onclose = ev => {
@@ -707,6 +707,7 @@ function liveConnect(greeting){
   };
 }
 function liveClose(manual){
+  stopAllVoice();
   if(ws){ ws._manual = true; try{ ws.close(); }catch(e){} }
   ws = null; liveReady = false;
 }
@@ -737,6 +738,11 @@ function liveSendAudio(d, rate){
   for(let i=0;i<bytes.length;i+=0x2000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i+0x2000));
   ws.send(JSON.stringify({realtimeInput:{ audio:{ data: btoa(bin), mimeType:"audio/pcm;rate=16000" } }}));
 }
+let playingSrcs = [];
+function stopAllVoice(){
+  for(const x of playingSrcs){ try{ x.stop(); }catch(e){} }
+  playingSrcs = []; playUntil = 0;
+}
 function livePlay(b64, mime){
   gotAudio++;
   if(waitStart){ const sec = ((Date.now() - waitStart)/1000).toFixed(1); addLog("bot", "⏱ ענה אחרי " + sec + " שניות"); tech("זמן תגובה " + sec + " שנ'"); waitStart = 0; }
@@ -747,6 +753,7 @@ function livePlay(b64, mime){
   for(let i=0;i<n;i++){ let v = bin.charCodeAt(2*i) | (bin.charCodeAt(2*i+1) << 8); if(v >= 0x8000) v -= 0x10000; ch[i] = v / 0x8000; }
   const src = playCtx.createBufferSource(); src.buffer = buf; src.connect(getAnalyser());
   const pr = pitchRate(); src.playbackRate.value = pr;          // higher = younger-sounding voice
+  playingSrcs.push(src); src.onended = () => { playingSrcs = playingSrcs.filter(x => x !== src); };
   const t = Math.max(playCtx.currentTime + 0.02, playUntil);
   src.start(t); playUntil = t + buf.duration / pr;
   status("🗣 מדבר... (Live)");
