@@ -61,7 +61,7 @@ if(!window.speechSynthesis){
 <button class="green" style="font-size:20px" onclick="faceMode(true)">🤖 חזרה לרובוט</button>
 <button onclick="document.body.classList.toggle('showcam')">📷 הצג/הסתר מצלמה</button>
 <button onclick="clearSavedLog()">🗑 מחק היסטוריית שיחות</button>
-<h1>🤖 הרובוט המשפחתי – גרסה 25</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 26</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -125,6 +125,11 @@ if(!window.speechSynthesis){
   זמן שיחה מקסימלי לילד ביום (דקות, 0 = בלי הגבלה): <input id="kidLimit" type="number" min="0" style="width:70px"><br>
   שעות שקט – מ: <input id="quietFrom" type="time"> עד: <input id="quietTo" type="time"> (להשאיר ריק = בלי)<br>
   קוד הורים (4 ספרות, לא חובה): <input id="pin" type="password" inputmode="numeric" maxlength="8" style="width:90px"><br>
+  <br><b>📧 סיכום יומי במייל להורים:</b><br>
+  כתובת השליחה (מ-Google Apps Script): <input id="mailUrl" size="40" placeholder="https://script.google.com/macros/s/.../exec"><br>
+  סיסמת שליחה: <input id="mailToken" size="12"> &nbsp; שם המכשיר: <input id="devName" size="14" placeholder="למשל: הטלפון של מאיר"><br>
+  שעת שליחה: <input id="mailTime" type="time" value="20:00">
+  <button type="button" onclick="sendDailyMail(true)">📨 שלח עכשיו לבדיקה</button><br>
   <button onclick="saveSettings()">שמור הגדרות</button>
   <button onclick="settingsBox.style.display='none'">סגור הגדרות</button>
 </div>
@@ -173,6 +178,10 @@ function loadSettings(){
   quietFrom.value = localStorage.getItem("quietFrom") || "";
   quietTo.value = localStorage.getItem("quietTo") || "";
   pin.value = localStorage.getItem("pin") || "";
+  mailUrl.value = localStorage.getItem("mailUrl") || "";
+  mailToken.value = localStorage.getItem("mailToken") || "";
+  devName.value = localStorage.getItem("devName") || "";
+  mailTime.value = localStorage.getItem("mailTime") || "20:00";
   if(!getKeys().length) settingsBox.style.display = "block";
   talkLen.value = localStorage.getItem("talkLen") || "medium";
   botname.value = botName();
@@ -189,6 +198,10 @@ function saveSettings(){
   localStorage.setItem("quietFrom", quietFrom.value);
   localStorage.setItem("quietTo", quietTo.value);
   localStorage.setItem("pin", pin.value.trim());
+  localStorage.setItem("mailUrl", mailUrl.value.trim());
+  localStorage.setItem("mailToken", mailToken.value.trim());
+  localStorage.setItem("devName", devName.value.trim());
+  localStorage.setItem("mailTime", mailTime.value || "20:00");
   localStorage.setItem("talkLen", talkLen.value);
   localStorage.setItem("gkeys", JSON.stringify(ks)); localStorage.setItem("keyIdx", "0"); showUsage();
   localStorage.setItem("botname", botname.value.trim() || "רובי");
@@ -1076,10 +1089,11 @@ setInterval(() => {
 // ---------- daily summary for parents ----------
 function addDayLog(p, said, answer){
   try{
-    const all = JSON.parse(localStorage.getItem("daylog") || "[]").filter(x => x.d === todayStr());
+    const keep = [0,1,2].map(n => new Date(Date.now() - n*86400000).toDateString());
+    const all = JSON.parse(localStorage.getItem("daylog") || "[]").filter(x => keep.includes(x.d));
     all.push({d: todayStr(), t: new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"}),
               w: p ? p.name + (personAge(p) ? " (גיל " + personAge(p) + ")" : "") : "לא מזוהה", u: said, b: (answer||"").slice(0,300)});
-    localStorage.setItem("daylog", JSON.stringify(all.slice(-300)));
+    localStorage.setItem("daylog", JSON.stringify(all.slice(-600)));
   }catch(e){}
 }
 async function parentSummary(){
@@ -1097,6 +1111,54 @@ async function parentSummary(){
   }catch(e){ summary.textContent = "לא הצלחתי להכין סיכום: " + e.message; }
 }
 
+
+
+// ---------- daily summary by email to the parent ----------
+async function makeSummary(dayStr){
+  let rows = [];
+  try{ rows = JSON.parse(localStorage.getItem("daylog") || "[]").filter(x => x.d === dayStr); }catch(e){}
+  if(!rows.length) return null;
+  const text = rows.map(x => x.t + " " + x.w + ": " + x.u + "\nרובוט: " + x.b).join("\n");
+  const sum = await gemini(null, [{role:"user", parts:[{text:
+    "אלה השיחות של היום בין רובוט משפחתי לבני המשפחה. כתוב להורים סיכום קצר בעברית פשוטה: לכל אחד – 2 עד 4 שורות: על מה דיבר, באיזה מצב רוח נראה, " +
+    "ומשהו שכדאי להורים לשים לב אליו (אם יש). אל תמציא דברים שלא נאמרו.\n\n" + text.slice(0, 20000)}]}]);
+  return {sum, text, count: rows.length};
+}
+async function sendDailyMail(manual, dayStr){
+  const url = localStorage.getItem("mailUrl"), token = localStorage.getItem("mailToken") || "";
+  if(!url){ if(manual) alert("קודם צריך להדביק את כתובת השליחה בהגדרות ולשמור"); return false; }
+  dayStr = dayStr || todayStr();
+  let s;
+  try{ s = await makeSummary(dayStr); }catch(e){ if(manual) alert("לא הצלחתי להכין סיכום: " + e.message); return false; }
+  if(!s){ if(manual) alert("עוד לא היו שיחות היום – אין מה לשלוח"); return false; }
+  const dev = localStorage.getItem("devName") || "הרובוט";
+  const date = new Date(dayStr).toLocaleDateString("he-IL");
+  const body = "📋 סיכום השיחות עם " + botName() + " – " + dev + " – " + date + "\n\n" + s.sum +
+               "\n\n────────────\nהשיחה המלאה (" + s.count + " משפטים):\n\n" + s.text;
+  try{
+    await fetch(url, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain"},
+      body: JSON.stringify({token, subject: "סיכום יומי מהרובוט – " + dev + " – " + date, body})});
+    localStorage.setItem("mailSentDay", dayStr);
+    tech("נשלח מייל סיכום ליום " + date);
+    if(manual) alert("✔ נשלח! בדוק את המייל בעוד דקה (גם בתיקיית ספאם).");
+    return true;
+  }catch(e){ tech("שליחת מייל נכשלה: " + e.message); if(manual) alert("השליחה נכשלה: " + e.message); return false; }
+}
+async function mailCheck(){
+  if(!localStorage.getItem("mailUrl")) return;
+  const sent = localStorage.getItem("mailSentDay") || "";
+  const yesterday = new Date(Date.now() - 86400000).toDateString();
+  // missed yesterday (the app was closed at sending time) – send it now
+  if(sent !== yesterday && sent !== todayStr() && localStorage.getItem("mailYesterdayTried") !== yesterday){
+    localStorage.setItem("mailYesterdayTried", yesterday);
+    await sendDailyMail(false, yesterday);
+  }
+  const [h, m] = (localStorage.getItem("mailTime") || "20:00").split(":").map(Number);
+  const now = new Date();
+  if(sent !== todayStr() && now.getHours()*60 + now.getMinutes() >= h*60 + m) await sendDailyMail(false);
+}
+setTimeout(mailCheck, 20000);
+setInterval(mailCheck, 5 * 60000);
 
 // ---------- bug report for Claude ----------
 const techLog = [];
