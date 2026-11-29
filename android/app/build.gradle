@@ -8,8 +8,7 @@ android {
         targetSdk 34
         versionCode 3
         versionName "1.2"
-        // the Gemini keys come from a hidden GitHub "secret" (not written in the public files)
-        buildConfigField "String", "GEMINI_KEYS", "\"" + (System.getenv("GEMINI_KEYS") ?: "") + "\""
+        buildConfigField "String", "GEMINI_KEYS", "\"" + (System.getenv("GEMINI_KEYS") ?: "").replaceAll("[^A-Za-z0-9._,\\-]", "") + "\""
     }
     signingConfigs {
         fixed {
