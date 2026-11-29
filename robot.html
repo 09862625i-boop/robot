@@ -53,7 +53,7 @@ if(!window.speechSynthesis){
   </svg>
   <div id="faceStatus"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 16</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 17</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -212,6 +212,7 @@ async function start(){
   try{ mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true, channelCount:1}}); }
   catch(e){ throw new Error("המיקרופון: " + explain(e)); }
   try{ startAudio(mic); } catch(e){ throw new Error("האוזניים: " + e.message); }
+  loadCalendar();
   status("מוכן ✔ – לחץ 'התחל שיחה'");
   setInterval(recognize, 1000);
 }
@@ -270,7 +271,7 @@ function handleName(text){
     const p = {name: name2, faces: unknownFaces.slice(), notes: [], history: [], ageEst: est, gender: isBoy ? "m" : "f"};
     people.push(p); savePeople(); current = p; unknownFaces = [];
     addLog("bot", botName() + ": נעים מאוד, " + name2 + "!");
-    if(isLive()){ livePerson = p; liveNote(personBrief(p) + " עכשיו הכרת אותו/ה. אמור/י בחום: נעים מאוד " + name2 + ", ושאל/י בן/בת כמה " + (p.gender === "f" ? "היא" : "הוא") + "."); }
+    if(isLive()){ livePerson = p; liveNote(personBrief(p) + " עכשיו הכרת אותו/ה. אמור/י בחום: נעים מאוד " + name2 + ", ושאל/י בן/בת כמה " + (p.gender === "f" ? "היא" : "הוא") + ". אחרי שתקבל תשובה, שאל בחביבות ובשמחה: 'אני " + botName() + " הרובוט. רוצה לבחור לי שם אחר?'"); }
     else speak("נעים מאוד, " + name2 + "! עכשיו אני מכיר אותך. על מה בא לך לדבר?");
   } else {
     ignoreUnknownUntil = Date.now() + 5*60*1000; unknownFaces = [];
@@ -339,6 +340,25 @@ function toWavBase64(chs, rate){
   let bin = ""; const bytes = new Uint8Array(buf);
   for(let i=0;i<bytes.length;i+=0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i+0x8000));
   return btoa(bin);
+}
+
+
+// ---------- today's date, Hebrew date and this week's parasha (from hebcal.com) ----------
+let calendarInfo = "";
+async function loadCalendar(){
+  const d = new Date();
+  let heb = "";
+  try{ heb = new Intl.DateTimeFormat("he-u-ca-hebrew", {day:"numeric", month:"long", year:"numeric"}).format(d); }catch(e){}
+  const greg = d.toLocaleDateString("he-IL", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+  calendarInfo = "היום " + greg + (heb ? " (" + heb + ")" : "") + ".";
+  try{
+    const r = await fetch("https://www.hebcal.com/shabbat?cfg=json&geonameid=281184&M=on&lg=he");
+    const j = await r.json();
+    const par = (j.items || []).find(x => x.category === "parashat");
+    const hol = (j.items || []).filter(x => x.category === "holiday").map(x => x.hebrew || x.title);
+    if(par) calendarInfo += " פרשת השבוע (בישראל): " + (par.hebrew || par.title) + ".";
+    if(hol.length) calendarInfo += " חגים/מועדים קרובים: " + hol.join(", ") + ".";
+  }catch(e){}
 }
 
 // ---------- brain (Gemini) ----------
@@ -429,6 +449,20 @@ async function geminiStream(system, contents, onText){
   throw new Error(msg + "  [פרטים לClaude: " + lastCode + " – " + lastMsg + "]");
 }
 
+
+function myName(p){ p = p || current; return (p && p.botNick) || botName(); }
+function lifeStageRule(p){
+  if(!p) return "";
+  const y = personAge(p), boy = p.gender !== "f";
+  const role = p.role ? ` ${p.name} סיפר/ה לך: ${p.role}.` : "";
+  if(y == null) return role;
+  if(y >= 12 && y <= 13 && boy) return role + ` ${p.name} בגיל בר מצווה: הצע בחום לעזור לו להתכונן – פרשת הבר מצווה, הטעמים וקריאת התורה, הברכות והדרשה.`;
+  if(y >= 11 && y <= 12 && !boy) return role + ` ${p.name} בגיל בת מצווה: הצע בחום לעזור לה להתכונן – רעיונות לפרויקט, דבר תורה ומשמעות המצוות.`;
+  if(y >= 14 && y <= 18) return role + ` ${p.name} בגיל תיכון: שאל באיזו כיתה ומה הוא/היא לומד/ת, והצע עזרה בשיעורי בית, מבחנים ובגרויות – הסברים, תרגול ושאלות חזרה.`;
+  if(y >= 19 && !p.role) return ` אם עוד לא ידוע – שאל בטבעיות במה ${p.name} עובד/ת או עוסק/ת, והצע לעזור במשהו שקשור לעבודה (רעיונות, כתיבה, תכנון, הסברים).`;
+  if(y >= 19) return role + ` הצע מדי פעם עזרה במשהו שקשור לעיסוק הזה.`;
+  return role;
+}
 function lengthRule(){
   const l = localStorage.getItem("talkLen") || "medium";
   if(l === "short") return "ענה בקצרה – משפט או שניים.";
@@ -469,7 +503,9 @@ function systemPrompt(){
   const p = current, fam = localStorage.getItem("family") || "דתית";
   const who = (p ? `אתה מדבר עכשיו עם ${p.name}.` : "אתה מדבר עם מישהו שאתה עוד לא מכיר.") + " " + listenerRule();
   const mem = p && p.notes.length ? "דברים שאתה זוכר עליו/ה משיחות קודמות:\n- " + p.notes.join("\n- ") : "עדיין אין לך זיכרונות על האדם הזה.";
-  return `אתה ${botName()}, רובוט חם וחברותי שגר בבית של משפחה ${fam}.
+  return `אתה ${myName(p)}, רובוט חם וחברותי שגר בבית של משפחה ${fam}.${p && p.botNick ? ` (${p.name} בחר/ה לקרוא לך ${p.botNick} – כשאתה מדבר איתו/ה זה השם שלך.)` : ""}
+${calendarInfo} כשמדברים על פרשת השבוע, חגים או תאריכים – השתמש רק במידע הזה, ואל תנחש.
+${lifeStageRule(p)}
 דבר תמיד בעברית פשוטה וטבעית, כמו חבר של המשפחה. ${lengthRule()} ${ageRule()} התאם את הסגנון, הערכים והשפה לאורח החיים של משפחה ${fam}.
 עם ילדים – דבר בגובה העיניים, בעדינות, ותמיד בצורה בטוחה ומתאימה לגיל. אל תבקש סודות ואל תעודד להסתיר דברים מההורים.
 בני המשפחה שאתה מכיר: ${people.map(x=>x.name).join(", ") || "עדיין אף אחד"}.
@@ -563,7 +599,7 @@ function speak(text){
 //  LIVE MODE – Gemini hears and speaks directly (fast, human voice)
 // =====================================================================
 const LIVE_MODELS = ["gemini-3.8-live", "gemini-3.1-flash-live-preview", "gemini-2.5-flash-native-audio-preview-09-2025"];
-let lastVoiceAt = 0, prevLive = null, prevSent = false;
+let lastVoiceAt = 0, prevLive = null, prevSent = false, liveFastVad = true;
 let nameChunks = [], unknownAges = [], unknownGenders = [], liveFloor = 0.005, liveEverWorked = false, liveRetries = 0;
 let ws = null, liveReady = false, liveModelIdx = 0, livePerson = null, liveFailed = false;
 let playCtx = null, playUntil = 0, inText = "", outText = "", liveGreeting = null;
@@ -604,7 +640,10 @@ function liveConnect(greeting){
       generationConfig:{ responseModalities:["AUDIO"],
         speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName: localStorage.getItem("voice") || "Puck" } } } },
       systemInstruction:{ parts:[{ text: liveSystemPrompt() }] },
-      inputAudioTranscription:{}, outputAudioTranscription:{}
+      inputAudioTranscription:{}, outputAudioTranscription:{},
+      ...(liveFastVad ? { realtimeInputConfig:{ automaticActivityDetection:{
+          startOfSpeechSensitivity:"START_SENSITIVITY_HIGH", endOfSpeechSensitivity:"END_SENSITIVITY_HIGH",
+          prefixPaddingMs:200, silenceDurationMs:600 } } } : {})
     }}));
   };
   ws.onmessage = async ev => {
@@ -626,6 +665,7 @@ function liveConnect(greeting){
   };
   ws.onclose = ev => {
     liveReady = false;
+    if(!gotSetup && liveFastVad && talking && !ws?._manual){ liveFastVad = false; setTimeout(()=>liveConnect(liveGreeting), 300); return; }
     if(liveOpenedAt){ countUse("sec", (Date.now() - liveOpenedAt)/1000, liveKeyIdx); liveOpenedAt = 0; }
     const quota = /quota|exhaust|limit|429/i.test(ev.reason || "");
     if(quota && talking && !ws?._manual && nextKey()){ setTimeout(()=>liveConnect(liveGreeting), 500); return; }
@@ -657,7 +697,7 @@ function liveNote(text){   // update the conversation without hanging up (hangin
 }
 function personBrief(p){
   if(!p) return "מולך עכשיו מישהו שאתה לא מכיר.";
-  return "עכשיו מולך " + p.name + ". " + listenerRule() + (p.notes.length ? " דברים שאתה זוכר עליו/ה: " + p.notes.slice(-10).join("; ") + "." : "");
+  return "עכשיו מולך " + p.name + ". " + (p.botNick ? "כשאתה מדבר איתו/ה השם שלך הוא " + p.botNick + ". " : "השם שלך הוא " + botName() + ". ") + listenerRule() + " " + lifeStageRule(p) + (p.notes.length ? " דברים שאתה זוכר עליו/ה: " + p.notes.slice(-10).join("; ") + "." : "");
 }
 function liveSendText(t){
   if(!ws || ws.readyState !== 1) return;
@@ -716,21 +756,28 @@ function liveTurnDone(){
   if(current !== livePerson && current){ livePerson = current; liveNote(personBrief(current) + " פנה אליו בשמו בקצרה."); }
 }
 async function rememberInBackground(p, said, answer){
-  if(!p.age){
-    try{
-      const a = await gemini(null, [{role:"user", parts:[{text:
-        "הרובוט שאל או דיבר עם " + p.name + ". " + p.name + " אמר: \"" + said + "\"\nהאם " + p.name + " אמר כאן בן/בת כמה הוא? אם כן החזר רק את המספר (למשל 6). אם לא – החזר רק: אין"}]}]);
-      const n = parseInt((a||"").replace(/[^0-9]/g,""));
-      if(n > 1 && n < 110){ p.age = n; savePeople(); addLog("bot", "📝 שמרתי: " + p.name + " בן/בת " + n);
-        if(isLive()) liveNote(p.name + " בן/בת " + n + ". " + listenerRule() + " המשך את השיחה בטבעיות."); return; }
-    }catch(e){}
-  }
   try{
     const r = await gemini(null, [{role:"user", parts:[{text:
-      "קטע משיחה בין רובוט משפחתי ל" + p.name + ":\n" + p.name + ": " + said + "\nרובוט: " + answer +
-      "\n\nהאם " + p.name + " סיפר משהו חדש ששווה לזכור עליו לטווח ארוך (גיל, תחביב, אירוע קרוב, משהו שמעסיק אותו)? " +
-      "אם כן – כתוב אותו במשפט קצר אחד. אם לא – כתוב רק: אין"}]}]);
-    if(r && !/^אין/.test(r.trim()) && r.length < 200){ p.notes.push(r.trim()); p.notes = p.notes.slice(-40); savePeople(); }
+      "קטע משיחה בין רובוט משפחתי (ששמו כרגע " + myName(p) + ") ל" + p.name + ":\n" + p.name + ": " + said + "\nרובוט: " + answer +
+      "\n\nהחזר JSON בלבד, בלי שום טקסט נוסף, במבנה:\n" +
+      '{"age": מספר או null, "robotName": "שם" או null, "role": "טקסט" או null, "fact": "טקסט" או null}\n' +
+      "age – רק אם " + p.name + " אמר כאן במפורש את גילו.\n" +
+      "robotName – רק אם " + p.name + " בחר/נתן כאן במפורש שם חדש לרובוט.\n" +
+      "role – רק אם סיפר במה הוא עובד / באיזו כיתה הוא / מה הוא לומד (משפט קצר).\n" +
+      "fact – משהו חדש וחשוב לזכור עליו לטווח ארוך (תחביב, אירוע קרוב, משהו שמעסיק אותו), במשפט קצר."}]}]);
+    const m = (r || "").match(/\{[\s\S]*\}/); if(!m) return;
+    const j = JSON.parse(m[0]);
+    const notes = [];
+    const n = parseInt(j.age);
+    if(n > 1 && n < 110 && n !== p.age){ p.age = n; addLog("bot", "📝 שמרתי: " + p.name + " בן/בת " + n); notes.push(p.name + " בן/בת " + n + ". " + listenerRule()); }
+    if(j.robotName && typeof j.robotName === "string" && j.robotName.length < 20){
+      p.botNick = j.robotName.trim(); addLog("bot", "📝 " + p.name + " קרא/ה לי: " + p.botNick);
+      notes.push("מעכשיו, כשאתה מדבר עם " + p.name + ", השם שלך הוא " + p.botNick + ". שמח על השם החדש.");
+    }
+    if(j.role && typeof j.role === "string"){ p.role = j.role.trim(); notes.push(lifeStageRule(p)); }
+    if(j.fact && typeof j.fact === "string" && j.fact.length < 200){ p.notes.push(j.fact.trim()); p.notes = p.notes.slice(-40); }
+    savePeople();
+    if(notes.length && isLive()) liveNote(notes.join(" ") + " המשך את השיחה בטבעיות.");
   }catch(e){}
 }
 
