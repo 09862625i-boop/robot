@@ -53,7 +53,7 @@ if(!window.speechSynthesis){
   </svg>
   <div id="faceStatus"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 19</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 20</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -650,7 +650,9 @@ function liveConnect(greeting){
   const key = curKey(); liveKeyIdx = keyIdx(); liveOpenedAt = 0;
   ws = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(key));
   let gotSetup = false;
+  tech("מתחבר ל-Live...");
   ws.onopen = () => {
+    tech("החיבור נפתח, שולח הגדרות");
     ws.send(JSON.stringify({setup:{
       model: "models/" + model,
       generationConfig:{ responseModalities:["AUDIO"],
@@ -721,8 +723,14 @@ function liveSendText(t){
   if(!ws || ws.readyState !== 1) return;
   ws.send(JSON.stringify({clientContent:{ turns:[{role:"user", parts:[{text:t}]}], turnComplete:true }}));
 }
+let sentPackets = 0, peakMic = 0, gotAudio = 0;
+setInterval(() => {   // every 15 seconds: is sound going out and coming back?
+  if(talking && liveReady) tech("15 שנ': נשלחו " + sentPackets + " חבילות קול, עוצמת מיקרופון מקס' " + peakMic.toFixed(3) + ", התקבלו " + gotAudio + " חבילות דיבור");
+  sentPackets = 0; peakMic = 0; gotAudio = 0;
+}, 15000);
 function liveSendAudio(d, rate){
   if(!ws || ws.readyState !== 1) return;
+  sentPackets++; for(let i=0;i<d.length;i+=64){ const a = Math.abs(d[i]); if(a > peakMic) peakMic = a; }
   const step = rate / 16000, n = Math.floor(d.length / step), pcm = new Int16Array(n);
   for(let i=0;i<n;i++){ const v = Math.max(-1, Math.min(1, d[Math.floor(i*step)])); pcm[i] = v < 0 ? v*0x8000 : v*0x7FFF; }
   const bytes = new Uint8Array(pcm.buffer); let bin = "";
@@ -730,6 +738,7 @@ function liveSendAudio(d, rate){
   ws.send(JSON.stringify({realtimeInput:{ audio:{ data: btoa(bin), mimeType:"audio/pcm;rate=16000" } }}));
 }
 function livePlay(b64, mime){
+  gotAudio++;
   if(waitStart){ const sec = ((Date.now() - waitStart)/1000).toFixed(1); addLog("bot", "⏱ ענה אחרי " + sec + " שניות"); tech("זמן תגובה " + sec + " שנ'"); waitStart = 0; }
   if(!playCtx) playCtx = new AudioContext();
   if(playCtx.state === "suspended") playCtx.resume();
@@ -914,8 +923,8 @@ function getAnalyser(){
 // ---------- animated face ----------
 function faceMode(on){
   document.getElementById("face").classList.toggle("on", on);
-  if(on){ try{ document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); }catch(e){} }
-  else { try{ document.exitFullscreen && document.exitFullscreen(); }catch(e){} }
+  try{ if(on && document.fullscreenEnabled) document.documentElement.requestFullscreen().catch(()=>{});
+       else if(!on && document.fullscreenElement) document.exitFullscreen().catch(()=>{}); }catch(e){}
 }
 function faceTap(){ if(!talking) toggleTalk(); }
 let blinkUntil = 0, nextBlink = Date.now() + 3000, lookX = 0, mouthOpen = 0;
@@ -1055,7 +1064,8 @@ async function copyReport(){
   const conv = [...document.querySelectorAll("#log div")].slice(-60).map(d => d.textContent).join("\n");
   const txt = "=== דוח תקלה – " + document.querySelector("h1").textContent + " ===\n" +
     "מכשיר: " + navigator.userAgent + "\nמסך: " + innerWidth + "x" + innerHeight + "\n" +
-    "הגדרות: מצב " + (localStorage.getItem("engine")||"live") + ", קול " + (localStorage.getItem("voice")||"") + ", סינון " + (localStorage.getItem("noise")||"") + "\n" +
+    "הגדרות: מצב " + (localStorage.getItem("engine")||"live") + ", קול " + (localStorage.getItem("voice")||"") + ", סינון " + (localStorage.getItem("noise")||"normal") +
+    ", מיקרופון: " + (audioCtx ? audioCtx.state : "אין") + ", רמקול: " + (playCtx ? playCtx.state : "אין") + "\n" +
     "מכיר: " + people.map(p => p.name + "(" + (personAge(p)||"?") + ")").join(", ") + "\n\n--- אירועים טכניים ---\n" + techLog.join("\n") +
     "\n\n--- השיחה ---\n" + conv;
   try{ await navigator.clipboard.writeText(txt); alert("✔ הדוח הועתק. עכשיו פתח את השיחה עם Claude, לחץ לחיצה ארוכה ובחר 'הדבק'."); }
