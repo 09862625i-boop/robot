@@ -53,7 +53,7 @@ if(!window.speechSynthesis){
   </svg>
   <div id="faceStatus"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 21</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 22</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -293,7 +293,7 @@ function handleName(text){
 }
 
 // ---------- ears: the robot records you itself and notices when you stopped talking ----------
-let audioCtx, recording = false, chunks = [], lastLoud = 0, recStart = 0, noise = 0.01, calib = [], prevBuf = null;
+let inGain = 1, audioCtx, recording = false, chunks = [], lastLoud = 0, recStart = 0, noise = 0.01, calib = [], prevBuf = null;
 function startAudio(stream){
   audioCtx = new AudioContext();
   const src = audioCtx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
@@ -301,11 +301,15 @@ function startAudio(stream){
   src.connect(proc); proc.connect(audioCtx.destination);
   proc.onaudioprocess = e => {
     const d = new Float32Array(e.inputBuffer.getChannelData(0));
+    let pk = 0; for(let i=0;i<d.length;i++){ const a = Math.abs(d[i]); if(a > pk) pk = a; }
+    if(pk * inGain > 0.7) inGain = Math.max(0.15, 0.7 / pk);          // too loud – turn down fast
+    else inGain = Math.min(1, inGain * 1.002);                          // slowly back up
+    for(let i=0;i<d.length;i++) d[i] *= inGain;
     let sum = 0; for(let i=0;i<d.length;i++) sum += d[i]*d[i];
     const rms = Math.sqrt(sum/d.length), now = performance.now();
     if(sleeping) return;
     if(isLive()){
-      if(talking && liveReady && !livePlaying()){
+      if(talking && liveReady && !livePlaying() && !responding){
         // noise filter: quiet background sound is sent as silence, so only real speech reaches Gemini
         const nm = localStorage.getItem("noise") || "normal";
         if(rms < liveFloor * 1.5) liveFloor = Math.min(0.01, liveFloor * 0.98 + rms * 0.02);   // learn the room's background level (capped, so it never "learns" your voice as noise)
@@ -660,7 +664,7 @@ function liveConnect(greeting){
       systemInstruction:{ parts:[{ text: liveSystemPrompt() }] },
       inputAudioTranscription:{}, outputAudioTranscription:{},
       ...(liveFastVad ? { realtimeInputConfig:{ automaticActivityDetection:{
-          startOfSpeechSensitivity:"START_SENSITIVITY_HIGH", endOfSpeechSensitivity:"END_SENSITIVITY_HIGH",
+          startOfSpeechSensitivity:"START_SENSITIVITY_LOW", endOfSpeechSensitivity:"END_SENSITIVITY_HIGH",
           prefixPaddingMs:200, silenceDurationMs:600 } } } : {})
     }}));
   };
@@ -674,13 +678,15 @@ function liveConnect(greeting){
       return;
     }
     const sc = m.serverContent; if(!sc) return;
+    lastServerMsg = Date.now();
     if(sc.inputTranscription?.text) inText += sc.inputTranscription.text;
     if(sc.outputTranscription?.text) outText += sc.outputTranscription.text;
+    if(sc.modelTurn) responding = true;
     for(const part of (sc.modelTurn?.parts || [])){
       if(part.inlineData?.data) livePlay(part.inlineData.data, part.inlineData.mimeType);
     }
     if(sc.interrupted){ stopAllVoice(); tech("נקטע באמצע דיבור"); }
-    if(sc.turnComplete) liveTurnDone();
+    if(sc.turnComplete){ responding = false; liveTurnDone(); }
   };
   ws.onclose = ev => {
     tech("Live נסגר: " + ev.code + " " + (ev.reason||"") + (gotSetup ? "" : " (לפני שהתחבר)"));
@@ -738,8 +744,10 @@ function liveSendAudio(d, rate){
   for(let i=0;i<bytes.length;i+=0x2000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i+0x2000));
   ws.send(JSON.stringify({realtimeInput:{ audio:{ data: btoa(bin), mimeType:"audio/pcm;rate=16000" } }}));
 }
-let playingSrcs = [];
+let playingSrcs = [], responding = false, lastServerMsg = 0;
+setInterval(() => { if(responding && !livePlaying() && Date.now() - lastServerMsg > 6000){ responding = false; tech("שחרור מיקרופון (לא הגיע סוף תשובה)"); } }, 2000);
 function stopAllVoice(){
+  responding = false;
   for(const x of playingSrcs){ try{ x.stop(); }catch(e){} }
   playingSrcs = []; playUntil = 0;
 }
