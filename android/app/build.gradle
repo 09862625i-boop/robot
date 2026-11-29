@@ -6,8 +6,19 @@ android {
         applicationId "com.uziel.robot"
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.1"
+    }
+    signingConfigs {
+        fixed {
+            storeFile file('robot.keystore')
+            storePassword 'robot123'
+            keyAlias 'robot'
+            keyPassword 'robot123'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.fixed }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
 }
