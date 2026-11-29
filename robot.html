@@ -3,6 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <title>הרובוט המשפחתי – גרסה 6 (Gemini)</title>
+<script>
+// Some phone apps (WebView) have no built-in voice. Make that safe instead of crashing.
+if(!window.speechSynthesis){
+  window.speechSynthesis = {speak(u){ setTimeout(()=>{ u.onend && u.onend(); }, 0); }, cancel(){}, getVoices(){ return []; }, onvoiceschanged:null};
+  window.SpeechSynthesisUtterance = function(t){ this.text = t; };
+}
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
 <style>
   body{font-family:Arial,sans-serif;background:#f4f6f8;margin:0;padding:20px;color:#222}
@@ -25,7 +32,7 @@
 </head>
 <body>
 <div id="sleep" onclick="wake()"><div style="font-size:60px">😴</div><div>הרובוט ישן – לגעת במסך או לעמוד מול המצלמה כדי להעיר</div></div>
-<h1>🤖 הרובוט המשפחתי – גרסה 9</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 9.1</h1>
 
 <div class="box">
   <b>הגדרות:</b><br>
