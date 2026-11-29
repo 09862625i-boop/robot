@@ -32,7 +32,7 @@ if(!window.speechSynthesis){
 </head>
 <body>
 <div id="sleep" onclick="wake()"><div style="font-size:60px">😴</div><div>הרובוט ישן – לגעת במסך או לעמוד מול המצלמה כדי להעיר</div></div>
-<h1>🤖 הרובוט המשפחתי – גרסה 10</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 11</h1>
 
 <div class="box">
   <b>הגדרות:</b><br>
@@ -183,7 +183,7 @@ async function recognizeCore(){
   document.getElementById("who").textContent = "רואה מישהו שאני לא מכיר";
   unknownFaces.push(desc); if(unknownFaces.length > 10) unknownFaces.shift();
   if(!sleeping && talking && !speaking && !busy && !recording && mode === "chat" && unknownFaces.length >= 4 && Date.now() > ignoreUnknownUntil){
-    mode = "askingName";
+    mode = "askingName"; nameChunks = [];
     sayAny("שלום! אני " + botName() + ". אני עוד לא מכיר אותך. איך קוראים לך?");
   }
 }
@@ -222,7 +222,13 @@ function startAudio(stream){
     let sum = 0; for(let i=0;i<d.length;i++) sum += d[i]*d[i];
     const rms = Math.sqrt(sum/d.length), now = performance.now();
     if(sleeping) return;
-    if(isLive()){ if(talking && liveReady && !livePlaying()) liveSendAudio(d, audioCtx.sampleRate); return; }
+    if(isLive()){
+      if(talking && liveReady && !livePlaying()){
+        liveSendAudio(d, audioCtx.sampleRate);
+        if(mode === "askingName"){ nameChunks.push(d); if(nameChunks.length > 200) nameChunks.shift(); }
+      }
+      return;
+    }
     if(!talking || speaking || busy || now < quietUntil){ recording = false; chunks = []; prevBuf = d; return; }
     if(calib.length < 15){ calib.push(rms); noise = calib.reduce((a,b)=>a+b,0)/calib.length; prevBuf = d; return; }
     const thr = Math.max(0.012, noise * 3);
@@ -458,6 +464,7 @@ function speak(text){
 //  LIVE MODE – Gemini hears and speaks directly (fast, human voice)
 // =====================================================================
 const LIVE_MODELS = ["gemini-3.8-live", "gemini-3.1-flash-live-preview", "gemini-2.5-flash-native-audio-preview-09-2025"];
+let nameChunks = [];
 let ws = null, liveReady = false, liveModelIdx = 0, livePerson = null, liveFailed = false;
 let playCtx = null, playUntil = 0, inText = "", outText = "", liveGreeting = null;
 const isLive = () => (localStorage.getItem("engine") || "live") === "live" && !liveFailed;
@@ -469,7 +476,9 @@ function sayAny(text){
 }
 function liveSystemPrompt(){
   return systemPrompt().split("ההודעה האחרונה היא הקלטה קולית")[0] +
-    "\nאתה מדבר בקול. דבר תמיד ורק בעברית ישראלית טבעית, בקצב רגיל, בחום, במשפטים קצרים. אל תקריא סימנים או סוגריים." +
+    "\nאתה מדבר בקול. דבר תמיד ורק בעברית ישראלית טבעית, בחום. אל תקריא סימנים או סוגריים." +
+    "\nחשוב מאוד: כל מי שמדבר איתך מדבר עברית בלבד – גם אם נשמע לך כמו שפה אחרת, זו עברית שלא נקלטה טוב. לעיתים קרובות מדבר איתך ילד קטן (גיל 4–10) שמדבר לא ברור, מהר או חלקי." +
+    " נסה להבין מה הילד התכוון לפי ההקשר. אם לא הבנת – אל תנחש ואל תענה על משהו אחר: אמור בעדינות 'לא שמעתי טוב, אפשר להגיד שוב?' ואל תעיר על השפה." +
     "\nהודעות שמתחילות ב'[הודעת מערכת' הן הוראות מהתוכנה, לא מהאדם – בצע אותן ואל תזכיר אותן.";
 }
 function liveConnect(greeting){
@@ -561,9 +570,20 @@ function liveTurnDone(){
   inText = ""; outText = "";
   if(!said && !answer) return;
   const p = current;
-  if(said){ addLog("me", (p ? p.name : "?") + ": " + said); lastActivity = Date.now(); }
+  if(said){ addLog("me", (p ? p.name : "?") + ": " + (/[א-ת]/.test(said) ? said : "(דיבור שלא נקלט בבירור)")); lastActivity = Date.now(); }
   if(answer) addLog("bot", botName() + ": " + answer);
-  if(mode === "askingName" && said){ handleName(said); return; }
+  if(mode === "askingName" && said){
+    const c = nameChunks; nameChunks = [];
+    (async () => {
+      let t = said;
+      try{
+        t = await gemini(null, [{role:"user", parts:[{text:"ילד או מבוגר ישראלי אומר בהקלטה את השם הפרטי שלו, בעברית. תמלל בעברית בדיוק מה שנשמע, כולל השם כפי שהוא נשמע באמת – אל תחליף אותו בשם אחר ואל תתרגם לשפה אחרת. החזר רק את התמלול בעברית."},
+          {inline_data:{mime_type:"audio/wav", data: toWavBase64(c, audioCtx.sampleRate)}}]}]);
+      }catch(e){}
+      handleName(t);
+    })();
+    return;
+  }
   if(p && said){
     p.history.push({role:"user",text:said},{role:"model",text:answer}); p.history = p.history.slice(-20); savePeople();
     rememberInBackground(p, said, answer);
