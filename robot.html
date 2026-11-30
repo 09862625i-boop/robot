@@ -102,7 +102,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 54</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 55</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -391,6 +391,7 @@ const handsHint = () => (window.RobiPhone && RobiPhone.handsOn && !RobiPhone.han
 function playBySearch(app, query){
   if(!RobiPhone.searchInApp) { RobiPhone.openApp(app); return "פתחתי את " + app + ". האדם יבחר את השיר בעצמו."; }
   const r = RobiPhone.searchInApp(app, query); tech("חיפוש באפליקציה " + app + ": " + r);
+  if(r === "searching") setTimeout(() => { try{ RobiPhone.handsInfo && tech("חיפוש באפליקציה: " + RobiPhone.handsInfo()); }catch(e){} }, 20000);
   if(r === "searching") return "נכנס ל" + app + ", מחפש את '" + query + "' ולוחץ עליו. אמור 'רגע, מחפש'.";
   if(r === "no-app") return "האפליקציה " + app + " לא מותקנת בטלפון.";
   return "פתחתי את " + app + ". האדם יבחר את השיר בעצמו." + handsHint();
@@ -1742,7 +1743,8 @@ function handleToolCall(tc){
         result = r === "ok" ? "ביקשתי מהאפליקציה לנגן. אמור 'הנה'." : r === "no-app" ? "האפליקציה " + a.app + " לא מותקנת בטלפון." :
                  r === "not-supported" ? playBySearch(a.app || "", a.query || "") : "לא הצליח: " + r; } }
     else if(fc.name === "open_bluetooth"){
-      if(window.RobiPhone && RobiPhone.bluetoothOn){ const b = RobiPhone.bluetoothOn(); result = b === "on" ? "מדליק את הבלוטות'. אמור 'מדליק'." : "נפתח מסך הבלוטות'. אמור לאדם ללחוץ על המתג." + handsHint(); }
+      if(window.RobiPhone && RobiPhone.bluetoothOn){ const b = RobiPhone.bluetoothOn(); if(b === "on") setTimeout(() => { try{ tech("בלוטות': " + RobiPhone.handsInfo()); }catch(e){} }, 11000);
+        result = b === "on" ? "מנסה להדליק את הבלוטות'. אמור רק 'רגע, מדליק'." : "נפתח מסך הבלוטות'. אמור לאדם ללחוץ על המתג." + handsHint(); }
       else if(window.RobiPhone && RobiPhone.openBluetooth){ RobiPhone.openBluetooth(); result = "נפתח מסך הבלוטות'. אמור לאדם ללחוץ להדלקה."; }
       else result = "צריך את אפליקציית רובי החדשה."; }
     else if(fc.name === "setup_hands"){ if(window.RobiPhone && RobiPhone.openHandsSettings){ RobiPhone.openHandsSettings(); result = "נפתח מסך הנגישות. הסבר לאדם: ללחוץ על 'רובי – ידיים' (לפעמים תחת 'אפליקציות מותקנות'), ולהפעיל את המתג."; } else result = "צריך את אפליקציית רובי החדשה."; }
