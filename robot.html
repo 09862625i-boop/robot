@@ -102,7 +102,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 59</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 60</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -1754,7 +1754,14 @@ function handleToolCall(tc){
         else if(r === "no-hands") result = "אין לי 'ידיים'. הצע להפעיל אותן (setup_hands).";
         else if(r === "trying"){ result = "מנסה עכשיו. אמור רק 'רגע'.";
           setTimeout(() => { try{ const inf = RobiPhone.handsInfo(); tech("הגדרה " + what + ": " + inf);
-            if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] תוצאת הניסיון (" + what + "): " + inf + ". אמור לאדם בקצרה מה קרה, בעברית. אם הטלפון ביקש לפתוח נעילה – בקש ממנו לפתוח את הנעילה ולבקש שוב."); }catch(e){} }, 5500); }
+            const names = {bluetooth:"הבלוטות'", hotspot:"הנקודה החמה", wifi:"הוויפיי", airplane:"מצב טיסה"}, nm = names[what] || what;
+            let msg;
+            if(/ביקש לפתוח נעילה/.test(inf)) msg = "הטלפון נעול, ולכן לא הצלחתי. בקש לפתוח את הנעילה ולבקש שוב.";
+            else if(/^הדלקתי/.test(inf)) msg = nm + " דלוק עכשיו. אמור את זה בשמחה, במשפט קצר.";
+            else if(/^כיביתי/.test(inf)) msg = nm + " כבוי עכשיו. אמור את זה במשפט קצר.";
+            else if(/^כבר היה/.test(inf)) msg = nm + (on ? " כבר היה דלוק." : " כבר היה כבוי.") + " אמור את זה בקצרה.";
+            else msg = "לא הצלחתי (" + nm + "). אמור את זה בקצרה, והצע לעשות את זה ידנית.";
+            if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] " + msg); }catch(e){} }, 5500); }
         else result = "לא הצליח: " + r; } }
     else if(fc.name === "open_bluetooth"){
       if(window.RobiPhone && RobiPhone.bluetoothOn){ const b = RobiPhone.bluetoothOn(); if(b === "on") setTimeout(() => { try{ tech("בלוטות': " + RobiPhone.handsInfo()); }catch(e){} }, 11000);
