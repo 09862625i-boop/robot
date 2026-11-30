@@ -93,7 +93,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 31</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 32</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -1383,12 +1383,23 @@ async function loadSongs(){
 }
 async function addSongs(inp){
   const cat = (songCat.value.trim() || "כללי"); const files = [...inp.files]; inp.value = "";
-  const db = await songsDB();
-  for(const f of files){
-    await new Promise(res => { const tx = db.transaction("songs", "readwrite");
-      tx.objectStore("songs").add({name: f.name.replace(/\.[^.]+$/, ""), cat, blob: f}); tx.oncomplete = res; tx.onerror = res; });
+  if(!files.length){ alert("לא התקבלו קבצים. נסה לבחור פחות שירים בבת אחת, או להוריד אותם קודם לטלפון."); return; }
+  try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+  const db = await songsDB(); let ok = 0; const bad = [];
+  const box = document.getElementById("songList");
+  for(let i = 0; i < files.length; i++){
+    const f = files[i], mb = (f.size / 1048576).toFixed(1);
+    box.textContent = "⏳ מכניס שיר " + (i+1) + " מתוך " + files.length + ": " + f.name + " (" + mb + "MB)... נא לא לצאת מהמסך";
+    try{
+      const buf = await f.arrayBuffer();                       // copy the song into the robot (so it doesn't depend on Drive)
+      const blob = new Blob([buf], {type: f.type || "audio/mpeg"});
+      await new Promise((res, rej) => { const tx = db.transaction("songs", "readwrite");
+        tx.objectStore("songs").add({name: f.name.replace(/\.[^.]+$/, ""), cat, blob}); tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); });
+      ok++;
+    }catch(e){ bad.push(f.name + " (" + mb + "MB)"); tech("שיר נכשל: " + f.name + " – " + (e && e.message)); }
   }
-  await loadSongs(); renderSongs(); alert("✔ נוספו " + files.length + " שירים לקטגוריה: " + cat);
+  await loadSongs(); renderSongs();
+  alert("✔ נוספו " + ok + " שירים לקטגוריה: " + cat + (bad.length ? "\n\n⚠️ לא נכנסו:\n" + bad.join("\n") + "\n\nטיפ: להוריד אותם קודם לטלפון (בדרייב: ⋮ ← הורדה), ואז לבחור מתיקיית 'הורדות'." : ""));
   if(talking && isLive()) liveRestart();   // let the robot know about the new songs
 }
 async function deleteSong(id){
