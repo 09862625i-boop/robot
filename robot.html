@@ -102,7 +102,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 42</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 44</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -370,6 +370,18 @@ async function ensureMic(){
   }catch(e){ tech("לא הצלחתי להפעיל מיקרופון: " + e.message); alert("אין גישה למיקרופון. צריך לאשר לאפליקציה 'רובי' להשתמש במיקרופון."); }
   micStarting = false;
 }
+// ---- incoming phone calls (the Android app tells us) ----
+window.techLogNative = m => tech(m);
+window.onIncomingCall = (name, num) => {
+  const spoken = name ? name : ("מספר " + num.replace(/^\+972/, "0").split("").join(" "));
+  tech("שיחה נכנסת: " + (name || num));
+  if(songPlaying()) stopSong();
+  setCaption("📞 מתקשר אליך: " + (name || num));
+  faceMode(true);
+  if(isLive() && liveReady){ singUntil = 0; liveSendText("[הודעת מערכת – לא מהאדם] יש עכשיו שיחת טלפון נכנסת. תגיד מיד ובקצרה, בעברית: 'שים לב, מתקשר אליך " + spoken + "'. אם זה מספר – הקרא אותו ספרה אחרי ספרה. אל תוסיף שום דבר אחר."); }
+  else { try{ const u = new SpeechSynthesisUtterance("מתקשר אליך " + spoken); u.lang = "he-IL"; speechSynthesis.speak(u); }catch(e){} }
+};
+window.onCallEnded = st => { tech("השיחה " + (st === "OFFHOOK" ? "נענתה" : "הסתיימה")); setCaption(""); };
 function startAudio(stream){
   audioCtx = new AudioContext();
   const src = audioCtx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
@@ -464,6 +476,20 @@ async function loadCalendar(){
   }catch(e){}
 }
 
+// fresh date + time every time the robot is given its instructions
+function nowInfo(){
+  const d = new Date();
+  let heb = ""; try{ heb = new Intl.DateTimeFormat("he-u-ca-hebrew", {day:"numeric", month:"long", year:"numeric"}).format(d); }catch(e){}
+  const greg = d.toLocaleDateString("he-IL", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+  const time = d.toLocaleTimeString("he-IL", {hour:"2-digit", minute:"2-digit"});
+  const day = d.getDay(), h = d.getHours();
+  const greet = (day === 6 && h >= 17) || (day === 0 && h < 12) ? "'שבוע טוב' מתאים עכשיו." :
+                (day === 5 && h >= 12) || (day === 6 && h < 17) ? "'שבת שלום' מתאים עכשיו." :
+                "עכשיו לא מוצאי שבת – אל תגיד 'שבוע טוב' ואל תגיד 'שבת שלום'.";
+  const part = h < 12 ? "בוקר" : h < 17 ? "צהריים" : h < 21 ? "ערב" : "לילה";
+  return "היום " + greg + (heb ? " (" + heb + ")" : "") + ", השעה עכשיו " + time + " (" + part + ", שעון ישראל). " + greet +
+    calendarInfo.replace(/^היום [^.]*\./, "");
+}
 // ---------- brain (Gemini) ----------
 async function gemini(system, contents){
   // several ways to ask; if one fails we try the next
@@ -616,7 +642,7 @@ function systemPrompt(){
   const who = (p ? `אתה מדבר עכשיו עם ${p.name}.` : "אתה מדבר עם מישהו שאתה עוד לא מכיר.") + " " + listenerRule();
   const mem = p && p.notes.length ? "דברים שאתה זוכר עליו/ה משיחות קודמות:\n- " + p.notes.join("\n- ") : "עדיין אין לך זיכרונות על האדם הזה.";
   return `אתה ${myName(p)}, רובוט חם וחברותי שגר בבית של משפחה ${fam}.${p && p.botNick ? ` (${p.name} בחר/ה לקרוא לך ${p.botNick} – כשאתה מדבר איתו/ה זה השם שלך.)` : ""}
-${calendarInfo} כשמדברים על פרשת השבוע, חגים או תאריכים – השתמש רק במידע הזה, ואל תנחש. אל תפתח בעצמך בדיבור על התאריך, הפרשה או החגים – רק אם שואלים אותך או שזה ממש קשור לשיחה.
+${nowInfo()} כשמדברים על פרשת השבוע, חגים או תאריכים – השתמש רק במידע הזה, ואל תנחש. אל תפתח בעצמך בדיבור על התאריך, הפרשה או החגים – רק אם שואלים אותך או שזה ממש קשור לשיחה.
 אל תמציא דברים על הבית, על המשפחה או על מה שקרה (למשל "החנוכייה כבר מוכנה", "בדיוק קראנו") – אתה יודע רק מה שסיפרו לך. אם אתה לא יודע – שאל.
 ${lifeStageRule(p)}
 דבר תמיד בעברית פשוטה וטבעית, כמו חבר של המשפחה. ${lengthRule()} ${ageRule()} התאם את הסגנון, הערכים והשפה לאורח החיים של משפחה ${fam}.
