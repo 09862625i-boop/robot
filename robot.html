@@ -93,7 +93,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 30</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 31</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -1428,7 +1428,8 @@ async function playSong(sg){
     const rec = await new Promise(res => { const r = db.transaction("songs").objectStore("songs").get(sg.id); r.onsuccess = () => res(r.result); });
     if(!rec) return;
     stopSong();
-    songAudio = new Audio(URL.createObjectURL(rec.blob)); songAudio.volume = songVol; hookSongAnalyser(songAudio); try{ playCtx.resume(); }catch(e){} songAudio.play(); songBase = 0.01; faceMode(true);
+    songAudio = new Audio(URL.createObjectURL(rec.blob)); songAudio.volume = songVol; hookSongAnalyser(songAudio);
+    { const sets = danceSets.filter(x => x.length); danceImgs = sets.length ? sets[Math.floor(Math.random() * sets.length)] : []; danceIdx = 0; } try{ playCtx.resume(); }catch(e){} songAudio.play(); songBase = 0.01; faceMode(true);
     if(talking && liveReady) liveNote("עכשיו מתנגן השיר '" + rec.name + "'. בזמן השיר שתוק לגמרי ואל תגיב למוזיקה או לשירה. רק אם מישהו מבקש לעצור / להפסיק / להנמיך / להגביר / שיר אחר – בצע מיד עם הכלי המתאים (stop_song / volume_song / play_song) ואמור רק מילה או שתיים.");
     setCaption("🎵 " + rec.name + "\n(לגעת במסך כדי לעצור)");
     songAudio.onended = () => { setCaption(""); lastActivity = Date.now(); };
@@ -1461,10 +1462,10 @@ loadSongs();
 //  DANCING while a song plays – the robot face dances to the beat,
 //  or (if dance/1.jpg ... dance/8.jpg were uploaded to GitHub) dancing pictures switch on the beat
 // =====================================================================
-let songAnalyser = null, danceImgs = [], danceIdx = 0, lastBeat = 0, beatAvg = 0, lastNote = 0;
+let songAnalyser = null, danceImgs = [], danceSets = [[], []], danceIdx = 0, lastBeat = 0, beatAvg = 0, lastNote = 0;
 (function loadDanceImgs(){
-  for(let i = 1; i <= 8; i++){
-    const im = new Image(); im.onload = () => { danceImgs.push(im.src); danceImgs.sort(); }; im.src = "dance/" + i + ".jpg";
+  for(let i = 1; i <= 12; i++){     // 1-6 = one dancer, 7-12 = a group (a different set each song)
+    const im = new Image(); im.onload = () => { danceSets[i <= 6 ? 0 : 1].push(im.src); }; im.src = "dance/" + i + ".jpg";
   }
 })();
 function hookSongAnalyser(a){
