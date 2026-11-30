@@ -102,7 +102,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 40</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 41</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -386,7 +386,7 @@ function startAudio(stream){
     const rms = Math.sqrt(sum/d.length), now = performance.now();
     if(meetingOn){ meetPush(d, audioCtx.sampleRate); micLevel = Math.max(micLevel * 0.8, rms); return; }
     if(songPlaying()){
-      if(rms > songBase * 1.7 && rms > 0.03){ songAudio.volume = 0.25; clearTimeout(duckT); duckT = setTimeout(() => { if(songAudio) songAudio.volume = songVol; }, 2500); }
+      if(false){}
       else songBase = rms < songBase ? songBase * 0.9 + rms * 0.1 : songBase * 0.997 + rms * 0.003;   // learn the song level slowly, so a voice stands out
     }
     if(sleeping) return;
@@ -400,7 +400,7 @@ function startAudio(stream){
         if(rms >= Math.max(gate, 0.02)){ lastVoiceAt = now; waitStart = 0; }
         else if(!waitStart && now - lastVoiceAt > 300 && now - lastVoiceAt < 2000) waitStart = Date.now() - (now - lastVoiceAt);
         let open = nm !== "strong" || now - lastVoiceAt < 900;
-        if(songPlaying()) open = rms > songBase * 1.7 && rms > 0.03 || now - songVoiceAt < 1500;   // while a song plays, send only your voice – not the song
+        if(songPlaying()) open = true;   // while a song plays, send only your voice – not the song
         if(songPlaying() && rms > songBase * 1.7 && rms > 0.03) songVoiceAt = now;          // keep the mic open ~1 sec after speech, so words aren't cut
         if(open && prevLive && !prevSent) liveSendAudio(prevLive, audioCtx.sampleRate);   // include the start of the word
         liveSendAudio(open ? d : new Float32Array(d.length), audioCtx.sampleRate);
@@ -786,10 +786,14 @@ function liveConnect(greeting){
         (current ? "פתח בברכה חמה וקצרה של משפט אחד ל" + current.name + " ושאלה אחת קצרה, וחכה לתשובה." : "פתח ב'היי!' קצר ושאלה קצרה אחת, וחכה לתשובה. אל תציג נאום.")));
       return;
     }
-    if(m.toolCall){ handleToolCall(m.toolCall); return; }
+    if(m.toolCall){
+      if(songPlaying() && !(m.toolCall.functionCalls||[]).some(f => f.name === "stop_song")){
+        ws.send(JSON.stringify({toolResponse:{functionResponses:(m.toolCall.functionCalls||[]).map(f => ({id:f.id, name:f.name, response:{result:"שיר מתנגן – לא בוצע. שתוק עד שהשיר ייגמר."}}))}})); return; }
+      handleToolCall(m.toolCall); return; }
     const sc = m.serverContent; if(!sc) return;
     lastServerMsg = Date.now();
-    if(sc.inputTranscription?.text) inText += sc.inputTranscription.text;
+    if(sc.inputTranscription?.text){ inText += sc.inputTranscription.text;
+      if(songPlaying() && /עצור|תפסיק/.test(inText)){ tech("שמעתי 'עצור' – עוצר את השיר"); stopSong(); inText = ""; } }
     if(sc.outputTranscription?.text){ outText += sc.outputTranscription.text.replace(/<no speech>|\{pause\}|<[^>]*>/gi,""); if(typingMode) setCaption(outText); }
     if(sc.modelTurn) responding = true;
     for(const part of (sc.modelTurn?.parts || [])){
@@ -865,6 +869,7 @@ function stopAllVoice(){
   playingSrcs = []; playUntil = 0;
 }
 function livePlay(b64, mime){
+  if(songPlaying()) return;   // during a song the robot stays quiet
   gotAudio++;
   if(waitStart){ const sec = ((Date.now() - waitStart)/1000).toFixed(1); addLog("bot", "⏱ ענה אחרי " + sec + " שניות"); tech("זמן תגובה " + sec + " שנ'"); waitStart = 0; }
   if(!playCtx) playCtx = new AudioContext();
@@ -1470,9 +1475,11 @@ async function playSong(sg){
     stopSong();
     songAudio = new Audio(URL.createObjectURL(rec.blob)); songAudio.volume = songVol; hookSongAnalyser(songAudio);
     danceSeg = 0; try{ playCtx.resume(); }catch(e){} songAudio.play(); songBase = 0.01; faceMode(true);
-    if(talking && liveReady) liveNote("עכשיו מתנגן השיר '" + rec.name + "'. בזמן השיר שתוק לגמרי ואל תגיב למוזיקה או לשירה. רק אם מישהו מבקש לעצור / להפסיק / להנמיך / להגביר / שיר אחר – בצע מיד עם הכלי המתאים (stop_song / volume_song / play_song) ואמור רק מילה או שתיים.");
-    setCaption("🎵 " + rec.name + "\n(לגעת במסך כדי לעצור)");
-    songAudio.onended = () => { setCaption(""); lastActivity = Date.now(); };
+    if(talking && liveReady) liveNote("עכשיו מתנגן השיר '" + rec.name + "'. בזמן השיר שתוק לגמרי: אל תדבר, אל תגיב למוזיקה, לשירה או לדיבורים. רק אם אומרים 'עצור' – קרא ל-stop_song בלי לדבר.");
+    setCaption("🎵 " + rec.name + "\n✋ כדי לעצור את השיר – אמור: עצור עצור\n(או לגעת במסך)");
+    const songName = rec.name;
+    songAudio.onended = () => { setCaption(""); lastActivity = Date.now();
+      if(talking && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] השיר '" + songName + "' נגמר עכשיו. תגיד משפט אחד קצר, שמח וחם על השיר, שמתאים לנושא שלו (למשל על שיר 'בוקר טוב': 'איזה בוקר משמח!'; על שיר שמחה: 'איך אני שמח!'). בעברית בלבד. אחר כך שאל אם לנגן עוד שיר."); };
     lastActivity = Date.now();
   }catch(e){ tech("ניגון נכשל: " + e.message); }
 }
@@ -1551,7 +1558,7 @@ function danceFrame(now){
   sf.classList.add("on"); sf.querySelector(".m").style.height = (6 + lvl * 34) + "px";
   sf.style.transform = `rotate(${Math.sin(now / 300) * 10}deg)`;
   if(!lastLaLa) lastLaLa = now;
-  if(now - lastLaLa > 35000 && isLive() && liveReady && !responding && !livePlaying()){ lastLaLa = now;
+  if(false && isLive() && liveReady && !responding && !livePlaying()){ lastLaLa = now;
     liveSendText("[הודעת מערכת – לא מהאדם] השיר מתנגן. תשיר בשמחה רק 2-4 מילים קצרות, כמו 'לה לה לה!' או 'יאללה, כולם רוקדים!'. בעברית בלבד, בלי שום דבר נוסף."); }
   const beat = lvl > beatAvg * 1.35 && now - lastBeat > 280;
   if(beat) lastBeat = now;
