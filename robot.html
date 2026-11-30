@@ -48,9 +48,9 @@ if(!window.speechSynthesis){
   #faceTalk{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:91;font-size:24px;padding:16px 34px;border-radius:40px;background:#2f855a;box-shadow:0 4px 14px #0006}
   #faceTalk.on{background:#c53030}
   #kbBtn{position:fixed;bottom:26px;left:12px;z-index:91;font-size:22px;padding:12px 14px;border-radius:30px;background:#ffffff33}
-  #typeBar{display:none;position:fixed;left:8px;right:8px;bottom:96px;z-index:92;gap:6px;background:#0b1626cc;padding:8px;border-radius:14px}
+  #typeBar{display:none;position:fixed;left:8px;right:8px;bottom:96px;z-index:150;gap:6px;background:#0b1626cc;padding:8px;border-radius:14px}
   #typeBar.on{display:flex}
-  #typeBar input{flex:1;min-width:0;font-size:18px;padding:10px;border-radius:10px;border:0}
+  #typeBar input{flex:1;min-width:0;font-size:18px;padding:10px;border-radius:10px;border:0;background:#fff;color:#000;-webkit-user-select:text;user-select:text}
   #typeBar button{margin:0;padding:10px 14px;font-size:18px}
   #caption{display:none;position:fixed;left:12px;right:12px;top:56px;max-height:40vh;overflow-y:auto;z-index:91;
     color:#fff;background:#00000066;border-radius:14px;padding:12px;font-size:19px;line-height:1.5;white-space:pre-wrap}
@@ -67,13 +67,22 @@ if(!window.speechSynthesis){
 <div id="sleep" onclick="wake(true)"><div style="font-size:60px">😴</div><div id="sleepText">הרובוט ישן – לגעת במסך או לעמוד מול המצלמה כדי להעיר</div></div>
 <div id="face" onclick="faceTap()">
   <button id="faceExit" onclick="event.stopPropagation();faceMode(false)">☰ תפריט</button>
-  <svg viewBox="0 0 400 300">
+  <svg viewBox="0 -40 400 340">
+    <defs>
+      <linearGradient id="headG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9f3ff"/><stop offset="1" stop-color="#b7cfee"/></linearGradient>
+      <linearGradient id="visorG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b3557"/><stop offset="1" stop-color="#0d1f36"/></linearGradient>
+    </defs>
+    <line x1="200" y1="10" x2="200" y2="-18" stroke="#b7cfee" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="200" cy="-24" r="13" fill="#ffcc4d"><animate attributeName="opacity" values="1;.4;1" dur="2s" repeatCount="indefinite"/></circle>
+    <rect x="12" y="105" width="34" height="80" rx="16" fill="#9fbbe0"/><rect x="354" y="105" width="34" height="80" rx="16" fill="#9fbbe0"/>
+    <rect x="40" y="10" width="320" height="275" rx="80" fill="url(#headG)" stroke="#ffffff" stroke-width="4"/>
+    <rect x="62" y="45" width="276" height="215" rx="60" fill="url(#visorG)"/>
     <g id="eyes">
       <g id="eyeL"><ellipse cx="130" cy="120" rx="48" ry="58" fill="#fff"/><circle id="pupL" cx="130" cy="125" r="22" fill="#10233d"/><circle id="shineL" cx="138" cy="115" r="7" fill="#fff"/></g>
       <g id="eyeR"><ellipse cx="270" cy="120" rx="48" ry="58" fill="#fff"/><circle id="pupR" cx="270" cy="125" r="22" fill="#10233d"/><circle id="shineR" cx="278" cy="115" r="7" fill="#fff"/></g>
     </g>
-    <ellipse cx="95" cy="200" rx="22" ry="12" fill="#ff7a9a55"/><ellipse cx="305" cy="200" rx="22" ry="12" fill="#ff7a9a55"/>
-    <path id="mouth" d="M150 220 Q200 250 250 220" stroke="#fff" stroke-width="10" fill="#ffffff00" stroke-linecap="round"/>
+    <ellipse cx="88" cy="200" rx="20" ry="11" fill="#ff7a9a66"/><ellipse cx="312" cy="200" rx="20" ry="11" fill="#ff7a9a66"/>
+    <path id="mouth" d="M150 220 Q200 250 250 220" stroke="#7ee3ff" stroke-width="10" fill="#ffffff00" stroke-linecap="round"/>
   </svg>
   <img id="danceImg" alt="">
   <div id="singFace"><div class="e" style="left:24px"></div><div class="e" style="right:24px"></div><div class="m"></div></div>
@@ -85,8 +94,10 @@ if(!window.speechSynthesis){
   <button id="kbBtn" onclick="event.stopPropagation();toggleTyping()">⌨️</button>
   <div id="typeBar" onclick="event.stopPropagation()">
     <button onclick="pickFile()" title="צרף קובץ או תמונה">📎</button>
-    <input id="typeIn" placeholder="כתוב כאן שאלה..." onkeydown="if(event.key==='Enter')sendTyped()">
-    <button onclick="sendTyped()">שלח</button>
+    <form style="display:flex;flex:1;gap:6px;margin:0" onsubmit="event.preventDefault();sendTyped();return false;">
+      <input id="typeIn" placeholder="כתוב כאן..." autocomplete="off" enterkeyhint="send" oninput="lastActivity=Date.now()" onfocus="lastActivity=Date.now()">
+      <button type="submit">שלח</button>
+    </form>
   </div>
   <input id="fileIn" type="file" accept="image/*,audio/*,application/pdf,.txt,.docx" style="display:none" onchange="fileChosen(this)">
 </div>
@@ -102,7 +113,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 60</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 62</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -936,7 +947,7 @@ function liveConnect(greeting){
     const sc = m.serverContent; if(!sc) return;
     lastServerMsg = Date.now();
     if(sc.inputTranscription?.text){ inText += sc.inputTranscription.text;
-      if(songPlaying() && /עצור|תפסיק/.test(inText)){ tech("שמעתי 'עצור' – עוצר את השיר"); stopSong(); inText = ""; } }
+      if(songPlaying() && /עצור|עצו|תעצ|תפסיק|הפסק|די די|סטופ|stop/i.test(inText)){ tech("שמעתי 'עצור' – עוצר את השיר"); stopSong(); inText = ""; } }
     if(sc.outputTranscription?.text){ outText += sc.outputTranscription.text.replace(/<no speech>|\{pause\}|<[^>]*>/gi,""); if(typingMode) setCaption(outText); }
     if(sc.modelTurn) responding = true;
     for(const part of (sc.modelTurn?.parts || [])){
@@ -1110,7 +1121,7 @@ async function recognize(){
   }
 }
 function goSleep(){
-  if(sleeping || meetingOn) return;
+  if(sleeping || meetingOn || typingMode || songPlaying()) return;
   sleeping = true; sleepFaceCount = 0;
   liveClose(); speechSynthesis.cancel(); recording = false;
   document.getElementById("sleep").classList.add("on");
@@ -1462,6 +1473,7 @@ async function sayGreeting(text){
   }catch(e){ tech("קול פתיחה נכשל: " + e.message); }
 }
 function sendTyped(){
+  if(sleeping) wake(true);
   const t = typeIn.value.trim(); if(!t) return;
   typeIn.value = ""; addLog("me", (current ? current.name : "?") + " (הקלדה): " + t); lastActivity = Date.now();
   setCaption("⏳ ...");
@@ -1590,7 +1602,7 @@ async function postMail(subject, body){
 // =====================================================================
 //  SONG LIBRARY – your own song files, by category; the robot plays them on request
 // =====================================================================
-let songsCache = [], songAudio = null, pendingSong = null, liveTools = true, songBase = 0.01, duckT = null, songVol = 1;
+let songsCache = [], songAudio = null, pendingSong = null, liveTools = true, songBase = 0.01, duckT = null, songVol = 0.75;   // a bit below max, so the robot can still hear "עצור"
 let ytOn = false;
 const songPlaying = () => (songAudio && !songAudio.paused) || ytOn;
 // ---- YouTube: find a video with Google search, play it in a full-screen player ----
@@ -1833,6 +1845,11 @@ function hookSongAnalyser(a){
 function danceFrame(now){
   const svg = document.querySelector("#face svg");
   const sf = document.getElementById("singFace");
+  let sb = document.getElementById("songStopBtn");
+  if(!sb){ sb = document.createElement("button"); sb.id = "songStopBtn"; sb.textContent = "✋ עצור שיר";
+    sb.style.cssText = "display:none;position:fixed;left:12px;bottom:14px;z-index:96;font-size:22px;padding:14px 20px;border-radius:30px;border:0;background:#c53030;color:#fff;box-shadow:0 4px 14px #0008";
+    sb.onclick = e => { e.stopPropagation(); stopSong(); }; document.body.appendChild(sb); }
+  sb.style.display = songPlaying() ? "block" : "none";
   if(!songPlaying()){ sf.classList.remove("on"); lastLaLa = 0; svg.style.transform = ""; danceImg.classList.remove("on"); if(danceVidEl && danceSegKind){ try{ danceVidEl.pause(); }catch(e){} danceVidEl.classList.remove("on"); danceSegKind = ""; } danceSeg = 0; return false; }
   if(!danceSeg || now - danceSeg > 15000) nextDanceSeg(now);
   let lvl = 0.4 + 0.3 * Math.abs(Math.sin(now / 250));
