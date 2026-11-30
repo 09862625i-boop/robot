@@ -102,7 +102,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 56</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 59</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -283,7 +283,7 @@ async function start(){
   catch(e){ throw new Error("המצלמה: " + explain(e)); }
   status("מפעיל מיקרופון...");
   let mic;
-  try{ mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:false, channelCount:1}}); }
+  try{ mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:true, autoGainControl:false, channelCount:1}}); }
   catch(e){ throw new Error("המיקרופון: " + explain(e)); }
   try{ startAudio(mic); } catch(e){ throw new Error("האוזניים: " + e.message); }
   loadCalendar();
@@ -366,7 +366,7 @@ async function ensureMic(){
   if(audioCtx && audioCtx.state !== "closed") return;
   if(micStarting) return; micStarting = true;
   try{
-    const mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:false, channelCount:1}});
+    const mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:true, autoGainControl:false, channelCount:1}});
     startAudio(mic); tech("מיקרופון הופעל מחדש");
   }catch(e){ tech("לא הצלחתי להפעיל מיקרופון: " + e.message); alert("אין גישה למיקרופון. צריך לאשר לאפליקציה 'רובי' להשתמש במיקרופון."); }
   micStarting = false;
@@ -466,6 +466,7 @@ function announceSms(){
     ". אמור בקצרה ממי הגיעה הודעה, ושאל אם להקריא אותה. אל תקריא עד שיאשרו. אם אישרו – הקרא את ההודעה במדויק. אם זה מספר – הקרא אותו ספרה אחרי ספרה.");
 }
 function startAudio(stream){
+  if(audioCtx && audioCtx.state !== "closed"){ tech("מיקרופון כבר פועל – לא מפעיל עוד אחד"); stream.getTracks().forEach(t => t.stop()); return; }
   audioCtx = new AudioContext();
   const src = audioCtx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
   const proc = audioCtx.createScriptProcessor(4096, 1, 1);
@@ -905,6 +906,8 @@ function liveConnect(greeting){
         { name:"play_in_app", description:"מבקש מאפליקציית מוזיקה בטלפון (ג'וזיק, זינג וכו') לנגן שיר מסוים. השתמש כשאומרים 'תנגן מג'וזיק ...'.",
           parameters:{ type:"OBJECT", properties:{ app:{ type:"STRING" }, query:{ type:"STRING", description:"שם השיר/הזמר" } }, required:["app","query"] } },
         { name:"open_bluetooth", description:"מדליק בלוטות' (או פותח את המסך שלו)." },
+        { name:"toggle_setting", description:"מדליק או מכבה בטלפון: bluetooth, hotspot (נקודה חמה), wifi, airplane (מצב טיסה), flashlight (פנס). השתמש כשמבקשים 'תדליק/תכבה ...'.",
+          parameters:{ type:"OBJECT", properties:{ what:{ type:"STRING", description:"bluetooth / hotspot / wifi / airplane / flashlight" }, on:{ type:"BOOLEAN", description:"true להדליק, false לכבות" } }, required:["what","on"] } },
         { name:"setup_hands", description:"פותח את מסך ההגדרות שבו נותנים לרובי 'ידיים' (נגישות), כדי שיוכל ללחוץ לבד בוואטסאפ, בבלוטות' ובאפליקציות מוזיקה. השתמש כשמבקשים, או כשהאדם רוצה שתעשה משהו לבד ואין לך ידיים." },
         { name:"list_reminders", description:"מחזיר את התזכורות שקבועות. השתמש כששואלים 'אילו תזכורות יש לי?'." },
         { name:"cancel_reminder", description:"מבטל תזכורת.", parameters:{ type:"OBJECT", properties:{ text:{ type:"STRING", description:"מילה מהתזכורת שרוצים לבטל" } }, required:["text"] } },
@@ -1713,6 +1716,7 @@ async function playSong(sg){
     const thisSong = songAudio;
     songAudio.addEventListener("pause", () => {
       if(thisSong._byUs || thisSong.ended) return;
+      if(window.RobiPhone && RobiPhone.perms && RobiPhone.perms().includes("READ_PHONE_STATE✓")){ if(songAudio === thisSong) songAudio = null; return; }
       setTimeout(() => {
         if(lastCallAt && Date.now() - lastCallAt < 15000) return;   // the app already said who is calling
         tech("השיר נעצר לבד – כנראה שיחה נכנסת");
@@ -1742,8 +1746,19 @@ function handleToolCall(tc){
       else { const r = RobiPhone.playInApp(a.app || "", a.query || ""); tech("נגינה באפליקציה " + a.app + ": " + r);
         result = r === "ok" ? "ביקשתי מהאפליקציה לנגן. אמור 'הנה'." : r === "no-app" ? "האפליקציה " + a.app + " לא מותקנת בטלפון." :
                  r === "not-supported" ? playBySearch(a.app || "", a.query || "") : "לא הצליח: " + r; } }
+    else if(fc.name === "toggle_setting" || (fc.name === "open_bluetooth" && window.RobiPhone && RobiPhone.setting)){
+      const a = fc.args || {}, what = fc.name === "open_bluetooth" ? "bluetooth" : (a.what || ""), on = fc.name === "open_bluetooth" ? true : a.on !== false;
+      if(!window.RobiPhone || !RobiPhone.setting) result = "צריך את אפליקציית רובי החדשה.";
+      else { const r = RobiPhone.setting(what, on); tech("הגדרה " + what + " " + (on ? "הדלקה" : "כיבוי") + ": " + r);
+        if(r === "done") result = (on ? "הדלקתי" : "כיביתי") + ". אמור את זה במילה אחת.";
+        else if(r === "no-hands") result = "אין לי 'ידיים'. הצע להפעיל אותן (setup_hands).";
+        else if(r === "trying"){ result = "מנסה עכשיו. אמור רק 'רגע'.";
+          setTimeout(() => { try{ const inf = RobiPhone.handsInfo(); tech("הגדרה " + what + ": " + inf);
+            if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] תוצאת הניסיון (" + what + "): " + inf + ". אמור לאדם בקצרה מה קרה, בעברית. אם הטלפון ביקש לפתוח נעילה – בקש ממנו לפתוח את הנעילה ולבקש שוב."); }catch(e){} }, 5500); }
+        else result = "לא הצליח: " + r; } }
     else if(fc.name === "open_bluetooth"){
       if(window.RobiPhone && RobiPhone.bluetoothOn){ const b = RobiPhone.bluetoothOn(); if(b === "on") setTimeout(() => { try{ tech("בלוטות': " + RobiPhone.handsInfo()); }catch(e){} }, 11000);
+        setTimeout(() => { try{ const inf = RobiPhone.handsInfo(); if(/נעול|locked/.test(inf) && isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] לא הצלחתי להדליק בלוטות' כי מסך הטלפון היה נעול. אמור את זה בקצרה, ובקש לפתוח את נעילת הטלפון ולבקש שוב."); }catch(e){} }, 11500);
         result = b === "on" ? "מנסה להדליק את הבלוטות'. אמור רק 'רגע, מדליק'." : "נפתח מסך הבלוטות'. אמור לאדם ללחוץ על המתג." + handsHint(); }
       else if(window.RobiPhone && RobiPhone.openBluetooth){ RobiPhone.openBluetooth(); result = "נפתח מסך הבלוטות'. אמור לאדם ללחוץ להדלקה."; }
       else result = "צריך את אפליקציית רובי החדשה."; }
@@ -1885,7 +1900,7 @@ function toggleTalk(greeting){
     faceMode(true);      // show the robot face
     if(isLive()) liveConnect(typeof greeting === "string" ? greeting : undefined); else status("🎧 מקשיב... (דבר רגיל, ובסוף עצור לשנייה)");
   }
-  else { speechSynthesis.cancel(); recording = false; liveClose(); status("עצרתי"); }
+  else { speechSynthesis.cancel(); recording = false; liveClose(); stopSong(); status("עצרתי"); }
 }
 function resetAll(){
   if(confirm("בטוח? זה ימחק את כל בני המשפחה וכל מה שהרובוט זוכר")){ localStorage.removeItem("people5"); people=[]; current=null; savePeople(); alert("נמחק"); }
