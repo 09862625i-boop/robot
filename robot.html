@@ -102,7 +102,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 37</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 38</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -373,8 +373,8 @@ function startAudio(stream){
     const rms = Math.sqrt(sum/d.length), now = performance.now();
     if(meetingOn){ meetPush(d, audioCtx.sampleRate); micLevel = Math.max(micLevel * 0.8, rms); return; }
     if(songPlaying()){
-      if(rms > songBase * 2.5 && rms > 0.03){ songAudio.volume = 0.25; clearTimeout(duckT); duckT = setTimeout(() => { if(songAudio) songAudio.volume = songVol; }, 2500); }
-      else songBase = songBase * 0.98 + rms * 0.02;
+      if(rms > songBase * 1.7 && rms > 0.03){ songAudio.volume = 0.25; clearTimeout(duckT); duckT = setTimeout(() => { if(songAudio) songAudio.volume = songVol; }, 2500); }
+      else songBase = rms < songBase ? songBase * 0.9 + rms * 0.1 : songBase * 0.997 + rms * 0.003;   // learn the song level slowly, so a voice stands out
     }
     if(sleeping) return;
     if(isLive()){
@@ -387,8 +387,8 @@ function startAudio(stream){
         if(rms >= Math.max(gate, 0.02)){ lastVoiceAt = now; waitStart = 0; }
         else if(!waitStart && now - lastVoiceAt > 300 && now - lastVoiceAt < 2000) waitStart = Date.now() - (now - lastVoiceAt);
         let open = nm !== "strong" || now - lastVoiceAt < 900;
-        if(songPlaying()) open = rms > songBase * 2.5 && rms > 0.03 || now - songVoiceAt < 900;   // while a song plays, send only your voice – not the song
-        if(songPlaying() && rms > songBase * 2.5 && rms > 0.03) songVoiceAt = now;          // keep the mic open ~1 sec after speech, so words aren't cut
+        if(songPlaying()) open = rms > songBase * 1.7 && rms > 0.03 || now - songVoiceAt < 1500;   // while a song plays, send only your voice – not the song
+        if(songPlaying() && rms > songBase * 1.7 && rms > 0.03) songVoiceAt = now;          // keep the mic open ~1 sec after speech, so words aren't cut
         if(open && prevLive && !prevSent) liveSendAudio(prevLive, audioCtx.sampleRate);   // include the start of the word
         liveSendAudio(open ? d : new Float32Array(d.length), audioCtx.sampleRate);
         prevSent = open; prevLive = d;
