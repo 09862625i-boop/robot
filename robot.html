@@ -102,7 +102,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 55</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 56</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -965,7 +965,7 @@ function liveConnect(greeting){
       status("🎧 מקשיב... (מצב רגיל)");
       return;
     }
-    if(talking && gotSetup && !ws._manual){ setTimeout(()=>liveConnect(), 800); }   // session ended – reconnect
+    if(talking && gotSetup && !ws?._manual){ setTimeout(()=>liveConnect(), 800); }   // session ended – reconnect
   };
 }
 function liveClose(manual){
@@ -1394,8 +1394,8 @@ async function copyReport(){
   const txt = "=== דוח תקלה – " + document.querySelector("h1").textContent + " ===\n" +
     "מכשיר: " + navigator.userAgent + "\nמסך: " + innerWidth + "x" + innerHeight + "\n" +
     "הגדרות: מצב " + (localStorage.getItem("engine")||"live") + ", קול " + (localStorage.getItem("voice")||"") + ", סינון " + (localStorage.getItem("noise")||"normal") +
-    ", הרשאות טלפון: " + (window.RobiPhone ? RobiPhone.perms() : "אפליקציה ישנה") + ", מיקרופון: " + (audioCtx ? audioCtx.state : "אין") + ", רמקול: " + (playCtx ? playCtx.state : "אין") + "\n" +
-    "מכיר: " + people.map(p => p.name + "(" + (personAge(p)||"?") + ")").join(", ") + "\n\n--- אירועים טכניים ---\n" + techLog.join("\n") +
+    ", הרשאות טלפון: " + (window.RobiPhone ? RobiPhone.perms() + (RobiPhone.handsOn ? (RobiPhone.handsOn() ? " ידיים✓" : " ידיים✗") : "") : "אפליקציה ישנה") + ", מיקרופון: " + (audioCtx ? audioCtx.state : "אין") + ", רמקול: " + (playCtx ? playCtx.state : "אין") + "\n" +
+    "מכיר: " + people.map(p => p.name + "(" + (personAge(p)||"?") + ")").join(", ") + "\n\n--- אירועים טכניים (האחרונים) ---\n" + techLog.slice(-45).join("\n") +
     "\n\n--- השיחה ---\n" + conv;
   try{ await navigator.clipboard.writeText(txt); alert("✔ הדוח הועתק. עכשיו פתח את השיחה עם Claude, לחץ לחיצה ארוכה ובחר 'הדבק'."); }
   catch(e){
