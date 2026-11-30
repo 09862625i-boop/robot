@@ -34,6 +34,8 @@ if(!window.speechSynthesis){
   #face svg{width:min(92vw,92vh);height:auto;transition:transform .08s}
   #danceImg{display:none;position:fixed;inset:0;width:100%;height:100%;object-fit:contain;z-index:89;background:#0b1626}
   #danceImg.on{display:block}
+  #danceVid{display:none;position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:89;background:#0b1626}
+  #danceVid.on{display:block}
   #notes{position:fixed;inset:0;pointer-events:none;z-index:90;overflow:hidden}
   .note{position:absolute;bottom:-40px;font-size:34px;color:#ffd54a;animation:fly 3s linear forwards}
   @keyframes fly{to{transform:translateY(-110vh) rotate(25deg);opacity:0}}
@@ -69,6 +71,7 @@ if(!window.speechSynthesis){
     <path id="mouth" d="M150 220 Q200 250 250 220" stroke="#fff" stroke-width="10" fill="#ffffff00" stroke-linecap="round"/>
   </svg>
   <img id="danceImg" alt="">
+  <video id="danceVid" muted playsinline preload="none"></video>
   <div id="notes"></div>
   <div id="faceStatus"></div>
   <div id="caption" onclick="event.stopPropagation()"></div>
@@ -93,7 +96,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 34</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 36</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -782,6 +785,7 @@ function liveConnect(greeting){
     if(!gotSetup && liveTools && songsCache.length && talking && !ws?._manual){ liveTools = false; tech("Live בלי כלים (שירים)"); setTimeout(()=>liveConnect(liveGreeting), 300); return; }
     if(!gotSetup && liveFastVad && talking && !ws?._manual){ liveFastVad = false; setTimeout(()=>liveConnect(liveGreeting), 300); return; }
     if(liveOpenedAt){ countUse("sec", (Date.now() - liveOpenedAt)/1000, liveKeyIdx); liveOpenedAt = 0; }
+    if(gotSetup && talking && !sleeping && !ws?._manual && !meetingOn && !/quota|exhaust|limit|429/i.test(ev.reason||"")){ tech("מתחבר מחדש בשקט"); setTimeout(()=>liveConnect("החיבור התחדש באמצע שיחה. אל תברך ואל תשאל מה שלומי – רק תגיד 'כן, אני כאן' בעברית ותמשיך להקשיב."), 400); return; }
     const quota = /quota|exhaust|limit|429/i.test(ev.reason || "");
     if(quota && talking && !ws?._manual && nextKey()){ setTimeout(()=>liveConnect(liveGreeting), 500); return; }
     if(!gotSetup && talking && !ws?._manual && liveEverWorked && liveRetries < 6){
@@ -1445,7 +1449,7 @@ async function playSong(sg){
     if(!rec) return;
     stopSong();
     songAudio = new Audio(URL.createObjectURL(rec.blob)); songAudio.volume = songVol; hookSongAnalyser(songAudio);
-    { const sets = danceSets.filter(x => x.length); danceImgs = sets.length ? sets[Math.floor(Math.random() * sets.length)] : []; danceIdx = 0; } try{ playCtx.resume(); }catch(e){} songAudio.play(); songBase = 0.01; faceMode(true);
+    danceSeg = 0; try{ playCtx.resume(); }catch(e){} songAudio.play(); songBase = 0.01; faceMode(true);
     if(talking && liveReady) liveNote("עכשיו מתנגן השיר '" + rec.name + "'. בזמן השיר שתוק לגמרי ואל תגיב למוזיקה או לשירה. רק אם מישהו מבקש לעצור / להפסיק / להנמיך / להגביר / שיר אחר – בצע מיד עם הכלי המתאים (stop_song / volume_song / play_song) ואמור רק מילה או שתיים.");
     setCaption("🎵 " + rec.name + "\n(לגעת במסך כדי לעצור)");
     songAudio.onended = () => { setCaption(""); lastActivity = Date.now(); };
@@ -1466,7 +1470,7 @@ function handleToolCall(tc){
       songVol = (fc.args && /down|הנמ/.test(fc.args.direction)) ? Math.max(0.15, songVol - 0.3) : Math.min(1, songVol + 0.3);
       if(songAudio) songAudio.volume = songVol; result = "עוצמה " + Math.round(songVol * 100) + "%";
     }
-    responses.push({id: fc.id, name: fc.name, response: {result}});
+    responses.push({id: fc.id, name: fc.name, response: {result: result + " — עכשיו תגיד משפט קצר אחד, בעברית בלבד (לא באנגלית!)."}});
     tech("כלי: " + fc.name + " → " + result);
   }
   if(ws && ws.readyState === 1) ws.send(JSON.stringify({toolResponse:{functionResponses: responses}}));
@@ -1479,11 +1483,31 @@ loadSongs();
 //  or (if dance/1.jpg ... dance/8.jpg were uploaded to GitHub) dancing pictures switch on the beat
 // =====================================================================
 let songAnalyser = null, danceImgs = [], danceSets = [[], []], danceIdx = 0, lastBeat = 0, beatAvg = 0, lastNote = 0;
+let danceVids = [], danceSeg = 0, danceSegKind = "", danceVidEl = null;
 (function loadDanceImgs(){
-  for(let i = 1; i <= 12; i++){     // 1-6 = one dancer, 7-12 = a group (a different set each song)
+  for(let i = 1; i <= 12; i++){     // 1-6 = one dancer, 7-12 = a group
     const im = new Image(); im.onload = () => { danceSets[i <= 6 ? 0 : 1].push(im.src); }; im.src = "dance/" + i + ".jpg";
   }
+  // dance videos: dance/v1.mp4, v2.mp4 ... (silent) – checks up to 200
+  (async () => { for(let i = 1; i <= 200; i++){
+    try{ const r = await fetch("dance/v" + i + ".mp4", {method:"HEAD"}); if(!r.ok) break; danceVids.push("dance/v" + i + ".mp4"); }catch(e){ break; }
+  } })();
 })();
+// every ~15 sec pick something new at random: a video, the single dancer pictures, or the group pictures
+function nextDanceSeg(now){
+  const opts = []; danceVids.length && opts.push("vid", "vid"); danceSets[0].length && opts.push("one"); danceSets[1].length && opts.push("group");
+  const vid = danceVidEl || (danceVidEl = document.getElementById("danceVid"));
+  let k = opts.length ? opts[Math.floor(Math.random() * opts.length)] : "";
+  if(opts.length > 1) while(k === danceSegKind && k !== "vid") k = opts[Math.floor(Math.random() * opts.length)];
+  danceSegKind = k; danceSeg = now;
+  if(k === "vid"){
+    let src; do{ src = danceVids[Math.floor(Math.random() * danceVids.length)]; }while(danceVids.length > 1 && vid.getAttribute("src") === src);
+    vid.src = src; vid.muted = true; vid.play().catch(()=>{}); vid.classList.add("on"); danceImg.classList.remove("on"); danceImgs = [];
+  } else {
+    try{ vid.pause(); }catch(e){} vid.classList.remove("on");
+    danceImgs = k === "one" ? danceSets[0] : k === "group" ? danceSets[1] : []; danceIdx = 0;
+  }
+}
 function hookSongAnalyser(a){
   try{
     if(!playCtx) playCtx = new AudioContext();
@@ -1494,7 +1518,8 @@ function hookSongAnalyser(a){
 }
 function danceFrame(now){
   const svg = document.querySelector("#face svg");
-  if(!songPlaying()){ svg.style.transform = ""; danceImg.classList.remove("on"); return false; }
+  if(!songPlaying()){ svg.style.transform = ""; danceImg.classList.remove("on"); if(danceVidEl && danceSegKind){ try{ danceVidEl.pause(); }catch(e){} danceVidEl.classList.remove("on"); danceSegKind = ""; } danceSeg = 0; return false; }
+  if(!danceSeg || now - danceSeg > 15000) nextDanceSeg(now);
   let lvl = 0.4 + 0.3 * Math.abs(Math.sin(now / 250));
   if(songAnalyser){
     const a = new Uint8Array(songAnalyser.fftSize); songAnalyser.getByteTimeDomainData(a);
@@ -1503,7 +1528,8 @@ function danceFrame(now){
   beatAvg = beatAvg * 0.95 + lvl * 0.05;
   const beat = lvl > beatAvg * 1.35 && now - lastBeat > 280;
   if(beat) lastBeat = now;
-  if(danceImgs.length){
+  if(danceSegKind === "vid"){ /* video plays by itself */ }
+  else if(danceImgs.length){
     danceImg.classList.add("on");
     if(beat || now - lastBeat > 700){ danceIdx = (danceIdx + 1) % danceImgs.length; danceImg.src = danceImgs[danceIdx]; if(!beat) lastBeat = now; }
   } else {
