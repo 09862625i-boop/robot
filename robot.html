@@ -102,7 +102,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 45</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 47</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -793,9 +793,11 @@ function liveConnect(greeting){
         speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName: localStorage.getItem("voice") || "Puck" } } } },
       systemInstruction:{ parts:[{ text: liveSystemPrompt() }] },
       inputAudioTranscription:{}, outputAudioTranscription:{},
-      ...(liveTools && songsCache.length ? { tools:[{ functionDeclarations:[
+      ...(liveTools ? { tools:[{ functionDeclarations:[
         { name:"play_song", description:"מנגן שיר מספריית השירים של המשפחה. השתמש כשמבקשים לשמוע / לנגן שיר.",
           parameters:{ type:"OBJECT", properties:{ query:{ type:"STRING", description:"שם השיר, הזמר או הקטגוריה שביקשו (למשל: חנוכה, שמח, אברהם פריד)" } }, required:["query"] } },
+        { name:"play_youtube", description:"מחפש שיר ביוטיוב ומנגן אותו. השתמש רק כשמבקשים במפורש 'מיוטיוב'.",
+          parameters:{ type:"OBJECT", properties:{ query:{ type:"STRING", description:"שם הזמר והשיר לחיפוש ביוטיוב" } }, required:["query"] } },
         { name:"stop_song", description:"עוצר את השיר שמתנגן. השתמש כשמבקשים לעצור/להפסיק/די/שקט." },
         { name:"volume_song", description:"משנה את עוצמת השיר.", parameters:{ type:"OBJECT", properties:{ direction:{ type:"STRING", description:"up להגביר, down להנמיך" } }, required:["direction"] } } ] }] } : {}),
       ...(liveFastVad ? { realtimeInputConfig:{ automaticActivityDetection:{
@@ -1433,7 +1435,38 @@ async function postMail(subject, body){
 //  SONG LIBRARY – your own song files, by category; the robot plays them on request
 // =====================================================================
 let songsCache = [], songAudio = null, pendingSong = null, liveTools = true, songBase = 0.01, duckT = null, songVol = 1;
-const songPlaying = () => songAudio && !songAudio.paused;
+let ytOn = false;
+const songPlaying = () => (songAudio && !songAudio.paused) || ytOn;
+// ---- YouTube: find a video with Google search, play it in a full-screen player ----
+async function findYouTube(q){
+  const body = { contents:[{role:"user", parts:[{text:"מצא ביוטיוב סרטון של השיר: " + q + ". החזר רק את מזהה הסרטון (11 תווים, החלק שאחרי v= בקישור), בלי שום מילה נוספת."}]}],
+                 tools:[{google_search:{}}] };
+  for(const m of ["gemini-2.5-flash", "gemini-flash-latest"]){
+    try{
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {method:"POST",
+        headers:{"content-type":"application/json", "x-goog-api-key": curKey()}, body: JSON.stringify(body)});
+      const j = await r.json(); countUse("req");
+      const txt = JSON.stringify(j);
+      const id = (txt.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/) || [])[1] ||
+                 ((j.candidates?.[0]?.content?.parts || []).map(x => x.text || "").join("").match(/\b[A-Za-z0-9_-]{11}\b/) || [])[0];
+      if(id) return id;
+    }catch(e){ tech("חיפוש ביוטיוב נכשל: " + e.message); }
+  }
+  return null;
+}
+async function playYouTube(q){
+  const id = await findYouTube(q);
+  if(!id){ tech("לא נמצא ביוטיוב: " + q); if(isLive() && liveReady) liveNote("לא מצאתי את השיר '" + q + "' ביוטיוב. אמור את זה בקצרה."); return; }
+  stopSong();
+  let box = document.getElementById("ytBox");
+  if(!box){ box = document.createElement("div"); box.id = "ytBox";
+    box.style.cssText = "position:fixed;inset:0;z-index:120;background:#000;display:flex;flex-direction:column";
+    document.body.appendChild(box); }
+  box.innerHTML = '<iframe style="flex:1;border:0;width:100%" allow="autoplay; encrypted-media" src="https://www.youtube.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0"></iframe>' +
+    '<button onclick="stopSong()" style="font-size:22px;padding:14px;background:#c53030;color:#fff;border:0">✋ עצור (או אמור: עצור עצור)</button>';
+  box.style.display = "flex"; ytOn = true; singName = q; singUntil = 0;
+  tech("יוטיוב: " + q + " (" + id + ")");
+}
 function songsDB(){ return new Promise((res, rej) => { const r = indexedDB.open("robotSongs", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("songs", {keyPath:"id", autoIncrement:true});
   r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
@@ -1483,16 +1516,30 @@ function renderSongs(){
     });
   }
 }
+// singer = the part of the file name before " - " (e.g. "אברהם פריד - בוקר טוב")
+function singerOf(sg){ const m = (sg.name || "").split(/\s[-–]\s|\s*[-–]\s+/); return m.length > 1 ? m[0].trim() : (sg.cat !== "כללי" ? sg.cat : "שונים"); }
+const normHeb = t => (t || "").toLowerCase().replace(/["'`׳״]/g, "").replace(/[^a-z0-9\u0590-\u05ff ]/g, " ").replace(/\s+/g, " ").trim();
 function songsPrompt(){
   if(!songsCache.length) return "";
-  const cats = {}; songsCache.forEach(s => (cats[s.cat] = cats[s.cat] || []).push(s.name));
-  return "\nיש לך ספריית שירים של המשפחה. כשמבקשים לשמוע שיר – השתמש בכלי play_song, אמור משפט קצר ('הנה שיר של חנוכה!') ושתוק. אל תשיר בעצמך. הקטגוריות והשירים: " +
-    Object.keys(cats).map(c => c + ": " + cats[c].slice(0, 15).join(", ")).join(" | ") + ".";
+  const by = {}; songsCache.forEach(s => (by[singerOf(s)] = by[singerOf(s)] || []).push(s.name.replace(/^[^-–]*[-–]\s*/, "")));
+  return "\nיש לך ספריית שירים של המשפחה (הרשימה למטה). איך לנגן:\n- אם ביקשו שיר מסוים (שם של שיר) – נגן אותו מיד עם play_song, וב-query כתוב את השם המדויק מהרשימה.\n- אם אמרו רק שם של זמר (\"יובל טייב\", \"שיר של אברהם פריד\") – אל תנגן עדיין! הצע 2-3 שירים שלו מהרשימה ושאל: \"יש לי של יובל טייב: נחמוני, מחרוזת חפלה ותודה על הכל. מה תרצה?\". אחרי שבחרו – נגן.\n- אם ביקשו סוג (\"שיר שמח\", \"שיר שקט\", \"שיר לשבת\") – בחר 3 שירים מהרשימה שמתאימים לפי השם שלהם, הצע אותם ושאל מה לנגן.\n- אם אמרו \"לא משנה\", \"תבחר אתה\" או \"סתם שיר\" – נגן מיד שיר אחד.\n- אם השיר או הזמר לא ברשימה – אמור שאין לך אותו, והצע משהו דומה מהרשימה.\nכשמנגנים – אמור משפט קצר ושתוק. אל תשיר בעצמך. הזמרים והשירים: " +
+    Object.keys(by).map(c => c + ": " + by[c].slice(0, 40).join(", ")).join(" | ") + ".";
 }
 function findSong(q){
-  q = (q || "").trim(); if(!songsCache.length) return null;
-  const hit = songsCache.filter(s => q && (s.cat.includes(q) || q.includes(s.cat) || s.name.includes(q) || q.includes(s.name)));
-  const pool = hit.length ? hit : songsCache;
+  q = normHeb(q); if(!songsCache.length) return null;
+  const words = q.split(" ").filter(w => w.length >= 2 && !["שיר","של","שירים","תנגן","תשים","לי","את","משהו"].includes(w));
+  let best = [], top = 0;
+  songsCache.forEach(s => {
+    const name = normHeb(s.name), singer = normHeb(singerOf(s));
+    let sc = 0;
+    if(q && name.includes(q)) sc += 10;
+    if(singer && q.includes(singer)) sc += 6;
+    words.forEach(w => { if(singer.includes(w)) sc += 3; else if(name.includes(w)) sc += 2; });
+    if(sc > top){ top = sc; best = [s]; } else if(sc === top && sc > 0) best.push(s);
+  });
+  if(top === 0 && words.length) return null;     // asked for something specific that isn't here
+  const pool = top > 0 ? best : songsCache;
+  tech("חיפוש שיר: '" + q + "' → " + (top > 0 ? best.length + " התאמות" : "אין התאמה, שיר אקראי"));
   return pool[Math.floor(Math.random() * pool.length)];
 }
 async function playSong(sg){
@@ -1523,15 +1570,16 @@ async function playSong(sg){
     lastActivity = Date.now();
   }catch(e){ tech("ניגון נכשל: " + e.message); }
 }
-function stopSong(){ if(songAudio){ songAudio._byUs = true; songAudio.pause(); songAudio = null; setCaption(""); } }
+function stopSong(){ if(ytOn){ ytOn = false; const b = document.getElementById("ytBox"); if(b){ b.innerHTML = ""; b.style.display = "none"; } setCaption(""); } if(songAudio){ songAudio._byUs = true; songAudio.pause(); songAudio = null; setCaption(""); } }
 function handleToolCall(tc){
   const responses = [];
   for(const fc of (tc.functionCalls || [])){
     let result = "";
-    if(fc.name === "play_song"){
+    if(fc.name === "play_youtube"){ const q = (fc.args && fc.args.query) || ""; result = "מחפש ביוטיוב ומנגן: " + q; setTimeout(() => playYouTube(q), 900); }
+    else if(fc.name === "play_song"){
       const sg = findSong(fc.args && fc.args.query);
       if(sg){ pendingSong = sg; result = "מנגן עכשיו: " + sg.name + " (" + sg.cat + ")"; setTimeout(() => { if(pendingSong === sg){ pendingSong = null; playSong(sg); } }, 5000); }
-      else result = "אין שירים בספרייה";
+      else result = "השיר הזה לא נמצא בספריית השירים. אמור שאין לך אותו והצע 2-3 שירים דומים מהרשימה. (יוטיוב רק אם ביקשו במפורש)";
     } else if(fc.name === "stop_song"){ stopSong(); result = "השיר נעצר"; }
     else if(fc.name === "volume_song"){
       songVol = (fc.args && /down|הנמ/.test(fc.args.direction)) ? Math.max(0.15, songVol - 0.3) : Math.min(1, songVol + 0.3);
