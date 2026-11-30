@@ -93,7 +93,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 33</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 34</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -377,7 +377,9 @@ function startAudio(stream){
         micLevel = Math.max(micLevel * 0.8, rms);
         if(rms >= Math.max(gate, 0.02)){ lastVoiceAt = now; waitStart = 0; }
         else if(!waitStart && now - lastVoiceAt > 300 && now - lastVoiceAt < 2000) waitStart = Date.now() - (now - lastVoiceAt);
-        const open = nm !== "strong" || now - lastVoiceAt < 900;          // keep the mic open ~1 sec after speech, so words aren't cut
+        let open = nm !== "strong" || now - lastVoiceAt < 900;
+        if(songPlaying()) open = rms > songBase * 2.5 && rms > 0.03 || now - songVoiceAt < 900;   // while a song plays, send only your voice – not the song
+        if(songPlaying() && rms > songBase * 2.5 && rms > 0.03) songVoiceAt = now;          // keep the mic open ~1 sec after speech, so words aren't cut
         if(open && prevLive && !prevSent) liveSendAudio(prevLive, audioCtx.sampleRate);   // include the start of the word
         liveSendAudio(open ? d : new Float32Array(d.length), audioCtx.sampleRate);
         prevSent = open; prevLive = d;
@@ -748,7 +750,7 @@ function liveConnect(greeting){
         { name:"volume_song", description:"משנה את עוצמת השיר.", parameters:{ type:"OBJECT", properties:{ direction:{ type:"STRING", description:"up להגביר, down להנמיך" } }, required:["direction"] } } ] }] } : {}),
       ...(liveFastVad ? { realtimeInputConfig:{ automaticActivityDetection:{
           endOfSpeechSensitivity:"END_SENSITIVITY_HIGH",
-          prefixPaddingMs:200, silenceDurationMs:600 } } } : {})
+          prefixPaddingMs:200, silenceDurationMs:450 } } } : {})
     }}));
   };
   ws.onmessage = async ev => {
@@ -766,7 +768,7 @@ function liveConnect(greeting){
     const sc = m.serverContent; if(!sc) return;
     lastServerMsg = Date.now();
     if(sc.inputTranscription?.text) inText += sc.inputTranscription.text;
-    if(sc.outputTranscription?.text){ outText += sc.outputTranscription.text; if(typingMode) setCaption(outText); }
+    if(sc.outputTranscription?.text){ outText += sc.outputTranscription.text.replace(/<no speech>|\{pause\}|<[^>]*>/gi,""); if(typingMode) setCaption(outText); }
     if(sc.modelTurn) responding = true;
     for(const part of (sc.modelTurn?.parts || [])){
       if(part.inlineData?.data) livePlay(part.inlineData.data, part.inlineData.mimeType);
@@ -831,7 +833,7 @@ function liveSendAudio(d, rate){
   for(let i=0;i<bytes.length;i+=0x2000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i+0x2000));
   ws.send(JSON.stringify({realtimeInput:{ audio:{ data: btoa(bin), mimeType:"audio/pcm;rate=16000" } }}));
 }
-let procCount = 0, rawMic = 0, procErr = 0;
+let songVoiceAt = 0, procCount = 0, rawMic = 0, procErr = 0;
 let playingSrcs = [], responding = false, lastServerMsg = 0;
 setInterval(() => { if(responding && !livePlaying() && Date.now() - lastServerMsg > 6000){ responding = false; tech("שחרור מיקרופון (לא הגיע סוף תשובה)"); } }, 2000);
 function stopAllVoice(){
