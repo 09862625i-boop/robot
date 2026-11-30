@@ -102,7 +102,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 47</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 49</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -384,6 +384,50 @@ window.onIncomingCall = (name, num) => {
   else { try{ const u = new SpeechSynthesisUtterance("מתקשר אליך " + spoken); u.lang = "he-IL"; speechSynthesis.speak(u); }catch(e){} }
 };
 window.onCallEnded = st => { tech("השיחה " + (st === "OFFHOOK" ? "נענתה" : "הסתיימה")); setCaption(""); };
+// ---- reminders (saved in the phone's alarm, so they ring even when the robot is closed) ----
+function getReminders(){ try{ return JSON.parse(localStorage.getItem("reminders") || "[]").filter(r => r.when > Date.now() - 60000); }catch(e){ return []; } }
+function addReminder(when, text){
+  const t = new Date(when).getTime();
+  if(!t || isNaN(t)) return "לא הבנתי מתי. שאל שוב באיזה יום ובאיזו שעה.";
+  if(t < Date.now()) return "הזמן הזה כבר עבר. שאל שוב מתי.";
+  const id = Math.floor(Math.random() * 1e9);
+  const ok = window.RobiPhone ? RobiPhone.setReminder(t, text, id) : false;
+  const all = getReminders(); all.push({id, when:t, text}); localStorage.setItem("reminders", JSON.stringify(all));
+  tech("תזכורת: " + new Date(t).toLocaleString("he-IL") + " – " + text + (ok ? "" : " (רק בתוך רובי)"));
+  const nice = new Date(t).toLocaleString("he-IL",{weekday:"long", day:"numeric", month:"numeric", hour:"2-digit", minute:"2-digit"});
+  return "התזכורת נקבעה ל" + nice + ": " + text + (ok ? ". היא תצלצל בטלפון גם אם רובי סגור." : ". (רק כשרובי פתוח)") + " אשר לאדם בקצרה מתי תהיה התזכורת.";
+}
+function cancelReminderText(w){
+  const all = getReminders(), keep = [], gone = [];
+  all.forEach(r => (w && r.text.includes(w) ? gone : keep).push(r));
+  gone.forEach(r => { try{ window.RobiPhone && RobiPhone.cancelReminder(r.id); }catch(e){} });
+  localStorage.setItem("reminders", JSON.stringify(keep));
+  return gone.length ? "בוטלו: " + gone.map(r => r.text).join(", ") : "לא מצאתי תזכורת כזאת.";
+}
+// when the robot is open, it also says reminders out loud (only if the phone alarm isn't available)
+setInterval(() => { if(window.RobiPhone) return; const now = Date.now();
+  getReminders().forEach(r => { if(!r.done && r.when <= now){ r.done = 1; window.onReminder(r.text); } }); }, 20000);
+window.onReminder = text => {
+  tech("תזכורת הגיעה: " + text); setCaption("⏰ תזכורת: " + text); faceMode(true);
+  if(songPlaying()) stopSong();
+  if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] הגיע זמן התזכורת: '" + text + "'. תגיד את זה עכשיו בקול, בעברית, בצורה ברורה ונעימה.");
+};
+// ---- incoming SMS ----
+let smsQueue = [];
+window.onSmsReceived = (name, num, body) => {
+  const who = name || num;
+  tech("הודעה נכנסת מ" + who);
+  addLog("bot", "📩 הודעה מ" + who + ": " + body);
+  smsQueue.push({who, body});
+  if(!songPlaying()) announceSms();
+};
+function announceSms(){
+  if(!smsQueue.length) return;
+  const list = smsQueue; smsQueue = [];
+  setCaption("📩 הודעה חדשה מ" + list.map(x => x.who).join(", "));
+  if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] הגיעו הודעות SMS: " + list.map(x => "מ" + x.who + ": \"" + x.body + "\"").join(" | ") +
+    ". אמור בקצרה ממי הגיעה הודעה, ושאל אם להקריא אותה. אל תקריא עד שיאשרו. אם אישרו – הקרא את ההודעה במדויק. אם זה מספר – הקרא אותו ספרה אחרי ספרה.");
+}
 function startAudio(stream){
   audioCtx = new AudioContext();
   const src = audioCtx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
@@ -798,6 +842,12 @@ function liveConnect(greeting){
           parameters:{ type:"OBJECT", properties:{ query:{ type:"STRING", description:"שם השיר, הזמר או הקטגוריה שביקשו (למשל: חנוכה, שמח, אברהם פריד)" } }, required:["query"] } },
         { name:"play_youtube", description:"מחפש שיר ביוטיוב ומנגן אותו. השתמש רק כשמבקשים במפורש 'מיוטיוב'.",
           parameters:{ type:"OBJECT", properties:{ query:{ type:"STRING", description:"שם הזמר והשיר לחיפוש ביוטיוב" } }, required:["query"] } },
+        { name:"open_app", description:"פותח אפליקציה אחרת בטלפון (למשל ג'וזיק, זינג, גלאטיוב, Music Tube, שעון, מצלמה). השתמש כשמבקשים 'תפתח את ...'.",
+          parameters:{ type:"OBJECT", properties:{ name:{ type:"STRING", description:"שם האפליקציה כפי שאמרו (למשל: ג'וזיק, Jusic, זינג)" } }, required:["name"] } },
+        { name:"set_reminder", description:"קובע תזכורת שתצלצל בטלפון בזמן מסוים, גם אם רובי סגור. השתמש כשאומרים 'תזכיר לי...'. חשב את התאריך והשעה לפי התאריך והשעה של היום שקיבלת.",
+          parameters:{ type:"OBJECT", properties:{ when:{ type:"STRING", description:"תאריך ושעה מקומיים בפורמט YYYY-MM-DDTHH:MM (למשל 2026-12-01T17:00)" }, text:{ type:"STRING", description:"על מה להזכיר, בעברית" } }, required:["when","text"] } },
+        { name:"list_reminders", description:"מחזיר את התזכורות שקבועות. השתמש כששואלים 'אילו תזכורות יש לי?'." },
+        { name:"cancel_reminder", description:"מבטל תזכורת.", parameters:{ type:"OBJECT", properties:{ text:{ type:"STRING", description:"מילה מהתזכורת שרוצים לבטל" } }, required:["text"] } },
         { name:"stop_song", description:"עוצר את השיר שמתנגן. השתמש כשמבקשים לעצור/להפסיק/די/שקט." },
         { name:"volume_song", description:"משנה את עוצמת השיר.", parameters:{ type:"OBJECT", properties:{ direction:{ type:"STRING", description:"up להגביר, down להנמיך" } }, required:["direction"] } } ] }] } : {}),
       ...(liveFastVad ? { realtimeInputConfig:{ automaticActivityDetection:{
@@ -1283,7 +1333,7 @@ async function copyReport(){
   const txt = "=== דוח תקלה – " + document.querySelector("h1").textContent + " ===\n" +
     "מכשיר: " + navigator.userAgent + "\nמסך: " + innerWidth + "x" + innerHeight + "\n" +
     "הגדרות: מצב " + (localStorage.getItem("engine")||"live") + ", קול " + (localStorage.getItem("voice")||"") + ", סינון " + (localStorage.getItem("noise")||"normal") +
-    ", מיקרופון: " + (audioCtx ? audioCtx.state : "אין") + ", רמקול: " + (playCtx ? playCtx.state : "אין") + "\n" +
+    ", הרשאות טלפון: " + (window.RobiPhone ? RobiPhone.perms() : "אפליקציה ישנה") + ", מיקרופון: " + (audioCtx ? audioCtx.state : "אין") + ", רמקול: " + (playCtx ? playCtx.state : "אין") + "\n" +
     "מכיר: " + people.map(p => p.name + "(" + (personAge(p)||"?") + ")").join(", ") + "\n\n--- אירועים טכניים ---\n" + techLog.join("\n") +
     "\n\n--- השיחה ---\n" + conv;
   try{ await navigator.clipboard.writeText(txt); alert("✔ הדוח הועתק. עכשיו פתח את השיחה עם Claude, לחץ לחיצה ארוכה ובחר 'הדבק'."); }
@@ -1520,9 +1570,9 @@ function renderSongs(){
 function singerOf(sg){ const m = (sg.name || "").split(/\s[-–]\s|\s*[-–]\s+/); return m.length > 1 ? m[0].trim() : (sg.cat !== "כללי" ? sg.cat : "שונים"); }
 const normHeb = t => (t || "").toLowerCase().replace(/["'`׳״]/g, "").replace(/[^a-z0-9\u0590-\u05ff ]/g, " ").replace(/\s+/g, " ").trim();
 function songsPrompt(){
-  if(!songsCache.length) return "";
+  if(!songsCache.length) return "\nבטלפון הזה עדיין אין אף שיר בספריית השירים. אם מבקשים שיר – אמור בפשטות שעוד לא הכניסו לך שירים, ושאפשר להוסיף שירים דרך התפריט ☰ ← הוספת שירים. לעולם אל תמציא שמות של שירים ואל תציע שירים שאין לך.";
   const by = {}; songsCache.forEach(s => (by[singerOf(s)] = by[singerOf(s)] || []).push(s.name.replace(/^[^-–]*[-–]\s*/, "")));
-  return "\nיש לך ספריית שירים של המשפחה (הרשימה למטה). איך לנגן:\n- אם ביקשו שיר מסוים (שם של שיר) – נגן אותו מיד עם play_song, וב-query כתוב את השם המדויק מהרשימה.\n- אם אמרו רק שם של זמר (\"יובל טייב\", \"שיר של אברהם פריד\") – אל תנגן עדיין! הצע 2-3 שירים שלו מהרשימה ושאל: \"יש לי של יובל טייב: נחמוני, מחרוזת חפלה ותודה על הכל. מה תרצה?\". אחרי שבחרו – נגן.\n- אם ביקשו סוג (\"שיר שמח\", \"שיר שקט\", \"שיר לשבת\") – בחר 3 שירים מהרשימה שמתאימים לפי השם שלהם, הצע אותם ושאל מה לנגן.\n- אם אמרו \"לא משנה\", \"תבחר אתה\" או \"סתם שיר\" – נגן מיד שיר אחד.\n- אם השיר או הזמר לא ברשימה – אמור שאין לך אותו, והצע משהו דומה מהרשימה.\nכשמנגנים – אמור משפט קצר ושתוק. אל תשיר בעצמך. הזמרים והשירים: " +
+  return "\nיש לך ספריית שירים של המשפחה (הרשימה למטה). איך לנגן:\n- אם ביקשו שיר מסוים (שם של שיר) – נגן אותו מיד עם play_song, וב-query כתוב את השם המדויק מהרשימה.\n- אם אמרו רק שם של זמר (\"יובל טייב\", \"שיר של אברהם פריד\") – אל תנגן עדיין! הצע 2-3 שירים שלו מהרשימה ושאל: \"יש לי של יובל טייב: נחמוני, מחרוזת חפלה ותודה על הכל. מה תרצה?\". אחרי שבחרו – נגן.\n- אם ביקשו סוג (\"שיר שמח\", \"שיר שקט\", \"שיר לשבת\") – בחר 3 שירים מהרשימה שמתאימים לפי השם שלהם, הצע אותם ושאל מה לנגן.\n- אם אמרו \"לא משנה\", \"תבחר אתה\" או \"סתם שיר\" – נגן מיד שיר אחד.\n- אם השיר או הזמר לא ברשימה – אמור שאין לך אותו, והצע משהו דומה מהרשימה.\nחשוב מאוד: הצע ונגן רק שירים שמופיעים ברשימה למטה, לעולם אל תמציא שמות של שירים. כשמנגנים – אמור משפט קצר ושתוק. אל תשיר בעצמך. הזמרים והשירים: " +
     Object.keys(by).map(c => c + ": " + by[c].slice(0, 40).join(", ")).join(" | ") + ".";
 }
 function findSong(q){
@@ -1565,21 +1615,30 @@ async function playSong(sg){
         if(songAudio === thisSong) songAudio = null;
       }, 1200);
     });
-    songAudio.onended = () => { setCaption(""); lastActivity = Date.now();
+    songAudio.onended = () => { setCaption(""); lastActivity = Date.now(); if(smsQueue.length){ announceSms(); return; }
       if(talking && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] השיר '" + songName + "' נגמר עכשיו. תגיד משפט אחד קצר, שמח וחם על השיר, שמתאים לנושא שלו (למשל על שיר 'בוקר טוב': 'איזה בוקר משמח!'; על שיר שמחה: 'איך אני שמח!'). בעברית בלבד. אחר כך שאל אם לנגן עוד שיר."); };
     lastActivity = Date.now();
   }catch(e){ tech("ניגון נכשל: " + e.message); }
 }
-function stopSong(){ if(ytOn){ ytOn = false; const b = document.getElementById("ytBox"); if(b){ b.innerHTML = ""; b.style.display = "none"; } setCaption(""); } if(songAudio){ songAudio._byUs = true; songAudio.pause(); songAudio = null; setCaption(""); } }
+function stopSong(){ setTimeout(announceSms, 1500); if(ytOn){ ytOn = false; const b = document.getElementById("ytBox"); if(b){ b.innerHTML = ""; b.style.display = "none"; } setCaption(""); } if(songAudio){ songAudio._byUs = true; songAudio.pause(); songAudio = null; setCaption(""); } }
 function handleToolCall(tc){
   const responses = [];
   for(const fc of (tc.functionCalls || [])){
     let result = "";
-    if(fc.name === "play_youtube"){ const q = (fc.args && fc.args.query) || ""; result = "מחפש ביוטיוב ומנגן: " + q; setTimeout(() => playYouTube(q), 900); }
+    if(fc.name === "open_app"){ const nm = (fc.args && fc.args.name) || "";
+      if(!window.RobiPhone) result = "אי אפשר לפתוח אפליקציות מהגרסה הזאת (צריך את אפליקציית רובי החדשה).";
+      else { const got = RobiPhone.openApp(nm) || RobiPhone.openApp(nm.replace(/['׳]/g, ""));
+        result = got ? "נפתחה האפליקציה " + got + ". אמור רק 'פותח'." : "לא מצאתי בטלפון אפליקציה בשם " + nm + ". האפליקציות שיש: " + RobiPhone.appList().slice(0, 600); }
+    }
+    else if(fc.name === "set_reminder"){ result = addReminder((fc.args||{}).when, (fc.args||{}).text); }
+    else if(fc.name === "list_reminders"){ const r = getReminders(); result = r.length ? r.map(x => new Date(x.when).toLocaleString("he-IL",{weekday:"long",day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"}) + " – " + x.text).join("; ") : "אין תזכורות."; }
+    else if(fc.name === "cancel_reminder"){ result = cancelReminderText((fc.args||{}).text || ""); }
+    else if(fc.name === "play_youtube"){ const q = (fc.args && fc.args.query) || ""; result = "מחפש ביוטיוב ומנגן: " + q; setTimeout(() => playYouTube(q), 900); }
     else if(fc.name === "play_song"){
       const sg = findSong(fc.args && fc.args.query);
       if(sg){ pendingSong = sg; result = "מנגן עכשיו: " + sg.name + " (" + sg.cat + ")"; setTimeout(() => { if(pendingSong === sg){ pendingSong = null; playSong(sg); } }, 5000); }
-      else result = "השיר הזה לא נמצא בספריית השירים. אמור שאין לך אותו והצע 2-3 שירים דומים מהרשימה. (יוטיוב רק אם ביקשו במפורש)";
+      else if(!songsCache.length) result = "אין בכלל שירים בטלפון הזה. אמור שעוד לא הכניסו לך שירים, ושאפשר להוסיף דרך התפריט ☰. אל תציע שירים.";
+      else result = "השיר הזה לא נמצא בספריית השירים. הצע רק שירים שמופיעים ברשימה שקיבלת – לעולם אל תמציא שמות. אמור שאין לך אותו והצע 2-3 שירים דומים מהרשימה. (יוטיוב רק אם ביקשו במפורש)";
     } else if(fc.name === "stop_song"){ stopSong(); result = "השיר נעצר"; }
     else if(fc.name === "volume_song"){
       songVol = (fc.args && /down|הנמ/.test(fc.args.direction)) ? Math.max(0.15, songVol - 0.3) : Math.min(1, songVol + 0.3);
