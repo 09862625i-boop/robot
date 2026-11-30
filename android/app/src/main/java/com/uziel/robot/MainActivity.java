@@ -2,7 +2,14 @@ package com.uziel.robot;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.database.Cursor;
+import android.media.AudioManager;
+import android.provider.ContactsContract;
+import android.telephony.TelephonyManager;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.webkit.ValueCallback;
@@ -19,6 +26,47 @@ public class MainActivity extends Activity {
     static final String URL = "https://09862625i-boop.github.io/robot/robot.html";
     WebView web;
     ValueCallback<Uri[]> fileCb;   // for the 📎 button (choose a photo / file)
+    boolean ringMuted = false;
+    String lastCallNum = "";
+
+    // ---- incoming calls: tell the robot who is calling, and quiet the ring ----
+    final BroadcastReceiver callRx = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            String st = i.getStringExtra(TelephonyManager.EXTRA_STATE);
+            if (TelephonyManager.EXTRA_STATE_RINGING.equals(st)) {
+                String num = i.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER);
+                if (num == null) return;                 // Android sends this twice – the 2nd one has the number
+                if (num.equals(lastCallNum)) return;
+                lastCallNum = num;
+                String name = contactName(num);
+                muteRing(true);
+                js("window.onIncomingCall && window.onIncomingCall(" + q(name) + "," + q(num) + ")");
+            } else if (st != null) {                     // answered or ended
+                lastCallNum = "";
+                muteRing(false);
+                js("window.onCallEnded && window.onCallEnded(" + q(st) + ")");
+            }
+        }
+    };
+    String contactName(String num) {
+        try {
+            Cursor cur = getContentResolver().query(Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(num)),
+                new String[]{ContactsContract.PhoneLookup.DISPLAY_NAME}, null, null, null);
+            if (cur != null) { try { if (cur.moveToFirst()) return cur.getString(0); } finally { cur.close(); } }
+        } catch (Exception e) {}
+        return "";
+    }
+    void muteRing(boolean on) {
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            if (on && !ringMuted) { am.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_MUTE, 0); ringMuted = true; }
+            else if (!on && ringMuted) { am.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_UNMUTE, 0); ringMuted = false; }
+        } catch (Exception e) {
+            js("window.techLogNative && window.techLogNative(" + q("לא הצלחתי להשתיק צלצול: " + e.getMessage()) + ")");
+        }
+    }
+    String q(String x) { return "'" + (x == null ? "" : x.replace("\\", "").replace("'", "").replace("\n", " ")) + "'"; }
+    void js(final String code) { runOnUiThread(new Runnable() { public void run() { if (web != null) web.evaluateJavascript(code, null); } }); }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -56,11 +104,14 @@ public class MainActivity extends Activity {
                 runOnUiThread(new Runnable() { public void run() { r.grant(r.getResources()); } });
             }
         });
-        if (Build.VERSION.SDK_INT >= 23 &&
-            (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED ||
-             checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)) {
-            requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, 1);
+        String[] need = {Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS};
+        if (Build.VERSION.SDK_INT >= 23) {
+            java.util.ArrayList<String> miss = new java.util.ArrayList<>();
+            for (String pm : need) if (checkSelfPermission(pm) != PackageManager.PERMISSION_GRANTED) miss.add(pm);
+            if (!miss.isEmpty()) requestPermissions(miss.toArray(new String[0]), 1);
         }
+        try { registerReceiver(callRx, new IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED)); } catch (Exception e) {}
         web.loadUrl(URL + "?t=" + System.currentTimeMillis());
     }
 
@@ -86,6 +137,13 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] p, int[] res) {
         web.reload();
+    }
+
+    @Override
+    protected void onDestroy() {
+        try { unregisterReceiver(callRx); } catch (Exception e) {}
+        muteRing(false);
+        super.onDestroy();
     }
 
     @Override
