@@ -102,7 +102,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 49</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 54</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -290,6 +290,7 @@ async function start(){
   status("מוכן ✔ – לחץ 'התחל שיחה'");
   appReady = true; faceTalk.style.opacity = 1; talkBtn.style.opacity = 1;
   if(wantStart === "talk"){ wantStart = ""; toggleTalk(); } else if(wantStart === "meet"){ wantStart = ""; startMeeting(); }
+  else if(!talking) setTimeout(showChooser, 600);
   setInterval(recognize, 1000);
 }
 
@@ -325,8 +326,8 @@ async function recognizeCore(){
   if(f.gender){ unknownGenders.push(f.gender); if(unknownGenders.length > 10) unknownGenders.shift(); }
   // ask a new face for its name only if it stays a while AND nobody was talking to the robot in the last 20 seconds
   if(!sleeping && talking && !speaking && !busy && !recording && !livePlaying() && mode === "chat" && unknownFaces.length >= 8
-     && Date.now() - lastActivity > 20000 && Date.now() > ignoreUnknownUntil){
-    mode = "askingName"; nameChunks = [];
+     && Date.now() - lastActivity > 20000 && Date.now() > ignoreUnknownUntil && !songPlaying()){
+    mode = "askingName"; nameChunks = []; ignoreUnknownUntil = Date.now() + 10 * 60000;   // ask at most once in 10 minutes
     sayAny("שלום! אני " + botName() + ". אני עוד לא מכיר אותך. איך קוראים לך?");
   }
 }
@@ -384,17 +385,52 @@ window.onIncomingCall = (name, num) => {
   else { try{ const u = new SpeechSynthesisUtterance("מתקשר אליך " + spoken); u.lang = "he-IL"; speechSynthesis.speak(u); }catch(e){} }
 };
 window.onCallEnded = st => { tech("השיחה " + (st === "OFFHOOK" ? "נענתה" : "הסתיימה")); setCaption(""); };
+// ---- calls and messages: ALWAYS only after the person said yes ----
+let lastPhoneAsk = null;
+const handsHint = () => (window.RobiPhone && RobiPhone.handsOn && !RobiPhone.handsOn()) ? " (אם רוצים שאעשה את זה לבד – אפשר לתת לי 'ידיים' דרך setup_hands)" : "";
+function playBySearch(app, query){
+  if(!RobiPhone.searchInApp) { RobiPhone.openApp(app); return "פתחתי את " + app + ". האדם יבחר את השיר בעצמו."; }
+  const r = RobiPhone.searchInApp(app, query); tech("חיפוש באפליקציה " + app + ": " + r);
+  if(r === "searching") return "נכנס ל" + app + ", מחפש את '" + query + "' ולוחץ עליו. אמור 'רגע, מחפש'.";
+  if(r === "no-app") return "האפליקציה " + app + " לא מותקנת בטלפון.";
+  return "פתחתי את " + app + ". האדם יבחר את השיר בעצמו." + handsHint();
+}
+function phoneAction(kind, a){
+  if(!window.RobiPhone || !RobiPhone.findContact) return "צריך את אפליקציית רובי החדשה כדי לעשות את זה.";
+  const c = RobiPhone.findContact(a.to || "");
+  if(!c) return "לא מצאתי באנשי הקשר את " + a.to + ". שאל לשם אחר או למספר.";
+  const [name, num] = c.split("|");
+  const key = kind + "|" + num + "|" + (a.text || "");
+  const what = kind === "call_contact" ? "להתקשר ל" + name : (kind === "send_sms" ? "לשלוח SMS ל" : "לשלוח בוואטסאפ ל") + name + ": \"" + a.text + "\"";
+  // first time (or not confirmed): only ask. Do it only when asked again within a minute, after a yes.
+  if(!a.confirmed || !lastPhoneAsk || lastPhoneAsk.key !== key || Date.now() - lastPhoneAsk.at > 60000){
+    lastPhoneAsk = {key, at: Date.now()};
+    return "עוד לא בוצע. שאל את האדם: '" + what + "?' וחכה. רק אם אמר כן – קרא שוב לאותו כלי עם אותם פרטים ו-confirmed=true.";
+  }
+  lastPhoneAsk = null;
+  tech("פעולה בטלפון: " + what);
+  addLog("bot", "📱 " + what);
+  if(kind === "send_whatsapp"){
+    const w = RobiPhone.whatsappSend ? RobiPhone.whatsappSend(num, a.text || "") : RobiPhone.whatsapp(num, a.text || "");
+    if(w === "sent") return "ההודעה נשלחת בוואטסאפ. אמור 'נשלח'.";
+    if(w === "opened" || w === "ok") return "וואטסאפ נפתח עם ההודעה. אמור לאדם ללחוץ על 'שלח'.";
+    return "לא הצליח: " + w;
+  }
+  const r = kind === "call_contact" ? RobiPhone.call(num) : RobiPhone.sms(num, a.text || "");
+  if(r !== "ok") return "לא הצליח: " + r;
+  return kind === "call_contact" ? "מחייג עכשיו. אמור רק 'מחייג'." : "ההודעה נשלחה. אמור 'נשלח'.";
+}
 // ---- reminders (saved in the phone's alarm, so they ring even when the robot is closed) ----
 function getReminders(){ try{ return JSON.parse(localStorage.getItem("reminders") || "[]").filter(r => r.when > Date.now() - 60000); }catch(e){ return []; } }
 function addReminder(when, text){
-  const t = new Date(when).getTime();
+  const t = fromIsraelTime(when);
   if(!t || isNaN(t)) return "לא הבנתי מתי. שאל שוב באיזה יום ובאיזו שעה.";
   if(t < Date.now()) return "הזמן הזה כבר עבר. שאל שוב מתי.";
   const id = Math.floor(Math.random() * 1e9);
   const ok = window.RobiPhone ? RobiPhone.setReminder(t, text, id) : false;
   const all = getReminders(); all.push({id, when:t, text}); localStorage.setItem("reminders", JSON.stringify(all));
   tech("תזכורת: " + new Date(t).toLocaleString("he-IL") + " – " + text + (ok ? "" : " (רק בתוך רובי)"));
-  const nice = new Date(t).toLocaleString("he-IL",{weekday:"long", day:"numeric", month:"numeric", hour:"2-digit", minute:"2-digit"});
+  const nice = new Date(t).toLocaleString("he-IL",{timeZone:"Asia/Jerusalem", weekday:"long", day:"numeric", month:"numeric", hour:"2-digit", minute:"2-digit"});
   return "התזכורת נקבעה ל" + nice + ": " + text + (ok ? ". היא תצלצל בטלפון גם אם רובי סגור." : ". (רק כשרובי פתוח)") + " אשר לאדם בקצרה מתי תהיה התזכורת.";
 }
 function cancelReminderText(w){
@@ -449,7 +485,7 @@ function startAudio(stream){
     }
     if(sleeping) return;
     if(isLive()){
-      if(talking && liveReady && !livePlaying() && !responding){
+      if(talking && liveReady && !livePlaying() && !responding && !typingMode){
         // noise filter: quiet background sound is sent as silence, so only real speech reaches Gemini
         const nm = localStorage.getItem("noise") || "normal";
         if(rms < liveFloor * 1.5) liveFloor = Math.min(0.01, liveFloor * 0.98 + rms * 0.02);   // learn the room's background level (capped, so it never "learns" your voice as noise)
@@ -523,12 +559,25 @@ async function loadCalendar(){
 }
 
 // fresh date + time every time the robot is given its instructions
+// Israel clock (the phone's built-in browser sometimes thinks it is in London)
+function ilParts(d){
+  const o = {}; new Intl.DateTimeFormat("en-GB", {timeZone:"Asia/Jerusalem", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", weekday:"short", hourCycle:"h23"})
+    .formatToParts(d || new Date()).forEach(p => o[p.type] = p.value);
+  return {y:+o.year, mo:+o.month, d:+o.day, h:+o.hour, mi:+o.minute, wd:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].indexOf(o.weekday)};
+}
+// "2026-12-01T17:00" in Israel time → real moment
+function fromIsraelTime(str){
+  const m = (str || "").match(/(\d{4})-(\d{2})-(\d{2})[T ](\d{1,2}):(\d{2})/); if(!m) return NaN;
+  const guess = Date.UTC(+m[1], +m[2]-1, +m[3], +m[4], +m[5]);
+  const p = ilParts(new Date(guess)), asIl = Date.UTC(p.y, p.mo-1, p.d, p.h, p.mi);
+  return guess - (asIl - guess);
+}
 function nowInfo(){
   const d = new Date();
   let heb = ""; try{ heb = new Intl.DateTimeFormat("he-u-ca-hebrew", {day:"numeric", month:"long", year:"numeric"}).format(d); }catch(e){}
-  const greg = d.toLocaleDateString("he-IL", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
-  const time = d.toLocaleTimeString("he-IL", {hour:"2-digit", minute:"2-digit"});
-  const day = d.getDay(), h = d.getHours();
+  const greg = d.toLocaleDateString("he-IL", {timeZone:"Asia/Jerusalem", weekday:"long", day:"numeric", month:"long", year:"numeric"});
+  const time = d.toLocaleTimeString("he-IL", {timeZone:"Asia/Jerusalem", hour:"2-digit", minute:"2-digit"});
+  const ip = ilParts(d), day = ip.wd, h = ip.h;
   const greet = (day === 6 && h >= 17) || (day === 0 && h < 12) ? "'שבוע טוב' מתאים עכשיו." :
                 (day === 5 && h >= 12) || (day === 6 && h < 17) ? "'שבת שלום' מתאים עכשיו." :
                 "עכשיו לא מוצאי שבת – אל תגיד 'שבוע טוב' ואל תגיד 'שבת שלום'.";
@@ -846,6 +895,16 @@ function liveConnect(greeting){
           parameters:{ type:"OBJECT", properties:{ name:{ type:"STRING", description:"שם האפליקציה כפי שאמרו (למשל: ג'וזיק, Jusic, זינג)" } }, required:["name"] } },
         { name:"set_reminder", description:"קובע תזכורת שתצלצל בטלפון בזמן מסוים, גם אם רובי סגור. השתמש כשאומרים 'תזכיר לי...'. חשב את התאריך והשעה לפי התאריך והשעה של היום שקיבלת.",
           parameters:{ type:"OBJECT", properties:{ when:{ type:"STRING", description:"תאריך ושעה מקומיים בפורמט YYYY-MM-DDTHH:MM (למשל 2026-12-01T17:00)" }, text:{ type:"STRING", description:"על מה להזכיר, בעברית" } }, required:["when","text"] } },
+        { name:"call_contact", description:"מתקשר לאיש קשר או למספר. תמיד שאל קודם 'להתקשר ל...?' וקרא לכלי רק אחרי שהאדם אמר כן, עם confirmed=true.",
+          parameters:{ type:"OBJECT", properties:{ to:{ type:"STRING", description:"שם איש הקשר או מספר" }, confirmed:{ type:"BOOLEAN", description:"true רק אחרי שהאדם אישר במפורש" } }, required:["to","confirmed"] } },
+        { name:"send_sms", description:"שולח הודעת SMS. תמיד הקרא קודם למי ומה תשלח ושאל 'לשלוח?', וקרא לכלי רק אחרי שאמרו כן, עם confirmed=true.",
+          parameters:{ type:"OBJECT", properties:{ to:{ type:"STRING" }, text:{ type:"STRING" }, confirmed:{ type:"BOOLEAN" } }, required:["to","text","confirmed"] } },
+        { name:"send_whatsapp", description:"פותח וואטסאפ עם הודעה מוכנה לאיש קשר (האדם לוחץ 'שלח' בעצמו). שאל קודם ואשר עם confirmed=true.",
+          parameters:{ type:"OBJECT", properties:{ to:{ type:"STRING" }, text:{ type:"STRING" }, confirmed:{ type:"BOOLEAN" } }, required:["to","text","confirmed"] } },
+        { name:"play_in_app", description:"מבקש מאפליקציית מוזיקה בטלפון (ג'וזיק, זינג וכו') לנגן שיר מסוים. השתמש כשאומרים 'תנגן מג'וזיק ...'.",
+          parameters:{ type:"OBJECT", properties:{ app:{ type:"STRING" }, query:{ type:"STRING", description:"שם השיר/הזמר" } }, required:["app","query"] } },
+        { name:"open_bluetooth", description:"מדליק בלוטות' (או פותח את המסך שלו)." },
+        { name:"setup_hands", description:"פותח את מסך ההגדרות שבו נותנים לרובי 'ידיים' (נגישות), כדי שיוכל ללחוץ לבד בוואטסאפ, בבלוטות' ובאפליקציות מוזיקה. השתמש כשמבקשים, או כשהאדם רוצה שתעשה משהו לבד ואין לך ידיים." },
         { name:"list_reminders", description:"מחזיר את התזכורות שקבועות. השתמש כששואלים 'אילו תזכורות יש לי?'." },
         { name:"cancel_reminder", description:"מבטל תזכורת.", parameters:{ type:"OBJECT", properties:{ text:{ type:"STRING", description:"מילה מהתזכורת שרוצים לבטל" } }, required:["text"] } },
         { name:"stop_song", description:"עוצר את השיר שמתנגן. השתמש כשמבקשים לעצור/להפסיק/די/שקט." },
@@ -949,6 +1008,7 @@ function stopAllVoice(){
   playingSrcs = []; playUntil = 0;
 }
 function livePlay(b64, mime){
+  if(typingMode) return;   // typing mode: the answer is shown in writing
   if(songPlaying() && Date.now() > singUntil) return;   // during a song: no talking – only the short sing-along lines
   gotAudio++;
   if(waitStart){ const sec = ((Date.now() - waitStart)/1000).toFixed(1); addLog("bot", "⏱ ענה אחרי " + sec + " שניות"); tech("זמן תגובה " + sec + " שנ'"); waitStart = 0; }
@@ -969,7 +1029,7 @@ function livePlay(b64, mime){
   livePlay._t = setTimeout(()=>{ speaking = false; if(talking) status("🎧 מקשיב... (Live)"); }, (playUntil - playCtx.currentTime)*1000 + 400);
 }
 function liveTurnDone(){
-  const said = inText.trim(), answer = outText.trim();
+  const said = inText.trim(), answer = outText.replace(/<\s*no\s*speech\s*>|<[^>]*>|\{pause\}/gi, "").trim();
   inText = ""; outText = "";
   if(!said && !answer) return;
   const p = current;
@@ -1325,7 +1385,7 @@ setInterval(mailCheck, 5 * 60000);
 
 // ---------- bug report for Claude ----------
 let techLog = []; try{ techLog = JSON.parse(localStorage.getItem("techlog") || "[]"); }catch(e){}
-function tech(msg){ techLog.push(new Date().toLocaleTimeString("he-IL") + " " + msg); if(techLog.length > 150) techLog.shift(); try{ localStorage.setItem("techlog", JSON.stringify(techLog)); }catch(e){} }
+function tech(msg){ techLog.push(new Date().toLocaleTimeString("he-IL", {timeZone:"Asia/Jerusalem"}) + " " + msg); if(techLog.length > 150) techLog.shift(); try{ localStorage.setItem("techlog", JSON.stringify(techLog)); }catch(e){} }
 window.addEventListener("error", e => tech("שגיאה: " + e.message + " (" + (e.lineno||"") + ")"));
 window.addEventListener("unhandledrejection", e => tech("שגיאה: " + (e.reason && e.reason.message || e.reason)));
 async function copyReport(){
@@ -1354,6 +1414,48 @@ function toggleTyping(){
   typingMode = !typingMode;
   typeBar.classList.toggle("on", typingMode);
   if(typingMode) setTimeout(() => typeIn.focus(), 100); else setCaption("");
+  kbBtn.textContent = typingMode ? "🎤" : "⌨️";        // the same button switches back to voice
+  status(typingMode ? "⌨️ מצב הקלדה – כתוב ואני אענה בכתב" : "🎤 מצב קול");
+  if(!typingMode && !talking) toggleTalk();
+}
+// ---- first screen: "voice or typing?" ----
+function showChooser(){
+  if(document.getElementById("chooser")) return;
+  const d = document.createElement("div"); d.id = "chooser";
+  d.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:110;background:#0d2240ee;color:#fff;padding:18px 14px 22px;text-align:center;border-radius:22px 22px 0 0;font-size:20px";
+  d.innerHTML = '<div style="margin-bottom:14px">שלום, אני ' + botName() + ' 👋<br>איך תרצה להשתמש בי?</div>' +
+    '<button style="font-size:22px;padding:14px 22px;margin:4px;border-radius:30px;border:0;background:#2f855a;color:#fff" onclick="event.stopPropagation();chooseMode(\'voice\')">🎤 בקול</button>' +
+    '<button style="font-size:22px;padding:14px 22px;margin:4px;border-radius:30px;border:0;background:#2b6cb0;color:#fff" onclick="event.stopPropagation();chooseMode(\'type\')">⌨️ בהקלדה</button>' +
+    '<div style="font-size:14px;opacity:.8;margin-top:10px">אפשר להחליף בכל רגע בכפתור ⌨️ / 🎤</div>';
+  document.body.appendChild(d);
+  sayGreeting("שלום, אני " + botName() + ". איך תרצה להשתמש בי? בקול, או בהקלדה?");
+}
+function chooseMode(m){
+  const d = document.getElementById("chooser"); if(d) d.remove();
+  try{ greetSrc && greetSrc.stop(); }catch(e){}
+  if(m === "type"){ if(!typingMode) toggleTyping(); if(!talking) toggleTalk(); }
+  else { if(typingMode) toggleTyping(); else if(!talking) toggleTalk(); }
+}
+// speak the greeting with Google's voice (saved on the phone after the first time)
+let greetSrc = null;
+async function sayGreeting(text){
+  try{
+    let b64 = localStorage.getItem("greetVoice:" + text);
+    if(!b64 && curKey()){
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent", {method:"POST",
+        headers:{"content-type":"application/json", "x-goog-api-key": curKey()},
+        body: JSON.stringify({contents:[{parts:[{text:"אמור בחום ובשמחה, בעברית: " + text}]}],
+          generationConfig:{responseModalities:["AUDIO"], speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:"Puck"}}}}})});
+      const j = await r.json();
+      b64 = j.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data || "";
+      if(b64){ try{ localStorage.setItem("greetVoice:" + text, b64); }catch(e){} } else tech("קול פתיחה: " + (j.error?.message || "אין קול").slice(0, 100));
+    }
+    if(!b64 || !document.getElementById("chooser")) return;
+    if(!playCtx) playCtx = new AudioContext(); try{ await playCtx.resume(); }catch(e){}
+    const bin = atob(b64), n = bin.length >> 1, buf = playCtx.createBuffer(1, n, 24000), ch = buf.getChannelData(0);
+    for(let i=0;i<n;i++){ let v = bin.charCodeAt(2*i) | (bin.charCodeAt(2*i+1) << 8); if(v >= 0x8000) v -= 0x10000; ch[i] = v / 0x8000; }
+    greetSrc = playCtx.createBufferSource(); greetSrc.buffer = buf; greetSrc.connect(playCtx.destination); greetSrc.start();
+  }catch(e){ tech("קול פתיחה נכשל: " + e.message); }
 }
 function sendTyped(){
   const t = typeIn.value.trim(); if(!t) return;
@@ -1489,22 +1591,25 @@ let ytOn = false;
 const songPlaying = () => (songAudio && !songAudio.paused) || ytOn;
 // ---- YouTube: find a video with Google search, play it in a full-screen player ----
 async function findYouTube(q){
-  const body = { contents:[{role:"user", parts:[{text:"מצא ביוטיוב סרטון של השיר: " + q + ". החזר רק את מזהה הסרטון (11 תווים, החלק שאחרי v= בקישור), בלי שום מילה נוספת."}]}],
+  const body = { contents:[{role:"user", parts:[{text:"חפש ביוטיוב את השיר: " + q + ". החזר רק קישור מלא לסרטון ביוטיוב בצורה https://www.youtube.com/watch?v=XXXXXXXXXXX – בלי שום מילה נוספת."}]}],
                  tools:[{google_search:{}}] };
   for(const m of ["gemini-2.5-flash", "gemini-flash-latest"]){
     try{
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {method:"POST",
         headers:{"content-type":"application/json", "x-goog-api-key": curKey()}, body: JSON.stringify(body)});
       const j = await r.json(); countUse("req");
+      if(j.error){ tech("יוטיוב – שגיאה מגוגל (" + m + "): " + (j.error.message || "").slice(0, 150)); continue; }
       const txt = JSON.stringify(j);
       const id = (txt.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/) || [])[1] ||
                  ((j.candidates?.[0]?.content?.parts || []).map(x => x.text || "").join("").match(/\b[A-Za-z0-9_-]{11}\b/) || [])[0];
       if(id) return id;
+      tech("יוטיוב – לא נמצא קישור בתשובה: " + ((j.candidates?.[0]?.content?.parts || []).map(x => x.text || "").join("")).slice(0, 150));
     }catch(e){ tech("חיפוש ביוטיוב נכשל: " + e.message); }
   }
   return null;
 }
 async function playYouTube(q){
+  tech("יוטיוב – מחפש: " + q);
   const id = await findYouTube(q);
   if(!id){ tech("לא נמצא ביוטיוב: " + q); if(isLive() && liveReady) liveNote("לא מצאתי את השיר '" + q + "' ביוטיוב. אמור את זה בקצרה."); return; }
   stopSong();
@@ -1630,8 +1735,19 @@ function handleToolCall(tc){
       else { const got = RobiPhone.openApp(nm) || RobiPhone.openApp(nm.replace(/['׳]/g, ""));
         result = got ? "נפתחה האפליקציה " + got + ". אמור רק 'פותח'." : "לא מצאתי בטלפון אפליקציה בשם " + nm + ". האפליקציות שיש: " + RobiPhone.appList().slice(0, 600); }
     }
+    else if(["call_contact","send_sms","send_whatsapp"].includes(fc.name)){ result = phoneAction(fc.name, fc.args || {}); }
+    else if(fc.name === "play_in_app"){ const a = fc.args || {};
+      if(!window.RobiPhone || !RobiPhone.playInApp) result = "צריך את אפליקציית רובי החדשה.";
+      else { const r = RobiPhone.playInApp(a.app || "", a.query || ""); tech("נגינה באפליקציה " + a.app + ": " + r);
+        result = r === "ok" ? "ביקשתי מהאפליקציה לנגן. אמור 'הנה'." : r === "no-app" ? "האפליקציה " + a.app + " לא מותקנת בטלפון." :
+                 r === "not-supported" ? playBySearch(a.app || "", a.query || "") : "לא הצליח: " + r; } }
+    else if(fc.name === "open_bluetooth"){
+      if(window.RobiPhone && RobiPhone.bluetoothOn){ const b = RobiPhone.bluetoothOn(); result = b === "on" ? "מדליק את הבלוטות'. אמור 'מדליק'." : "נפתח מסך הבלוטות'. אמור לאדם ללחוץ על המתג." + handsHint(); }
+      else if(window.RobiPhone && RobiPhone.openBluetooth){ RobiPhone.openBluetooth(); result = "נפתח מסך הבלוטות'. אמור לאדם ללחוץ להדלקה."; }
+      else result = "צריך את אפליקציית רובי החדשה."; }
+    else if(fc.name === "setup_hands"){ if(window.RobiPhone && RobiPhone.openHandsSettings){ RobiPhone.openHandsSettings(); result = "נפתח מסך הנגישות. הסבר לאדם: ללחוץ על 'רובי – ידיים' (לפעמים תחת 'אפליקציות מותקנות'), ולהפעיל את המתג."; } else result = "צריך את אפליקציית רובי החדשה."; }
     else if(fc.name === "set_reminder"){ result = addReminder((fc.args||{}).when, (fc.args||{}).text); }
-    else if(fc.name === "list_reminders"){ const r = getReminders(); result = r.length ? r.map(x => new Date(x.when).toLocaleString("he-IL",{weekday:"long",day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"}) + " – " + x.text).join("; ") : "אין תזכורות."; }
+    else if(fc.name === "list_reminders"){ const r = getReminders(); result = r.length ? r.map(x => new Date(x.when).toLocaleString("he-IL",{timeZone:"Asia/Jerusalem", weekday:"long",day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"}) + " – " + x.text).join("; ") : "אין תזכורות."; }
     else if(fc.name === "cancel_reminder"){ result = cancelReminderText((fc.args||{}).text || ""); }
     else if(fc.name === "play_youtube"){ const q = (fc.args && fc.args.query) || ""; result = "מחפש ביוטיוב ומנגן: " + q; setTimeout(() => playYouTube(q), 900); }
     else if(fc.name === "play_song"){
@@ -1756,6 +1872,7 @@ function notReady(kind){
 }
 function toggleTalk(greeting){
   if(!talking && notReady("talk")) return;
+  { const d = document.getElementById("chooser"); if(d) d.remove(); }
   if(!curKey()){ alert("קודם צריך להדביק מפתח וללחוץ 'שמור הגדרות'"); settingsBox.style.display = "block"; return; }
   talking = !talking;
   talkBtn.textContent = talking ? "⏹ עצור שיחה" : "🎤 התחל שיחה";
@@ -1782,7 +1899,19 @@ start().catch(e => { tech("שגיאה בהפעלה: " + e.message);
   const m = e.message || "";
   status("❌ בעיה בהפעלה – " + (m.startsWith("המצלמה") || m.startsWith("המיקרופון") || m.startsWith("האוזניים") ? m : "לא הצלחתי לטעון את זיהוי הפנים. בדוק חיבור לאינטרנט. (" + m + ")"));
   document.getElementById("status").style.color = "#c53030";
+  forceReady("בעיה בהפעלה");
 });
+// never stay on "מתכונן..." forever: if something is slow or blocked (e.g. face recognition), talk without it
+function forceReady(why){
+  if(appReady) return;
+  tech("ממשיך בלי לחכות: " + why);
+  appReady = true; faceTalk.style.opacity = 1; talkBtn.style.opacity = 1;
+  try{ faceMode(true); }catch(e){}
+  ensureMic();
+  if(wantStart === "talk"){ wantStart = ""; toggleTalk(); } else if(wantStart === "meet"){ wantStart = ""; startMeeting(); }
+  else if(!talking) setTimeout(showChooser, 600);
+}
+setTimeout(() => forceReady("ההכנה לקחה יותר מ-25 שניות (כנראה זיהוי הפנים חסום או איטי)"), 25000);
 </script>
 </body>
 </html>
