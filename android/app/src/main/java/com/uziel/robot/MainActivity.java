@@ -2,7 +2,10 @@ package com.uziel.robot;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.webkit.ValueCallback;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
@@ -15,6 +18,7 @@ import android.webkit.WebViewClient;
 public class MainActivity extends Activity {
     static final String URL = "https://09862625i-boop.github.io/robot/robot.html";
     WebView web;
+    ValueCallback<Uri[]> fileCb;   // for the 📎 button (choose a photo / file)
 
     @Override
     protected void onCreate(Bundle b) {
@@ -42,6 +46,12 @@ public class MainActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
+            public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                fileCb = cb;
+                try { startActivityForResult(p.createIntent(), 7); } catch (Exception e) { fileCb = null; return false; }
+                return true;
+            }
+            @Override
             public void onPermissionRequest(final PermissionRequest r) {
                 runOnUiThread(new Runnable() { public void run() { r.grant(r.getResources()); } });
             }
@@ -52,6 +62,15 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, 1);
         }
         web.loadUrl(URL + "?t=" + System.currentTimeMillis());
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        if (req == 7 && fileCb != null) {
+            fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
+            fileCb = null;
+        }
+        super.onActivityResult(req, res, data);
     }
 
     @Override
