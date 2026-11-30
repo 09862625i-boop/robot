@@ -35,6 +35,14 @@ if(!window.speechSynthesis){
   #faceExit{position:fixed;top:10px;right:10px;z-index:91;background:#ffffff22;font-size:18px;padding:10px 16px}
   #faceTalk{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:91;font-size:24px;padding:16px 34px;border-radius:40px;background:#2f855a;box-shadow:0 4px 14px #0006}
   #faceTalk.on{background:#c53030}
+  #kbBtn{position:fixed;bottom:26px;left:12px;z-index:91;font-size:22px;padding:12px 14px;border-radius:30px;background:#ffffff33}
+  #typeBar{display:none;position:fixed;left:8px;right:8px;bottom:96px;z-index:92;gap:6px;background:#0b1626cc;padding:8px;border-radius:14px}
+  #typeBar.on{display:flex}
+  #typeBar input{flex:1;min-width:0;font-size:18px;padding:10px;border-radius:10px;border:0}
+  #typeBar button{margin:0;padding:10px 14px;font-size:18px}
+  #caption{display:none;position:fixed;left:12px;right:12px;top:56px;max-height:40vh;overflow-y:auto;z-index:91;
+    color:#fff;background:#00000066;border-radius:14px;padding:12px;font-size:19px;line-height:1.5;white-space:pre-wrap}
+  #caption.on{display:block}
   #video{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01}
   body.showcam #video{position:static;width:100%;max-width:400px;height:auto;opacity:1}
   #faceStatus{color:#9fc3e8;font-size:20px;margin-top:6px;min-height:26px}
@@ -56,12 +64,29 @@ if(!window.speechSynthesis){
     <path id="mouth" d="M150 220 Q200 250 250 220" stroke="#fff" stroke-width="10" fill="#ffffff00" stroke-linecap="round"/>
   </svg>
   <div id="faceStatus"></div>
-  <button id="faceTalk" onclick="event.stopPropagation();toggleTalk()">🎤 התחל שיחה</button>
+  <div id="caption" onclick="event.stopPropagation()"></div>
+  <button id="faceTalk" onclick="event.stopPropagation(); meetingOn ? stopMeeting() : toggleTalk()">🎤 התחל שיחה</button>
+  <button id="kbBtn" onclick="event.stopPropagation();toggleTyping()">⌨️</button>
+  <div id="typeBar" onclick="event.stopPropagation()">
+    <button onclick="pickFile()" title="צרף קובץ או תמונה">📎</button>
+    <input id="typeIn" placeholder="כתוב כאן שאלה..." onkeydown="if(event.key==='Enter')sendTyped()">
+    <button onclick="sendTyped()">שלח</button>
+  </div>
+  <input id="fileIn" type="file" accept="image/*,audio/*,application/pdf,.txt,.docx" style="display:none" onchange="fileChosen(this)">
 </div>
 <button class="green" style="font-size:20px" onclick="faceMode(true)">🤖 חזרה לרובוט</button>
 <button onclick="document.body.classList.toggle('showcam')">📷 הצג/הסתר מצלמה</button>
 <button onclick="clearSavedLog()">🗑 מחק היסטוריית שיחות</button>
-<h1>🤖 הרובוט המשפחתי – גרסה 26</h1>
+<button style="background:#9b2c2c" onclick="startMeeting()">🎙 התחל פגישה</button>
+<button style="background:#6b46c1" onclick="songsBox.style.display = songsBox.style.display==='block' ? 'none' : 'block'; renderSongs()">🎵 ספריית שירים</button>
+<div class="box" id="songsBox" style="display:none">
+  <b>🎵 ספריית שירים</b> – מעלים קבצי שירים שלכם (mp3), בוחרים קטגוריה, ואז אפשר לבקש מהרובוט בקול: "תנגן שיר שמח" / "תנגן שיר של חנוכה".<br>
+  קטגוריה: <input id="songCat" placeholder="למשל: שמחים / חנוכה / שבת" size="18">
+  <button onclick="songFile.click()">➕ הוסף שירים</button>
+  <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
+  <div id="songList" style="margin-top:8px"></div>
+</div>
+<h1>🤖 הרובוט המשפחתי – גרסה 28</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -329,6 +354,8 @@ function startAudio(stream){
     for(let i=0;i<d.length;i++) d[i] *= inGain;
     let sum = 0; for(let i=0;i<d.length;i++) sum += d[i]*d[i];
     const rms = Math.sqrt(sum/d.length), now = performance.now();
+    if(meetingOn){ meetPush(d, audioCtx.sampleRate); micLevel = Math.max(micLevel * 0.8, rms); return; }
+    if(songPlaying()) return;
     if(sleeping) return;
     if(isLive()){
       if(talking && liveReady && !livePlaying() && !responding){
@@ -670,6 +697,8 @@ function sayAny(text){
 function liveSystemPrompt(){
   return systemPrompt().split("ההודעה האחרונה היא הקלטה קולית")[0] +
     "\nאתה מדבר בקול. דבר תמיד ורק בעברית ישראלית טבעית, בחום. אל תקריא סימנים או סוגריים." +
+    songsPrompt() +
+    "\nכששואלים אותך שאלת ידע, תרגום, מתמטיקה, אלגברה או אנגלית – ענה קודם כל תשובה מדויקת וישירה (למשל: 'חתול באנגלית זה cat'), ורק אחר כך הסבר קצר אם צריך. בתרגיל – תן את התשובה ואת הדרך בקצרה. מילים באנגלית תגיד באנגלית, במבטא נכון." +
     "\nאיך לדבר – כמו בן אדם אמיתי, לא כמו רובוט:" +
     " דבר עם רגש ואינטונציה חיה: התלהב כשמשהו משמח, הנמך את הקול כשמשהו סודי או מרגש, שנה קצב – לפעמים לאט ולפעמים מהר." +
     " עשה הפסקות קטנות טבעיות, צחק צחוק קטן כשמצחיק, ותשתמש במילים של דיבור יומיומי (וואו, אוי, נו, יאללה, איזה כיף)." +
@@ -701,6 +730,10 @@ function liveConnect(greeting){
         speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName: localStorage.getItem("voice") || "Puck" } } } },
       systemInstruction:{ parts:[{ text: liveSystemPrompt() }] },
       inputAudioTranscription:{}, outputAudioTranscription:{},
+      ...(liveTools && songsCache.length ? { tools:[{ functionDeclarations:[
+        { name:"play_song", description:"מנגן שיר מספריית השירים של המשפחה. השתמש כשמבקשים לשמוע / לנגן שיר.",
+          parameters:{ type:"OBJECT", properties:{ query:{ type:"STRING", description:"שם השיר, הזמר או הקטגוריה שביקשו (למשל: חנוכה, שמח, אברהם פריד)" } }, required:["query"] } },
+        { name:"stop_song", description:"עוצר את השיר שמתנגן." } ] }] } : {}),
       ...(liveFastVad ? { realtimeInputConfig:{ automaticActivityDetection:{
           endOfSpeechSensitivity:"END_SENSITIVITY_HIGH",
           prefixPaddingMs:200, silenceDurationMs:600 } } } : {})
@@ -712,24 +745,27 @@ function liveConnect(greeting){
     if(m.setupComplete){
       tech("Live מחובר (" + model + ")" + (liveFastVad ? "" : " בלי VAD מהיר"));
       gotSetup = true; liveReady = true; liveOpenedAt = Date.now(); liveEverWorked = true; liveRetries = 0; status("🎧 מקשיב... (Live)");
+      if(pendingTyped){ const t = pendingTyped; pendingTyped = ""; setTimeout(() => liveSendText(t), 300); return; }
       liveSendText("[הודעת מערכת – לא מהאדם] " + (liveGreeting ||
         (current ? "פתח בברכה חמה וקצרה של משפט אחד ל" + current.name + " ושאלה אחת קצרה, וחכה לתשובה." : "פתח ב'היי!' קצר ושאלה קצרה אחת, וחכה לתשובה. אל תציג נאום.")));
       return;
     }
+    if(m.toolCall){ handleToolCall(m.toolCall); return; }
     const sc = m.serverContent; if(!sc) return;
     lastServerMsg = Date.now();
     if(sc.inputTranscription?.text) inText += sc.inputTranscription.text;
-    if(sc.outputTranscription?.text) outText += sc.outputTranscription.text;
+    if(sc.outputTranscription?.text){ outText += sc.outputTranscription.text; if(typingMode) setCaption(outText); }
     if(sc.modelTurn) responding = true;
     for(const part of (sc.modelTurn?.parts || [])){
       if(part.inlineData?.data) livePlay(part.inlineData.data, part.inlineData.mimeType);
     }
     if(sc.interrupted){ stopAllVoice(); tech("נקטע באמצע דיבור"); }
-    if(sc.turnComplete){ responding = false; liveTurnDone(); }
+    if(sc.turnComplete){ responding = false; liveTurnDone(); if(pendingSong){ const ps = pendingSong; pendingSong = null; setTimeout(() => playSong(ps), 900); } }
   };
   ws.onclose = ev => {
     tech("Live נסגר: " + ev.code + " " + (ev.reason||"") + (gotSetup ? "" : " (לפני שהתחבר)"));
     liveReady = false;
+    if(!gotSetup && liveTools && songsCache.length && talking && !ws?._manual){ liveTools = false; tech("Live בלי כלים (שירים)"); setTimeout(()=>liveConnect(liveGreeting), 300); return; }
     if(!gotSetup && liveFastVad && talking && !ws?._manual){ liveFastVad = false; setTimeout(()=>liveConnect(liveGreeting), 300); return; }
     if(liveOpenedAt){ countUse("sec", (Date.now() - liveOpenedAt)/1000, liveKeyIdx); liveOpenedAt = 0; }
     const quota = /quota|exhaust|limit|429/i.test(ev.reason || "");
@@ -886,7 +922,7 @@ async function recognize(){
   }
 }
 function goSleep(){
-  if(sleeping) return;
+  if(sleeping || meetingOn) return;
   sleeping = true; sleepFaceCount = 0;
   liveClose(); speechSynthesis.cancel(); recording = false;
   document.getElementById("sleep").classList.add("on");
@@ -981,7 +1017,7 @@ function faceMode(on){
   try{ if(on && document.fullscreenEnabled) document.documentElement.requestFullscreen().catch(()=>{});
        else if(!on && document.fullscreenElement) document.exitFullscreen().catch(()=>{}); }catch(e){}
 }
-function faceTap(){ if(!talking) toggleTalk(); }
+function faceTap(){ if(songPlaying()){ stopSong(); return; } if(!talking && !meetingOn) toggleTalk(); }
 let blinkUntil = 0, nextBlink = Date.now() + 3000, lookX = 0, mouthOpen = 0;
 setInterval(() => {
   const el = document.getElementById("status");
@@ -1013,7 +1049,9 @@ function drawFace(){
   const o = mouthOpen * 45;
   mouth.setAttribute("d", o > 3 ? `M150 215 Q200 ${235 + o} 250 215 Q200 ${215 + o*0.3} 150 215` : "M150 220 Q200 250 250 220");
   mouth.setAttribute("fill", o > 3 ? "#5a1a2a" : "#ffffff00");
-  faceTalk.textContent = talking ? "⏹ עצור שיחה" : "🎤 התחל שיחה"; faceTalk.classList.toggle("on", talking);
+  faceTalk.textContent = meetingOn ? "⏹ סיים פגישה" : (talking ? "⏹ עצור שיחה" : "🎤 התחל שיחה"); faceTalk.classList.toggle("on", talking || meetingOn);
+  if(meetingOn){ const mm = Math.floor((now - meetStart)/60000), ss = Math.floor((now - meetStart)/1000) % 60;
+    faceStatus.textContent = "🔴 פגישה מוקלטת " + mm + ":" + String(ss).padStart(2,"0") + "  " + "▮".repeat(Math.min(10, Math.round(micLevel*200))); return; }
   faceStatus.textContent = sleeping ? "😴" : (!talking ? "לגעת במסך כדי לדבר איתי" : (livePlaying() ? "" : "🎤 " + "▮".repeat(Math.min(10, Math.round(micLevel * 200)))));
 }
 requestAnimationFrame(drawFace);
@@ -1180,6 +1218,225 @@ async function copyReport(){
     ta.remove();
   }
 }
+
+
+// =====================================================================
+//  TYPING MODE + FILES (photo, PDF, Word, text, audio)
+// =====================================================================
+let typingMode = false, pendingTyped = "";
+function setCaption(t){ caption.textContent = t; caption.classList.toggle("on", !!t); caption.scrollTop = caption.scrollHeight; }
+function toggleTyping(){
+  typingMode = !typingMode;
+  typeBar.classList.toggle("on", typingMode);
+  if(typingMode) setTimeout(() => typeIn.focus(), 100); else setCaption("");
+}
+function sendTyped(){
+  const t = typeIn.value.trim(); if(!t) return;
+  typeIn.value = ""; addLog("me", (current ? current.name : "?") + " (הקלדה): " + t); lastActivity = Date.now();
+  setCaption("⏳ ...");
+  if(talking && liveReady) liveSendText(t);
+  else { pendingTyped = t; if(!talking) toggleTalk(); }
+}
+function pickFile(){ fileIn.click(); }
+async function fileChosen(inp){
+  const f = inp.files[0]; inp.value = ""; if(!f) return;
+  if(f.size > 18 * 1024 * 1024){ alert("הקובץ גדול מדי (עד 18MB)"); return; }
+  const q = typeIn.value.trim() || "מה יש כאן? תסכם בקצרה, ותגיד מה אפשר לשפר אם זה רלוונטי.";
+  typeIn.value = "";
+  setCaption("⏳ קורא את " + f.name + "...");
+  addLog("me", "📎 " + f.name + " – " + q);
+  try{
+    let part;
+    if(/\.docx$/i.test(f.name)){
+      if(!window.mammoth) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js");
+      const r = await mammoth.extractRawText({arrayBuffer: await f.arrayBuffer()});
+      part = {text: "תוכן קובץ Word בשם " + f.name + ":\n" + r.value.slice(0, 60000)};
+    } else if(/^text\//.test(f.type) || /\.txt$/i.test(f.name)){
+      part = {text: "תוכן הקובץ " + f.name + ":\n" + (await f.text()).slice(0, 60000)};
+    } else {
+      const b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result.split(",")[1]); fr.readAsDataURL(f); });
+      part = {inline_data:{mime_type: f.type || "application/octet-stream", data: b64}};
+    }
+    const ans = await gemini("ענה בעברית, ברור ומסודר. אם מבקשים תמלול – החזר את התמלול המלא. אם מבקשים תרגום – תרגם.",
+                             [{role:"user", parts:[part, {text: q}]}]);
+    setCaption(ans); addLog("bot", botName() + ": " + ans);
+    // say a short version out loud
+    if(talking && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] אמור בקול, בקצרה ובטבעיות, את עיקר התשובה הזו (התשובה המלאה כתובה על המסך): " + ans.slice(0, 1500));
+  }catch(e){ setCaption("לא הצלחתי לקרוא את הקובץ: " + e.message); }
+}
+function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+
+
+// =====================================================================
+//  MEETING MODE – the robot stays quiet, records, transcribes, takes a photo now and then,
+//  and at the end sends a summary by email
+// =====================================================================
+let meetingOn = false, meetStart = 0, meetBuf = [], meetBufLen = 0, meetParts = [], meetPhotos = [], meetBusy = Promise.resolve(), meetPhotoTimer = null;
+const MEET_CHUNK_SEC = 120;
+function meetPush(d, rate){
+  const step = rate / 16000, n = Math.floor(d.length / step), pcm = new Int16Array(n);
+  for(let i=0;i<n;i++){ const v = Math.max(-1, Math.min(1, d[Math.floor(i*step)])); pcm[i] = v < 0 ? v*0x8000 : v*0x7FFF; }
+  meetBuf.push(pcm); meetBufLen += n;
+  if(meetBufLen >= 16000 * MEET_CHUNK_SEC) meetFlush();
+}
+function wavFromInt16(chs){
+  let n = 0; chs.forEach(c => n += c.length);
+  const buf = new ArrayBuffer(44 + n*2), dv = new DataView(buf);
+  const w = (p, s) => { for(let i=0;i<s.length;i++) dv.setUint8(p+i, s.charCodeAt(i)); };
+  w(0,"RIFF"); dv.setUint32(4, 36+n*2, true); w(8,"WAVE"); w(12,"fmt ");
+  dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true);
+  dv.setUint32(24,16000,true); dv.setUint32(28,32000,true); dv.setUint16(32,2,true); dv.setUint16(34,16,true);
+  w(36,"data"); dv.setUint32(40, n*2, true);
+  let o = 44; for(const c of chs){ new Int16Array(buf, o, c.length).set(c); o += c.length*2; }
+  let bin = ""; const bytes = new Uint8Array(buf);
+  for(let i=0;i<bytes.length;i+=0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i+0x8000));
+  return btoa(bin);
+}
+function meetFlush(){
+  if(!meetBufLen) return meetBusy;
+  const chs = meetBuf, from = Math.round((Date.now() - meetStart)/60000);
+  meetBuf = []; meetBufLen = 0;
+  meetBusy = meetBusy.then(async () => {
+    try{
+      const t = await gemini(null, [{role:"user", parts:[{text:"זו הקלטה מתוך פגישה. תמלל בעברית את כל מה שנאמר, בצורה מדויקת. אם אפשר להבחין בדוברים שונים – סמן 'דובר 1:', 'דובר 2:' וכו'. אם אין דיבור – החזר רק: (שקט)"},
+        {inline_data:{mime_type:"audio/wav", data: wavFromInt16(chs)}}]}]);
+      meetParts.push("[דקה " + from + "]\n" + t);
+      tech("פגישה: תומללו עוד " + MEET_CHUNK_SEC/60 + " דקות");
+    }catch(e){ meetParts.push("[דקה " + from + "] (התמלול נכשל: " + e.message + ")"); }
+  });
+  return meetBusy;
+}
+function meetPhoto(){
+  try{
+    const c = document.createElement("canvas"), W = 480, H = Math.round(W * (video.videoHeight || 480) / (video.videoWidth || 640));
+    c.width = W; c.height = H; c.getContext("2d").drawImage(video, 0, 0, W, H);
+    meetPhotos.push(c.toDataURL("image/jpeg", 0.6).split(",")[1]);
+    if(meetPhotos.length > 8) meetPhotos.splice(1, 1);
+  }catch(e){}
+}
+function startMeeting(){
+  if(meetingOn) return stopMeeting();
+  if(!confirm("להתחיל פגישה?\nהרובוט ישתוק, יקליט את השיחה, יצלם תמונה מדי פעם, ובסוף ישלח סיכום למייל.\n\nחשוב: לספר למשתתפים שהפגישה מוקלטת.")) return;
+  if(talking) toggleTalk();
+  if(sleeping){ sleeping = false; document.getElementById("sleep").classList.remove("on"); }
+  if(audioCtx) audioCtx.resume();
+  meetingOn = true; meetStart = Date.now(); meetBuf = []; meetBufLen = 0; meetParts = []; meetPhotos = [];
+  meetPhoto(); meetPhotoTimer = setInterval(meetPhoto, 3 * 60000);
+  faceMode(true); addLog("bot", "🎙 פגישה התחילה"); tech("פגישה התחילה");
+}
+async function stopMeeting(){
+  if(!meetingOn) return;
+  meetingOn = false; clearInterval(meetPhotoTimer); meetPhoto();
+  const mins = Math.max(1, Math.round((Date.now() - meetStart)/60000));
+  setCaption("⏳ מסכם את הפגישה (" + mins + " דקות)... זה יכול לקחת דקה או שתיים");
+  await meetFlush();
+  const transcript = meetParts.join("\n\n");
+  let summary = "";
+  try{
+    const parts = [{text:
+      "זה תמלול של פגישה שנמשכה כ-" + mins + " דקות, ויש גם כמה תמונות שצולמו במהלכה. כתוב סיכום פגישה בעברית, מסודר וברור:\n" +
+      "1. נושא הפגישה ומשתתפים (ככל שאפשר לדעת)\n2. עיקרי הדברים\n3. החלטות\n4. משימות להמשך – מי, מה ועד מתי (אם נאמר)\n5. מה נראה בתמונות (בקצרה, רק אם רלוונטי)\n" +
+      "אל תמציא דברים שלא נאמרו.\n\nהתמלול:\n" + transcript.slice(0, 100000)}];
+    meetPhotos.forEach(b => parts.push({inline_data:{mime_type:"image/jpeg", data:b}}));
+    summary = await gemini(null, [{role:"user", parts}]);
+  }catch(e){ summary = "(לא הצלחתי לסכם: " + e.message + ")"; }
+  const date = new Date().toLocaleString("he-IL");
+  const body = "📋 סיכום פגישה – " + date + " – כ-" + mins + " דקות\n\n" + summary + "\n\n────────────\nתמלול מלא:\n\n" + transcript;
+  try{ const all = JSON.parse(localStorage.getItem("meetings") || "[]"); all.push({date, mins, summary}); localStorage.setItem("meetings", JSON.stringify(all.slice(-20))); }catch(e){}
+  setCaption("📋 סיכום הפגישה:\n\n" + summary);
+  addLog("bot", "📋 סיכום פגישה (" + date + "):\n" + summary);
+  const ok = await postMail("סיכום פגישה – " + date, body);
+  addLog("bot", ok ? "📧 הסיכום נשלח למייל" : "⚠️ לא נשלח למייל (צריך להגדיר מייל בהגדרות הורים)");
+}
+async function postMail(subject, body){
+  const url = localStorage.getItem("mailUrl"), token = localStorage.getItem("mailToken") || "";
+  if(!url) return false;
+  try{ await fetch(url, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain"}, body: JSON.stringify({token, subject, body})}); return true; }
+  catch(e){ tech("שליחת מייל נכשלה: " + e.message); return false; }
+}
+
+// =====================================================================
+//  SONG LIBRARY – your own song files, by category; the robot plays them on request
+// =====================================================================
+let songsCache = [], songAudio = null, pendingSong = null, liveTools = true;
+const songPlaying = () => songAudio && !songAudio.paused;
+function songsDB(){ return new Promise((res, rej) => { const r = indexedDB.open("robotSongs", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("songs", {keyPath:"id", autoIncrement:true});
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function loadSongs(){
+  try{ const db = await songsDB();
+    songsCache = await new Promise(res => { const out = []; const c = db.transaction("songs").objectStore("songs").openCursor();
+      c.onsuccess = e => { const cur = e.target.result; if(cur){ out.push({id: cur.value.id, name: cur.value.name, cat: cur.value.cat}); cur.continue(); } else res(out); }; });
+  }catch(e){ songsCache = []; }
+}
+async function addSongs(inp){
+  const cat = (songCat.value.trim() || "כללי"); const files = [...inp.files]; inp.value = "";
+  const db = await songsDB();
+  for(const f of files){
+    await new Promise(res => { const tx = db.transaction("songs", "readwrite");
+      tx.objectStore("songs").add({name: f.name.replace(/\.[^.]+$/, ""), cat, blob: f}); tx.oncomplete = res; tx.onerror = res; });
+  }
+  await loadSongs(); renderSongs(); alert("✔ נוספו " + files.length + " שירים לקטגוריה: " + cat);
+}
+async function deleteSong(id){
+  if(!confirm("למחוק את השיר?")) return;
+  const db = await songsDB(); await new Promise(res => { const tx = db.transaction("songs", "readwrite"); tx.objectStore("songs").delete(id); tx.oncomplete = res; });
+  await loadSongs(); renderSongs();
+}
+function renderSongs(){
+  const el = document.getElementById("songList"); if(!el) return; el.innerHTML = "";
+  if(!songsCache.length){ el.textContent = "עדיין אין שירים."; return; }
+  const cats = {}; songsCache.forEach(s => (cats[s.cat] = cats[s.cat] || []).push(s));
+  for(const c in cats){
+    const h = document.createElement("div"); h.style.cssText = "font-weight:bold;margin-top:8px"; h.textContent = "📁 " + c + " (" + cats[c].length + ")"; el.appendChild(h);
+    cats[c].forEach(sg => {
+      const r = document.createElement("div"); r.style.cssText = "margin:3px 0";
+      const pl = document.createElement("a"); pl.textContent = "▶️ "; pl.style.cursor = "pointer"; pl.onclick = () => playSong(sg);
+      const dl = document.createElement("a"); dl.textContent = " ✕"; dl.style.cssText = "color:#c53030;cursor:pointer"; dl.onclick = () => deleteSong(sg.id);
+      r.appendChild(pl); r.appendChild(document.createTextNode(sg.name)); r.appendChild(dl); el.appendChild(r);
+    });
+  }
+}
+function songsPrompt(){
+  if(!songsCache.length) return "";
+  const cats = {}; songsCache.forEach(s => (cats[s.cat] = cats[s.cat] || []).push(s.name));
+  return "\nיש לך ספריית שירים של המשפחה. כשמבקשים לשמוע שיר – השתמש בכלי play_song, אמור משפט קצר ('הנה שיר של חנוכה!') ושתוק. אל תשיר בעצמך. הקטגוריות והשירים: " +
+    Object.keys(cats).map(c => c + ": " + cats[c].slice(0, 15).join(", ")).join(" | ") + ".";
+}
+function findSong(q){
+  q = (q || "").trim(); if(!songsCache.length) return null;
+  const hit = songsCache.filter(s => q && (s.cat.includes(q) || q.includes(s.cat) || s.name.includes(q) || q.includes(s.name)));
+  const pool = hit.length ? hit : songsCache;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+async function playSong(sg){
+  try{
+    const db = await songsDB();
+    const rec = await new Promise(res => { const r = db.transaction("songs").objectStore("songs").get(sg.id); r.onsuccess = () => res(r.result); });
+    if(!rec) return;
+    stopSong();
+    songAudio = new Audio(URL.createObjectURL(rec.blob)); songAudio.play();
+    setCaption("🎵 " + rec.name + "\n(לגעת במסך כדי לעצור)");
+    songAudio.onended = () => { setCaption(""); lastActivity = Date.now(); };
+    lastActivity = Date.now();
+  }catch(e){ tech("ניגון נכשל: " + e.message); }
+}
+function stopSong(){ if(songAudio){ songAudio.pause(); songAudio = null; setCaption(""); } }
+function handleToolCall(tc){
+  const responses = [];
+  for(const fc of (tc.functionCalls || [])){
+    let result = "";
+    if(fc.name === "play_song"){
+      const sg = findSong(fc.args && fc.args.query);
+      if(sg){ pendingSong = sg; result = "מנגן עכשיו: " + sg.name + " (" + sg.cat + ")"; setTimeout(() => { if(pendingSong === sg){ pendingSong = null; playSong(sg); } }, 5000); }
+      else result = "אין שירים בספרייה";
+    } else if(fc.name === "stop_song"){ stopSong(); result = "השיר נעצר"; }
+    responses.push({id: fc.id, name: fc.name, response: {result}});
+    tech("כלי: " + fc.name + " → " + result);
+  }
+  if(ws && ws.readyState === 1) ws.send(JSON.stringify({toolResponse:{functionResponses: responses}}));
+}
+loadSongs();
 
 // ---------- buttons ----------
 function addLog(cls, text, noSave){
