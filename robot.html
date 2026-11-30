@@ -81,7 +81,7 @@ if(!window.speechSynthesis){
   <div id="notes"></div>
   <div id="faceStatus"></div>
   <div id="caption" onclick="event.stopPropagation()"></div>
-  <button id="faceTalk" onclick="event.stopPropagation(); meetingOn ? stopMeeting() : toggleTalk()">🎤 התחל שיחה</button>
+  <button id="faceTalk" style="opacity:.6" onclick="event.stopPropagation(); meetingOn ? stopMeeting() : toggleTalk()">🎤 התחל שיחה</button>
   <button id="kbBtn" onclick="event.stopPropagation();toggleTyping()">⌨️</button>
   <div id="typeBar" onclick="event.stopPropagation()">
     <button onclick="pickFile()" title="צרף קובץ או תמונה">📎</button>
@@ -102,7 +102,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 38</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 40</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -182,7 +182,7 @@ if(!window.speechSynthesis){
     <video id="video" autoplay muted playsinline></video>
     <div id="who">מחפש פנים...</div>
     <div id="status">טוען...</div>
-    <button class="green" id="talkBtn" onclick="toggleTalk()">🎤 התחל שיחה</button>
+    <button class="green" id="talkBtn" style="opacity:.6" onclick="toggleTalk()">🎤 התחל שיחה</button>
     <button class="red" onclick="resetAll()">מחק את כל הזיכרון</button>
     <div class="games">
       <button onclick="startWith(GAMES.bedtime, 'bedtime')">🌙 סיפור לפני השינה</button>
@@ -288,6 +288,8 @@ async function start(){
   try{ startAudio(mic); } catch(e){ throw new Error("האוזניים: " + e.message); }
   loadCalendar();
   status("מוכן ✔ – לחץ 'התחל שיחה'");
+  appReady = true; faceTalk.style.opacity = 1; talkBtn.style.opacity = 1;
+  if(wantStart === "talk"){ wantStart = ""; toggleTalk(); } else if(wantStart === "meet"){ wantStart = ""; startMeeting(); }
   setInterval(recognize, 1000);
 }
 
@@ -357,6 +359,17 @@ function handleName(text){
 
 // ---------- ears: the robot records you itself and notices when you stopped talking ----------
 let inGain = 1, audioCtx, recording = false, chunks = [], lastLoud = 0, recStart = 0, noise = 0.01, calib = [], prevBuf = null;
+// if the ears were never turned on (or got lost) – turn them on now
+let micStarting = false;
+async function ensureMic(){
+  if(audioCtx && audioCtx.state !== "closed") return;
+  if(micStarting) return; micStarting = true;
+  try{
+    const mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:false, channelCount:1}});
+    startAudio(mic); tech("מיקרופון הופעל מחדש");
+  }catch(e){ tech("לא הצלחתי להפעיל מיקרופון: " + e.message); alert("אין גישה למיקרופון. צריך לאשר לאפליקציה 'רובי' להשתמש במיקרופון."); }
+  micStarting = false;
+}
 function startAudio(stream){
   audioCtx = new AudioContext();
   const src = audioCtx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
@@ -1076,7 +1089,7 @@ function drawFace(){
   mouth.setAttribute("d", o > 3 ? `M150 215 Q200 ${235 + o} 250 215 Q200 ${215 + o*0.3} 150 215` : "M150 220 Q200 250 250 220");
   mouth.setAttribute("fill", o > 3 ? "#5a1a2a" : "#ffffff00");
   danceFrame(now);
-  faceTalk.textContent = meetingOn ? "⏹ סיים פגישה" : (talking ? "⏹ עצור שיחה" : "🎤 התחל שיחה"); faceTalk.classList.toggle("on", talking || meetingOn);
+  faceTalk.textContent = meetingOn ? "⏹ סיים פגישה" : !appReady ? "⏳ מתכונן..." : (talking ? "⏹ עצור שיחה" : "🎤 התחל שיחה"); faceTalk.classList.toggle("on", talking || meetingOn);
   if(meetingOn){ const mm = Math.floor((now - meetStart)/60000), ss = Math.floor((now - meetStart)/1000) % 60;
     faceStatus.textContent = "🔴 פגישה מוקלטת " + mm + ":" + String(ss).padStart(2,"0") + "  " + "▮".repeat(Math.min(10, Math.round(micLevel*200))); return; }
   faceStatus.textContent = sleeping ? "😴" : (!talking ? "לגעת במסך כדי לדבר איתי" : (livePlaying() ? "" : "🎤 " + "▮".repeat(Math.min(10, Math.round(micLevel * 200)))));
@@ -1343,10 +1356,11 @@ function meetPhoto(){
 }
 function startMeeting(){
   if(meetingOn) return stopMeeting();
+  if(notReady("meet")) return;
   if(!confirm("להתחיל פגישה?\nהרובוט ישתוק, יקליט את השיחה, יצלם תמונה מדי פעם, ובסוף ישלח סיכום למייל.\n\nחשוב: לספר למשתתפים שהפגישה מוקלטת.")) return;
   if(talking) toggleTalk();
   if(sleeping){ sleeping = false; document.getElementById("sleep").classList.remove("on"); }
-  if(audioCtx) audioCtx.resume();
+  if(audioCtx) audioCtx.resume(); else ensureMic();
   meetingOn = true; meetStart = Date.now(); meetBuf = []; meetBufLen = 0; meetParts = []; meetPhotos = [];
   meetPhoto(); meetPhotoTimer = setInterval(meetPhoto, 3 * 60000);
   faceMode(true); addLog("bot", "🎙 פגישה התחילה"); tech("פגישה התחילה");
@@ -1579,12 +1593,20 @@ function loadSavedLog(){        // show earlier conversations after the app was 
   }catch(e){}
 }
 function clearSavedLog(){ if(askPin() && confirm("למחוק את כל היסטוריית השיחות?")){ localStorage.removeItem("convlog"); log.innerHTML = ""; } }
+let appReady = false, wantStart = "";
+function notReady(kind){
+  if(appReady) return false;
+  wantStart = kind; status("⏳ רגע, אני מתכונן... אתחיל לבד ברגע שאהיה מוכן");
+  try{ setCaption("⏳ רגע, אני מתכונן... עוד כמה שניות ואתחיל לבד"); }catch(e){}
+  return true;
+}
 function toggleTalk(greeting){
+  if(!talking && notReady("talk")) return;
   if(!curKey()){ alert("קודם צריך להדביק מפתח וללחוץ 'שמור הגדרות'"); settingsBox.style.display = "block"; return; }
   talking = !talking;
   talkBtn.textContent = talking ? "⏹ עצור שיחה" : "🎤 התחל שיחה";
   if(talking){
-    if(audioCtx) audioCtx.resume(); calib = []; lastActivity = Date.now();
+    if(audioCtx) audioCtx.resume(); else ensureMic(); calib = []; lastActivity = Date.now();
     if(!playCtx) playCtx = new AudioContext(); playCtx.resume();   // unlock the speaker (phones need a button press)
     liveFailed = false; liveRetries = 0;
     faceMode(true);      // show the robot face
@@ -1602,7 +1624,7 @@ function explain(e){
   if(e.name === "NotFoundError") return "לא נמצא/ה במחשב.";
   return e.name + " " + e.message;
 }
-start().catch(e => {
+start().catch(e => { tech("שגיאה בהפעלה: " + e.message);
   const m = e.message || "";
   status("❌ בעיה בהפעלה – " + (m.startsWith("המצלמה") || m.startsWith("המיקרופון") || m.startsWith("האוזניים") ? m : "לא הצלחתי לטעון את זיהוי הפנים. בדוק חיבור לאינטרנט. (" + m + ")"));
   document.getElementById("status").style.color = "#c53030";
