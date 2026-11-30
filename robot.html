@@ -93,7 +93,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 32</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 33</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -353,7 +353,8 @@ function startAudio(stream){
   const src = audioCtx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
   const proc = audioCtx.createScriptProcessor(4096, 1, 1);
   src.connect(proc); proc.connect(audioCtx.destination);
-  proc.onaudioprocess = e => {
+  proc.onaudioprocess = e => { try{ procCount++; rawMic = Math.max(rawMic, Math.abs(e.inputBuffer.getChannelData(0)[0] || 0)); procInner(e); }catch(err){ if(!procErr){ procErr = 1; tech("שגיאה במיקרופון: " + err.message); } } };
+  const procInner = e => {
     const d = new Float32Array(e.inputBuffer.getChannelData(0));
     let pk = 0; for(let i=0;i<d.length;i++){ const a = Math.abs(d[i]); if(a > pk) pk = a; }
     if(pk * inGain > 0.7) inGain = Math.max(0.15, 0.7 / pk);          // too loud – turn down fast
@@ -698,7 +699,7 @@ let nameChunks = [], unknownAges = [], unknownGenders = [], liveFloor = 0.005, l
 let ws = null, liveReady = false, liveModelIdx = 0, livePerson = null, liveFailed = false;
 let playCtx = null, playUntil = 0, inText = "", outText = "", liveGreeting = null;
 const isLive = () => (localStorage.getItem("engine") || "live") === "live" && !liveFailed;
-const livePlaying = () => playCtx && playCtx.currentTime < playUntil + 0.9;   // + echo tail, so the robot doesn't hear itself
+const livePlaying = () => !!(playCtx && playCtx.state === "running" && playCtx.currentTime < playUntil + 0.9);   // + echo tail, so the robot doesn't hear itself
 
 function sayAny(text){
   if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] אמור עכשיו בקול, בדיוק כך: " + text);
@@ -755,7 +756,7 @@ function liveConnect(greeting){
     let m; try{ m = JSON.parse(txt); }catch(e){ return; }
     if(m.setupComplete){
       tech("Live מחובר (" + model + ")" + (liveFastVad ? "" : " בלי VAD מהיר"));
-      gotSetup = true; liveReady = true; liveOpenedAt = Date.now(); liveEverWorked = true; liveRetries = 0; status("🎧 מקשיב... (Live)");
+      gotSetup = true; liveReady = true; responding = false; playUntil = 0; try{ if(playCtx && playCtx.state !== "running") playCtx.resume(); if(audioCtx && audioCtx.state !== "running") audioCtx.resume(); }catch(e){} liveOpenedAt = Date.now(); liveEverWorked = true; liveRetries = 0; status("🎧 מקשיב... (Live)");
       if(pendingTyped){ const t = pendingTyped; pendingTyped = ""; setTimeout(() => liveSendText(t), 300); return; }
       liveSendText("[הודעת מערכת – לא מהאדם] " + (liveGreeting ||
         (current ? "פתח בברכה חמה וקצרה של משפט אחד ל" + current.name + " ושאלה אחת קצרה, וחכה לתשובה." : "פתח ב'היי!' קצר ושאלה קצרה אחת, וחכה לתשובה. אל תציג נאום.")));
@@ -818,7 +819,7 @@ function liveSendText(t){
 }
 let sentPackets = 0, peakMic = 0, gotAudio = 0;
 setInterval(() => {   // every 15 seconds: is sound going out and coming back?
-  if(talking && liveReady) tech("15 שנ': נשלחו " + sentPackets + " חבילות קול, עוצמת מיקרופון מקס' " + peakMic.toFixed(3) + ", התקבלו " + gotAudio + " חבילות דיבור");
+  if(talking && liveReady) tech("15 שנ': נשלחו " + sentPackets + " חבילות קול, עוצמת מיקרופון מקס' " + peakMic.toFixed(3) + ", התקבלו " + gotAudio + " חבילות דיבור | מיקרופון פעיל " + procCount + " פעמים, קול גולמי " + rawMic.toFixed(3) + ", מצב קול " + (audioCtx ? audioCtx.state : "-") + "/" + (playCtx ? playCtx.state : "-") + ", עונה=" + responding + ", מדבר=" + livePlaying()); procCount = 0; rawMic = 0;
   sentPackets = 0; peakMic = 0; gotAudio = 0;
 }, 15000);
 function liveSendAudio(d, rate){
@@ -830,6 +831,7 @@ function liveSendAudio(d, rate){
   for(let i=0;i<bytes.length;i+=0x2000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i+0x2000));
   ws.send(JSON.stringify({realtimeInput:{ audio:{ data: btoa(bin), mimeType:"audio/pcm;rate=16000" } }}));
 }
+let procCount = 0, rawMic = 0, procErr = 0;
 let playingSrcs = [], responding = false, lastServerMsg = 0;
 setInterval(() => { if(responding && !livePlaying() && Date.now() - lastServerMsg > 6000){ responding = false; tech("שחרור מיקרופון (לא הגיע סוף תשובה)"); } }, 2000);
 function stopAllVoice(){
@@ -848,6 +850,7 @@ function livePlay(b64, mime){
   const src = playCtx.createBufferSource(); src.buffer = buf; src.connect(getAnalyser());
   const pr = pitchRate(); src.playbackRate.value = pr;          // higher = younger-sounding voice
   playingSrcs.push(src); src.onended = () => { playingSrcs = playingSrcs.filter(x => x !== src); };
+  if(playCtx.state !== "running"){ try{ playCtx.resume(); }catch(e){} }
   const t = Math.max(playCtx.currentTime + 0.02, playUntil);
   src.start(t); playUntil = t + buf.duration / pr;
   status("🗣 מדבר... (Live)");
