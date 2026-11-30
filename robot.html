@@ -113,7 +113,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 62</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 63</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -410,7 +410,7 @@ function playBySearch(app, query){
 function phoneAction(kind, a){
   if(!window.RobiPhone || !RobiPhone.findContact) return "צריך את אפליקציית רובי החדשה כדי לעשות את זה.";
   const c = RobiPhone.findContact(a.to || "");
-  if(!c) return "לא מצאתי באנשי הקשר את " + a.to + ". שאל לשם אחר או למספר.";
+  if(!c) return "לא מצאתי באנשי הקשר את " + a.to + ". שאל פעם אחת למספר הטלפון, ואז קרא שוב לכלי עם המספר.";
   const [name, num] = c.split("|");
   const key = kind + "|" + num + "|" + (a.text || "");
   const what = kind === "call_contact" ? "להתקשר ל" + name : (kind === "send_sms" ? "לשלוח SMS ל" : "לשלוח בוואטסאפ ל") + name + ": \"" + a.text + "\"";
@@ -424,7 +424,11 @@ function phoneAction(kind, a){
   addLog("bot", "📱 " + what);
   if(kind === "send_whatsapp"){
     const w = RobiPhone.whatsappSend ? RobiPhone.whatsappSend(num, a.text || "") : RobiPhone.whatsapp(num, a.text || "");
-    if(w === "sent") return "ההודעה נשלחת בוואטסאפ. אמור 'נשלח'.";
+    if(w === "sent"){
+      setTimeout(() => { try{ const inf = RobiPhone.handsInfo(); tech("וואטסאפ: " + inf);
+        if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] " + (/לחצתי על שלח/.test(inf) ? "ההודעה בוואטסאפ נשלחה. אמור 'נשלח' בקצרה." : "לא הצלחתי ללחוץ על 'שלח' בוואטסאפ. אמור לאדם שההודעה מוכנה בוואטסאפ ושילחץ 'שלח' בעצמו.")); }catch(e){} }, 13000);
+      return "מנסה לשלוח בוואטסאפ. אמור רק 'רגע, שולח'. אל תגיד שנשלח עד שתקבל אישור.";
+    }
     if(w === "opened" || w === "ok") return "וואטסאפ נפתח עם ההודעה. אמור לאדם ללחוץ על 'שלח'.";
     return "לא הצליח: " + w;
   }
