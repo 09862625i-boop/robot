@@ -102,7 +102,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 44</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 45</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -372,7 +372,9 @@ async function ensureMic(){
 }
 // ---- incoming phone calls (the Android app tells us) ----
 window.techLogNative = m => tech(m);
+let lastCallAt = 0;
 window.onIncomingCall = (name, num) => {
+  lastCallAt = Date.now();
   const spoken = name ? name : ("מספר " + num.replace(/^\+972/, "0").split("").join(" "));
   tech("שיחה נכנסת: " + (name || num));
   if(songPlaying()) stopSong();
@@ -1504,12 +1506,24 @@ async function playSong(sg){
     if(talking && liveReady) liveNote("עכשיו מתנגן השיר '" + rec.name + "'. בזמן השיר אל תנהל שיחה עם אנשים: אל תשאל, אל תענה ואל תגיב לדיבורים. רק כשמערכת מבקשת – הצטרף לשיר במילים ספורות. רק אם אומרים 'עצור' – קרא ל-stop_song בלי לדבר.");
     setCaption("🎵 " + rec.name + "\n✋ כדי לעצור את השיר – אמור: עצור עצור\n(או לגעת במסך)");
     const songName = rec.name; singName = rec.name;
+    // the phone paused the song by itself (usually an incoming call) – tell the person
+    const thisSong = songAudio;
+    songAudio.addEventListener("pause", () => {
+      if(thisSong._byUs || thisSong.ended) return;
+      setTimeout(() => {
+        if(lastCallAt && Date.now() - lastCallAt < 15000) return;   // the app already said who is calling
+        tech("השיר נעצר לבד – כנראה שיחה נכנסת");
+        setCaption("📞 כנראה יש לך שיחה נכנסת");
+        if(isLive() && liveReady){ singUntil = 0; liveSendText("[הודעת מערכת – לא מהאדם] נראה שיש עכשיו שיחת טלפון נכנסת. תגיד מיד ובקצרה, בעברית: 'שים לב, יש לך שיחה נכנסת'. בלי שום דבר נוסף."); }
+        if(songAudio === thisSong) songAudio = null;
+      }, 1200);
+    });
     songAudio.onended = () => { setCaption(""); lastActivity = Date.now();
       if(talking && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] השיר '" + songName + "' נגמר עכשיו. תגיד משפט אחד קצר, שמח וחם על השיר, שמתאים לנושא שלו (למשל על שיר 'בוקר טוב': 'איזה בוקר משמח!'; על שיר שמחה: 'איך אני שמח!'). בעברית בלבד. אחר כך שאל אם לנגן עוד שיר."); };
     lastActivity = Date.now();
   }catch(e){ tech("ניגון נכשל: " + e.message); }
 }
-function stopSong(){ if(songAudio){ songAudio.pause(); songAudio = null; setCaption(""); } }
+function stopSong(){ if(songAudio){ songAudio._byUs = true; songAudio.pause(); songAudio = null; setCaption(""); } }
 function handleToolCall(tc){
   const responses = [];
   for(const fc of (tc.functionCalls || [])){
