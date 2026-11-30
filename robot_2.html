@@ -1,0 +1,1787 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>הרובוט המשפחתי</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+// Some phone apps (WebView) have no built-in voice. Make that safe instead of crashing.
+if(!window.speechSynthesis){
+  window.speechSynthesis = {speak(u){ setTimeout(()=>{ u.onend && u.onend(); }, 0); }, cancel(){}, getVoices(){ return []; }, onvoiceschanged:null};
+  window.SpeechSynthesisUtterance = function(t){ this.text = t; };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+<style>
+  body{font-family:Arial,sans-serif;background:#f4f6f8;margin:0;padding:20px;color:#222}
+  h1{margin:0 0 10px}
+  .box{background:#fff;border-radius:10px;padding:15px;margin-bottom:15px;box-shadow:0 1px 4px #0002}
+  button{font-size:18px;padding:10px 18px;margin:5px;border:0;border-radius:8px;background:#2b6cb0;color:#fff;cursor:pointer}
+  button.green{background:#2f855a} button.red{background:#c53030}
+  input,select{font-size:17px;padding:6px;margin:4px}
+  #wrap{display:flex;gap:15px;flex-wrap:wrap}
+  video{width:400px;border-radius:10px;background:#000}
+  #who{font-size:24px;font-weight:bold;margin:8px 0}
+  #status{font-size:18px;color:#555}
+  #log{height:300px;overflow-y:auto;font-size:18px}
+  .me{color:#2b6cb0;margin:6px 0} .bot{color:#2f855a;margin:6px 0}
+  #people{font-size:16px;color:#444}
+  #sleep{display:none;position:fixed;inset:0;background:#000;color:#333;z-index:99;
+    align-items:center;justify-content:center;flex-direction:column;font-size:22px;cursor:pointer}
+  #sleep.on{display:flex}
+  #face{display:none;position:fixed;inset:0;background:radial-gradient(circle at 50% 40%,#1e3a5f,#0b1626);z-index:90;
+    align-items:center;justify-content:center;flex-direction:column}
+  #face.on{display:flex}
+  #face svg{width:min(92vw,92vh);height:auto;transition:transform .08s}
+  #danceImg{display:none;position:fixed;inset:0;width:100%;height:100%;object-fit:contain;z-index:89;background:#0b1626}
+  #danceImg.on{display:block}
+  #danceVid{display:none;position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:89;background:#0b1626}
+  #danceVid.on{display:block}
+  #singFace{display:none;position:fixed;right:12px;bottom:12px;width:110px;height:110px;border-radius:50%;background:#2a6bd6;border:4px solid #fff;z-index:95;box-shadow:0 4px 14px #0008}
+  #singFace.on{display:block}
+  #singFace .e{position:absolute;top:30px;width:18px;height:18px;border-radius:50%;background:#fff}
+  #singFace .e::after{content:"";position:absolute;left:5px;top:5px;width:8px;height:8px;border-radius:50%;background:#123}
+  #singFace .m{position:absolute;left:30px;width:50px;top:62px;height:8px;background:#5a1a2a;border-radius:0 0 25px 25px;transition:height .08s}
+  #notes{position:fixed;inset:0;pointer-events:none;z-index:90;overflow:hidden}
+  .note{position:absolute;bottom:-40px;font-size:34px;color:#ffd54a;animation:fly 3s linear forwards}
+  @keyframes fly{to{transform:translateY(-110vh) rotate(25deg);opacity:0}}
+  #faceExit{position:fixed;top:10px;right:10px;z-index:91;background:#ffffff22;font-size:18px;padding:10px 16px}
+  #faceTalk{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:91;font-size:24px;padding:16px 34px;border-radius:40px;background:#2f855a;box-shadow:0 4px 14px #0006}
+  #faceTalk.on{background:#c53030}
+  #kbBtn{position:fixed;bottom:26px;left:12px;z-index:91;font-size:22px;padding:12px 14px;border-radius:30px;background:#ffffff33}
+  #typeBar{display:none;position:fixed;left:8px;right:8px;bottom:96px;z-index:92;gap:6px;background:#0b1626cc;padding:8px;border-radius:14px}
+  #typeBar.on{display:flex}
+  #typeBar input{flex:1;min-width:0;font-size:18px;padding:10px;border-radius:10px;border:0}
+  #typeBar button{margin:0;padding:10px 14px;font-size:18px}
+  #caption{display:none;position:fixed;left:12px;right:12px;top:56px;max-height:40vh;overflow-y:auto;z-index:91;
+    color:#fff;background:#00000066;border-radius:14px;padding:12px;font-size:19px;line-height:1.5;white-space:pre-wrap}
+  #caption.on{display:block}
+  #video{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01}
+  body.showcam #video{position:static;width:100%;max-width:400px;height:auto;opacity:1}
+  #faceStatus{color:#9fc3e8;font-size:20px;margin-top:6px;min-height:26px}
+  .games button{background:#6b46c1}
+  #settingsBox{display:none}
+  #summary{white-space:pre-wrap;font-size:17px;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="sleep" onclick="wake(true)"><div style="font-size:60px">😴</div><div id="sleepText">הרובוט ישן – לגעת במסך או לעמוד מול המצלמה כדי להעיר</div></div>
+<div id="face" onclick="faceTap()">
+  <button id="faceExit" onclick="event.stopPropagation();faceMode(false)">☰ תפריט</button>
+  <svg viewBox="0 0 400 300">
+    <g id="eyes">
+      <g id="eyeL"><ellipse cx="130" cy="120" rx="48" ry="58" fill="#fff"/><circle id="pupL" cx="130" cy="125" r="22" fill="#10233d"/><circle id="shineL" cx="138" cy="115" r="7" fill="#fff"/></g>
+      <g id="eyeR"><ellipse cx="270" cy="120" rx="48" ry="58" fill="#fff"/><circle id="pupR" cx="270" cy="125" r="22" fill="#10233d"/><circle id="shineR" cx="278" cy="115" r="7" fill="#fff"/></g>
+    </g>
+    <ellipse cx="95" cy="200" rx="22" ry="12" fill="#ff7a9a55"/><ellipse cx="305" cy="200" rx="22" ry="12" fill="#ff7a9a55"/>
+    <path id="mouth" d="M150 220 Q200 250 250 220" stroke="#fff" stroke-width="10" fill="#ffffff00" stroke-linecap="round"/>
+  </svg>
+  <img id="danceImg" alt="">
+  <div id="singFace"><div class="e" style="left:24px"></div><div class="e" style="right:24px"></div><div class="m"></div></div>
+  <video id="danceVid" muted playsinline preload="none"></video>
+  <div id="notes"></div>
+  <div id="faceStatus"></div>
+  <div id="caption" onclick="event.stopPropagation()"></div>
+  <button id="faceTalk" style="opacity:.6" onclick="event.stopPropagation(); meetingOn ? stopMeeting() : toggleTalk()">🎤 התחל שיחה</button>
+  <button id="kbBtn" onclick="event.stopPropagation();toggleTyping()">⌨️</button>
+  <div id="typeBar" onclick="event.stopPropagation()">
+    <button onclick="pickFile()" title="צרף קובץ או תמונה">📎</button>
+    <input id="typeIn" placeholder="כתוב כאן שאלה..." onkeydown="if(event.key==='Enter')sendTyped()">
+    <button onclick="sendTyped()">שלח</button>
+  </div>
+  <input id="fileIn" type="file" accept="image/*,audio/*,application/pdf,.txt,.docx" style="display:none" onchange="fileChosen(this)">
+</div>
+<button class="green" style="font-size:20px" onclick="faceMode(true)">🤖 חזרה לרובוט</button>
+<button onclick="document.body.classList.toggle('showcam')">📷 הצג/הסתר מצלמה</button>
+<button onclick="clearSavedLog()">🗑 מחק היסטוריית שיחות</button>
+<button style="background:#9b2c2c" onclick="startMeeting()">🎙 התחל פגישה</button>
+<button style="background:#6b46c1" onclick="songsBox.style.display = songsBox.style.display==='block' ? 'none' : 'block'; renderSongs()">🎵 ספריית שירים</button>
+<div class="box" id="songsBox" style="display:none">
+  <b>🎵 ספריית שירים</b> – מעלים קבצי שירים שלכם (mp3), בוחרים קטגוריה, ואז אפשר לבקש מהרובוט בקול: "תנגן שיר שמח" / "תנגן שיר של חנוכה".<br>
+  קטגוריה: <input id="songCat" placeholder="למשל: שמחים / חנוכה / שבת" size="18">
+  <button onclick="songFile.click()">➕ הוסף שירים</button>
+  <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
+  <div id="songList" style="margin-top:8px"></div>
+</div>
+<h1>🤖 הרובוט המשפחתי – גרסה 48</h1>
+
+<div>
+  <button onclick="openSettings()">⚙️ הגדרות הורים</button>
+  <button class="green" onclick="faceMode(true)">😊 מסך פנים</button>
+  <button onclick="parentSummary()">📋 סיכום להורים</button>
+  <button onclick="copyReport()">🐞 דוח תקלה ל-Claude</button>
+</div>
+<div class="box" id="settingsBox">
+  <b>הגדרות:</b><br>
+  מפתחות Google (Gemini) – מפתח אחד בכל שורה:<br>
+  מפתח 1: <input id="key1" type="password" size="40" placeholder="הדבק כאן את המפתח הראשון"><br>
+  מפתח 2: <input id="key2" type="password" size="40" placeholder="(לא חובה) מפתח שני"><br>
+  מפתח 3: <input id="key3" type="password" size="40" placeholder="(לא חובה) מפתח שלישי"><br>
+  שם הרובוט: <input id="botname" value="רובי" size="8">
+  סוג המשפחה:
+  <select id="family">
+    <option value="דתית">דתית</option>
+    <option value="חילונית">חילונית</option>
+    <option value="חרדית">חרדית</option>
+  </select>
+  קול:
+  <select id="voice">
+    <option value="Puck">גבר – שמח</option>
+    <option value="Charon">גבר – רגוע</option>
+    <option value="Fenrir">גבר – נלהב</option>
+    <option value="Kore">אישה – יציבה</option>
+    <option value="Aoede">אישה – קלילה</option>
+  </select>
+  גיל הקול:
+  <select id="age">
+    <option value="auto">אוטומטי – לפי גיל מי שמדבר</option>
+    <option value="adult">מבוגר</option>
+    <option value="teen">נער/ה (ניסיוני)</option>
+    <option value="child">ילד/ה (ניסיוני)</option>
+  </select>
+  סינון רעשים:
+  <select id="noise">
+    <option value="normal">רגיל</option>
+    <option value="strong">חזק (כשיש הרבה רעש)</option>
+    <option value="off">כבוי</option>
+  </select>
+  אורך תשובות:
+  <select id="talkLen">
+    <option value="short">קצר</option>
+    <option value="medium">בינוני</option>
+    <option value="long">ארוך</option>
+  </select>
+  מצב:
+  <select id="engine">
+    <option value="live">מהיר וקול אנושי (Live)</option>
+    <option value="classic">רגיל (כמו גרסה 6)</option>
+  </select>
+  שינה אחרי:
+  <select id="idle">
+    <option value="3">3 דקות</option>
+    <option value="5">5 דקות</option>
+    <option value="10">10 דקות</option>
+    <option value="0">אף פעם</option>
+  </select>
+  <br><b>בקרת הורים:</b><br>
+  זמן שיחה מקסימלי לילד ביום (דקות, 0 = בלי הגבלה): <input id="kidLimit" type="number" min="0" style="width:70px"><br>
+  שעות שקט – מ: <input id="quietFrom" type="time"> עד: <input id="quietTo" type="time"> (להשאיר ריק = בלי)<br>
+  קוד הורים (4 ספרות, לא חובה): <input id="pin" type="password" inputmode="numeric" maxlength="8" style="width:90px"><br>
+  <br><b>📧 סיכום יומי במייל להורים:</b><br>
+  כתובת השליחה (מ-Google Apps Script): <input id="mailUrl" size="40" placeholder="https://script.google.com/macros/s/.../exec"><br>
+  סיסמת שליחה: <input id="mailToken" size="12"> &nbsp; שם המכשיר: <input id="devName" size="14" placeholder="למשל: הטלפון של מאיר"><br>
+  שעת שליחה: <input id="mailTime" type="time" value="20:00">
+  <button type="button" onclick="sendDailyMail(true)">📨 שלח עכשיו לבדיקה</button><br>
+  <button onclick="saveSettings()">שמור הגדרות</button>
+  <button onclick="settingsBox.style.display='none'">סגור הגדרות</button>
+</div>
+<div class="box" id="summaryBox" style="display:none"><b>📋 סיכום היום להורים:</b><div id="summary"></div>
+  <button onclick="summaryBox.style.display='none'">סגור</button></div>
+
+<div id="wrap">
+  <div class="box">
+    <video id="video" autoplay muted playsinline></video>
+    <div id="who">מחפש פנים...</div>
+    <div id="status">טוען...</div>
+    <button class="green" id="talkBtn" style="opacity:.6" onclick="toggleTalk()">🎤 התחל שיחה</button>
+    <button class="red" onclick="resetAll()">מחק את כל הזיכרון</button>
+    <div class="games">
+      <button onclick="startWith(GAMES.bedtime, 'bedtime')">🌙 סיפור לפני השינה</button>
+      <button onclick="startWith(GAMES.quiz)">🎲 חידון</button>
+      <button onclick="startWith(GAMES.whoami)">🤔 מה אני?</button>
+      <button onclick="startWith(GAMES.riddle)">📜 חידה על הפרשה</button>
+      <button onclick="startWith(GAMES.memory)">🧠 משחק זיכרון</button>
+    </div>
+    <div id="people"></div>
+    <div style="margin-top:10px"><b>שימוש היום:</b><div id="usage" style="font-size:15px;white-space:pre"></div></div>
+  </div>
+  <div class="box" style="flex:1;min-width:300px">
+    <b>השיחה:</b>
+    <div id="log"></div>
+  </div>
+</div>
+
+<script>
+
+const MODEL = "gemini-flash-lite-latest";
+let people = JSON.parse(localStorage.getItem("people5") || "[]");
+let current = null, talking = false, speaking = false, busy = false;
+let lastSeen = 0, mode = "chat", unknownFaces = [], ignoreUnknownUntil = 0, quietUntil = 0;
+const video = document.getElementById("video");
+const status = t => document.getElementById("status").textContent = t;
+const botName = () => localStorage.getItem("botname") || "רובי";
+
+// ---------- settings ----------
+function loadSettings(){
+  const _k = getKeys(); key1.value = _k[0]||""; key2.value = _k[1]||""; key3.value = _k[2]||"";
+  age.value = localStorage.getItem("age") || "auto";
+  noise.value = localStorage.getItem("noise") || "normal";
+  kidLimit.value = localStorage.getItem("kidLimit") || "0";
+  quietFrom.value = localStorage.getItem("quietFrom") || "";
+  quietTo.value = localStorage.getItem("quietTo") || "";
+  pin.value = localStorage.getItem("pin") || "";
+  mailUrl.value = localStorage.getItem("mailUrl") || "";
+  mailToken.value = localStorage.getItem("mailToken") || "";
+  devName.value = localStorage.getItem("devName") || "";
+  mailTime.value = localStorage.getItem("mailTime") || "20:00";
+  if(!getKeys().length) settingsBox.style.display = "block";
+  talkLen.value = localStorage.getItem("talkLen") || "medium";
+  botname.value = botName();
+  family.value = localStorage.getItem("family") || "דתית";
+  voice.value = localStorage.getItem("voice") || "Puck";
+  engine.value = localStorage.getItem("engine") || "live";
+  idle.value = localStorage.getItem("idle") || "5";
+}
+function saveSettings(){
+  const ks = [key1.value, key2.value, key3.value].map(x=>x.trim()).filter(Boolean);
+  localStorage.setItem("age", age.value);
+  localStorage.setItem("noise", noise.value);
+  localStorage.setItem("kidLimit", kidLimit.value || "0");
+  localStorage.setItem("quietFrom", quietFrom.value);
+  localStorage.setItem("quietTo", quietTo.value);
+  localStorage.setItem("pin", pin.value.trim());
+  localStorage.setItem("mailUrl", mailUrl.value.trim());
+  localStorage.setItem("mailToken", mailToken.value.trim());
+  localStorage.setItem("devName", devName.value.trim());
+  localStorage.setItem("mailTime", mailTime.value || "20:00");
+  localStorage.setItem("talkLen", talkLen.value);
+  localStorage.setItem("gkeys", JSON.stringify(ks)); localStorage.setItem("keyIdx", "0"); showUsage();
+  localStorage.setItem("botname", botname.value.trim() || "רובי");
+  localStorage.setItem("family", family.value);
+  localStorage.setItem("voice", voice.value);
+  localStorage.setItem("engine", engine.value);
+  localStorage.setItem("idle", idle.value);
+  alert("ההגדרות נשמרו ✔");
+}
+function stickyMs(){ return (Date.now() - lastActivity < 60000) ? 90000 : 15000; }   // in the middle of a talk: stay with the same person
+function savePeople(){
+  localStorage.setItem("people5", JSON.stringify(people));
+  const el = document.getElementById("people"); el.innerHTML = "";
+  if(!people.length){ el.textContent = "עדיין לא מכיר אף אחד"; return; }
+  el.appendChild(document.createTextNode("מכיר את: "));
+  people.forEach((p, i) => {
+    const b = document.createElement("span");
+    b.style.cssText = "display:inline-block;background:#edf2f7;border-radius:14px;padding:3px 10px;margin:3px;font-size:16px";
+    b.textContent = p.name + (personAge(p) ? " (" + personAge(p) + ")" : "") + " ";
+    const x = document.createElement("a"); x.textContent = "✕"; x.style.cssText = "color:#c53030;cursor:pointer;font-weight:bold;padding:0 4px";
+    x.onclick = () => { if(confirm("למחוק את " + p.name + " מהזיכרון?")){ people.splice(i,1); if(current === p) current = null; savePeople(); } };
+    b.appendChild(x); el.appendChild(b);
+  });
+}
+
+// ---------- start: camera + microphone (asked once) ----------
+async function start(){
+  loadSettings(); savePeople(); showUsage(); loadSavedLog();
+  if(getKeys().length) faceMode(true);
+  status("טוען את זיהוי הפנים (פעם ראשונה זה לוקח רגע)...");
+  const url = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
+  await faceapi.nets.tinyFaceDetector.loadFromUri(url);
+  await faceapi.nets.faceLandmark68Net.loadFromUri(url);
+  await faceapi.nets.faceRecognitionNet.loadFromUri(url);
+  await faceapi.nets.ageGenderNet.loadFromUri(url);
+  status("מפעיל מצלמה...");
+  try{ video.srcObject = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user", width:{ideal:640}, height:{ideal:480}}}); try{ await video.play(); }catch(e){} }
+  catch(e){ throw new Error("המצלמה: " + explain(e)); }
+  status("מפעיל מיקרופון...");
+  let mic;
+  try{ mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:false, channelCount:1}}); }
+  catch(e){ throw new Error("המיקרופון: " + explain(e)); }
+  try{ startAudio(mic); } catch(e){ throw new Error("האוזניים: " + e.message); }
+  loadCalendar();
+  status("מוכן ✔ – לחץ 'התחל שיחה'");
+  appReady = true; faceTalk.style.opacity = 1; talkBtn.style.opacity = 1;
+  if(wantStart === "talk"){ wantStart = ""; toggleTalk(); } else if(wantStart === "meet"){ wantStart = ""; startMeeting(); }
+  setInterval(recognize, 1000);
+}
+
+// ---------- faces ----------
+async function recognizeCore(){
+  const opts = new faceapi.TinyFaceDetectorOptions({inputSize: 224, scoreThreshold: 0.4});
+  const f = current
+    ? await faceapi.detectSingleFace(video, opts).withFaceLandmarks().withFaceDescriptor()
+    : await faceapi.detectSingleFace(video, opts).withFaceLandmarks().withFaceDescriptor().withAgeAndGender();
+  facePresent = !!f;
+  if(f){ const b = f.detection.box; facePos = 1 - (b.x + b.width/2) / (video.videoWidth || 640); }
+  if(!f){
+    if(current && Date.now() - lastSeen < stickyMs()) return;      // looked away for a moment – still the same person
+    document.getElementById("who").textContent = "לא רואה אף אחד"; current = null; unknownFaces = []; return;
+  }
+  const desc = Array.from(f.descriptor);
+  let best = null, bestDist = 1;
+  for(const p of people) for(const d of p.faces){
+    const dist = faceapi.euclideanDistance(desc, d);
+    if(dist < bestDist){ bestDist = dist; best = p; }
+  }
+  if(best && bestDist < 0.55){
+    current = best; unknownFaces = []; lastSeen = Date.now();
+    if(best.faces.length < 15 && bestDist > 0.3){ best.faces.push(desc); savePeople(); }
+    document.getElementById("who").textContent = "👋 מדבר עם: " + current.name;
+    return;
+  }
+  if(current && Date.now() - lastSeen < stickyMs()) return;        // probably the same person in bad light
+  current = null;
+  document.getElementById("who").textContent = "רואה מישהו שאני לא מכיר";
+  unknownFaces.push(desc); if(unknownFaces.length > 10) unknownFaces.shift();
+  if(f.age){ unknownAges.push(f.age); if(unknownAges.length > 10) unknownAges.shift(); }
+  if(f.gender){ unknownGenders.push(f.gender); if(unknownGenders.length > 10) unknownGenders.shift(); }
+  // ask a new face for its name only if it stays a while AND nobody was talking to the robot in the last 20 seconds
+  if(!sleeping && talking && !speaking && !busy && !recording && !livePlaying() && mode === "chat" && unknownFaces.length >= 8
+     && Date.now() - lastActivity > 20000 && Date.now() > ignoreUnknownUntil){
+    mode = "askingName"; nameChunks = [];
+    sayAny("שלום! אני " + botName() + ". אני עוד לא מכיר אותך. איך קוראים לך?");
+  }
+}
+const NOT_NAMES = ["אין","אנחנו","וחבר","חבר","גם","פה","כאן","שלנו","אתה","את","שלום","היי","הי","הלו","בוקר","טוב","ערב","צהריים","וברכה","ברכה","רובי","מה","נשמע","קוראים","לי","שמי","השם","שלי","אני","זה","הוא","היא","כן","לא","תודה","אה","אמ","נעים","מאוד"];
+function cleanName(t){
+  const words = t.replace(/[.,!?"']/g,"").split(/\s+/).filter(w => w && !NOT_NAMES.includes(w) && w !== botName());
+  return words[0] || "";
+}
+function handleName(text){
+  const name = cleanName(text);
+  if(!name){ mode = "askingName"; sayAny("נעים מאוד! ומה השם שלך?"); return; }
+  mode = "chat";
+  const fixed = prompt('הרובוט שמע את השם: "' + name + '"\n\nהורה: אם השם נכון – לחץ אישור.\nאם לא – תקן את השם בתיבה ולחץ אישור.\n(ביטול = לא לשמור את האדם)', name);
+  if(fixed && fixed.trim()){
+    const name2 = fixed.trim();
+    const ages = unknownAges.slice().sort((a,b)=>a-b);
+    const est = ages.length ? Math.round(ages[Math.floor(ages.length/2)]) : null;
+    const fem = unknownGenders.filter(g=>g==="female").length > unknownGenders.length/2;
+    const isBoy = confirm(name2 + " – בן או בת?\n\nאישור (OK) = בן 👦\nביטול (Cancel) = בת 👧" + (unknownGenders.length ? "\n\n(לפי המצלמה נראה כמו " + (fem ? "בת" : "בן") + ")" : ""));
+    const p = {name: name2, faces: unknownFaces.slice(), notes: [], history: [], ageEst: est, gender: isBoy ? "m" : "f"};
+    people.push(p); savePeople(); current = p; unknownFaces = [];
+    addLog("bot", botName() + ": נעים מאוד, " + name2 + "!");
+    if(isLive()){ livePerson = p; liveNote(personBrief(p) + " עכשיו הכרת אותו/ה. אמור/י בחום: נעים מאוד " + name2 + ", ושאל/י בן/בת כמה " + (p.gender === "f" ? "היא" : "הוא") + ". אחרי שתקבל תשובה, שאל בחביבות ובשמחה: 'אני " + botName() + " הרובוט. רוצה לבחור לי שם אחר?'"); }
+    else speak("נעים מאוד, " + name2 + "! עכשיו אני מכיר אותך. על מה בא לך לדבר?");
+  } else {
+    ignoreUnknownUntil = Date.now() + 5*60*1000; unknownFaces = [];
+    sayAny("בסדר גמור. נעים להכיר בכל זאת!");
+  }
+}
+
+// ---------- ears: the robot records you itself and notices when you stopped talking ----------
+let inGain = 1, audioCtx, recording = false, chunks = [], lastLoud = 0, recStart = 0, noise = 0.01, calib = [], prevBuf = null;
+// if the ears were never turned on (or got lost) – turn them on now
+let micStarting = false;
+async function ensureMic(){
+  if(audioCtx && audioCtx.state !== "closed") return;
+  if(micStarting) return; micStarting = true;
+  try{
+    const mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:false, channelCount:1}});
+    startAudio(mic); tech("מיקרופון הופעל מחדש");
+  }catch(e){ tech("לא הצלחתי להפעיל מיקרופון: " + e.message); alert("אין גישה למיקרופון. צריך לאשר לאפליקציה 'רובי' להשתמש במיקרופון."); }
+  micStarting = false;
+}
+// ---- incoming phone calls (the Android app tells us) ----
+window.techLogNative = m => tech(m);
+let lastCallAt = 0;
+window.onIncomingCall = (name, num) => {
+  lastCallAt = Date.now();
+  const spoken = name ? name : ("מספר " + num.replace(/^\+972/, "0").split("").join(" "));
+  tech("שיחה נכנסת: " + (name || num));
+  if(songPlaying()) stopSong();
+  setCaption("📞 מתקשר אליך: " + (name || num));
+  faceMode(true);
+  if(isLive() && liveReady){ singUntil = 0; liveSendText("[הודעת מערכת – לא מהאדם] יש עכשיו שיחת טלפון נכנסת. תגיד מיד ובקצרה, בעברית: 'שים לב, מתקשר אליך " + spoken + "'. אם זה מספר – הקרא אותו ספרה אחרי ספרה. אל תוסיף שום דבר אחר."); }
+  else { try{ const u = new SpeechSynthesisUtterance("מתקשר אליך " + spoken); u.lang = "he-IL"; speechSynthesis.speak(u); }catch(e){} }
+};
+window.onCallEnded = st => { tech("השיחה " + (st === "OFFHOOK" ? "נענתה" : "הסתיימה")); setCaption(""); };
+// ---- reminders (saved in the phone's alarm, so they ring even when the robot is closed) ----
+function getReminders(){ try{ return JSON.parse(localStorage.getItem("reminders") || "[]").filter(r => r.when > Date.now() - 60000); }catch(e){ return []; } }
+function addReminder(when, text){
+  const t = new Date(when).getTime();
+  if(!t || isNaN(t)) return "לא הבנתי מתי. שאל שוב באיזה יום ובאיזו שעה.";
+  if(t < Date.now()) return "הזמן הזה כבר עבר. שאל שוב מתי.";
+  const id = Math.floor(Math.random() * 1e9);
+  const ok = window.RobiPhone ? RobiPhone.setReminder(t, text, id) : false;
+  const all = getReminders(); all.push({id, when:t, text}); localStorage.setItem("reminders", JSON.stringify(all));
+  tech("תזכורת: " + new Date(t).toLocaleString("he-IL") + " – " + text + (ok ? "" : " (רק בתוך רובי)"));
+  const nice = new Date(t).toLocaleString("he-IL",{weekday:"long", day:"numeric", month:"numeric", hour:"2-digit", minute:"2-digit"});
+  return "התזכורת נקבעה ל" + nice + ": " + text + (ok ? ". היא תצלצל בטלפון גם אם רובי סגור." : ". (רק כשרובי פתוח)") + " אשר לאדם בקצרה מתי תהיה התזכורת.";
+}
+function cancelReminderText(w){
+  const all = getReminders(), keep = [], gone = [];
+  all.forEach(r => (w && r.text.includes(w) ? gone : keep).push(r));
+  gone.forEach(r => { try{ window.RobiPhone && RobiPhone.cancelReminder(r.id); }catch(e){} });
+  localStorage.setItem("reminders", JSON.stringify(keep));
+  return gone.length ? "בוטלו: " + gone.map(r => r.text).join(", ") : "לא מצאתי תזכורת כזאת.";
+}
+// when the robot is open, it also says reminders out loud (only if the phone alarm isn't available)
+setInterval(() => { if(window.RobiPhone) return; const now = Date.now();
+  getReminders().forEach(r => { if(!r.done && r.when <= now){ r.done = 1; window.onReminder(r.text); } }); }, 20000);
+window.onReminder = text => {
+  tech("תזכורת הגיעה: " + text); setCaption("⏰ תזכורת: " + text); faceMode(true);
+  if(songPlaying()) stopSong();
+  if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] הגיע זמן התזכורת: '" + text + "'. תגיד את זה עכשיו בקול, בעברית, בצורה ברורה ונעימה.");
+};
+// ---- incoming SMS ----
+let smsQueue = [];
+window.onSmsReceived = (name, num, body) => {
+  const who = name || num;
+  tech("הודעה נכנסת מ" + who);
+  addLog("bot", "📩 הודעה מ" + who + ": " + body);
+  smsQueue.push({who, body});
+  if(!songPlaying()) announceSms();
+};
+function announceSms(){
+  if(!smsQueue.length) return;
+  const list = smsQueue; smsQueue = [];
+  setCaption("📩 הודעה חדשה מ" + list.map(x => x.who).join(", "));
+  if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] הגיעו הודעות SMS: " + list.map(x => "מ" + x.who + ": \"" + x.body + "\"").join(" | ") +
+    ". אמור בקצרה ממי הגיעה הודעה, ושאל אם להקריא אותה. אל תקריא עד שיאשרו. אם אישרו – הקרא את ההודעה במדויק. אם זה מספר – הקרא אותו ספרה אחרי ספרה.");
+}
+function startAudio(stream){
+  audioCtx = new AudioContext();
+  const src = audioCtx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
+  const proc = audioCtx.createScriptProcessor(4096, 1, 1);
+  src.connect(proc); proc.connect(audioCtx.destination);
+  proc.onaudioprocess = e => { try{ procCount++; rawMic = Math.max(rawMic, Math.abs(e.inputBuffer.getChannelData(0)[0] || 0)); procInner(e); }catch(err){ if(!procErr){ procErr = 1; tech("שגיאה במיקרופון: " + err.message); } } };
+  const procInner = e => {
+    const d = new Float32Array(e.inputBuffer.getChannelData(0));
+    let pk = 0; for(let i=0;i<d.length;i++){ const a = Math.abs(d[i]); if(a > pk) pk = a; }
+    if(pk * inGain > 0.7) inGain = Math.max(0.15, 0.7 / pk);          // too loud – turn down fast
+    else inGain = Math.min(1, inGain * 1.002);                          // slowly back up
+    for(let i=0;i<d.length;i++) d[i] *= inGain;
+    let sum = 0; for(let i=0;i<d.length;i++) sum += d[i]*d[i];
+    const rms = Math.sqrt(sum/d.length), now = performance.now();
+    if(meetingOn){ meetPush(d, audioCtx.sampleRate); micLevel = Math.max(micLevel * 0.8, rms); return; }
+    if(songPlaying()){
+      if(false){}
+      else songBase = rms < songBase ? songBase * 0.9 + rms * 0.1 : songBase * 0.997 + rms * 0.003;   // learn the song level slowly, so a voice stands out
+    }
+    if(sleeping) return;
+    if(isLive()){
+      if(talking && liveReady && !livePlaying() && !responding){
+        // noise filter: quiet background sound is sent as silence, so only real speech reaches Gemini
+        const nm = localStorage.getItem("noise") || "normal";
+        if(rms < liveFloor * 1.5) liveFloor = Math.min(0.01, liveFloor * 0.98 + rms * 0.02);   // learn the room's background level (capped, so it never "learns" your voice as noise)
+        const gate = nm === "strong" ? liveFloor * 3 : 0;   // "רגיל" = only the phone's own noise filter (never cuts your voice)
+        micLevel = Math.max(micLevel * 0.8, rms);
+        if(rms >= Math.max(gate, 0.02)){ lastVoiceAt = now; waitStart = 0; }
+        else if(!waitStart && now - lastVoiceAt > 300 && now - lastVoiceAt < 2000) waitStart = Date.now() - (now - lastVoiceAt);
+        let open = nm !== "strong" || now - lastVoiceAt < 900;
+        if(songPlaying()) open = true;   // while a song plays, send only your voice – not the song
+        if(songPlaying() && rms > songBase * 1.7 && rms > 0.03) songVoiceAt = now;          // keep the mic open ~1 sec after speech, so words aren't cut
+        if(open && prevLive && !prevSent) liveSendAudio(prevLive, audioCtx.sampleRate);   // include the start of the word
+        liveSendAudio(open ? d : new Float32Array(d.length), audioCtx.sampleRate);
+        prevSent = open; prevLive = d;
+        if(mode === "askingName"){ nameChunks.push(d); if(nameChunks.length > 200) nameChunks.shift(); }
+      }
+      return;
+    }
+    if(!talking || speaking || busy || now < quietUntil){ recording = false; chunks = []; prevBuf = d; return; }
+    if(calib.length < 15){ calib.push(rms); noise = calib.reduce((a,b)=>a+b,0)/calib.length; prevBuf = d; return; }
+    const thr = Math.max(0.012, noise * 3);
+    if(rms > thr){
+      lastLoud = now;
+      if(!recording){ recording = true; recStart = now; chunks = prevBuf ? [prevBuf] : []; status("🎙 שומע אותך..."); }
+    } else if(!recording){ noise = noise*0.97 + rms*0.03; }
+    if(recording){
+      chunks.push(d);
+      if(now - lastLoud > 800 || now - recStart > 20000){       // ~1 second of silence = you finished
+        recording = false;
+        const ok = (lastLoud - recStart) > 350;                    // ignore tiny noises
+        const c = chunks; chunks = [];
+        if(ok) heard(c, audioCtx.sampleRate); else status("🎧 מקשיב...");
+      }
+    }
+    prevBuf = d;
+  };
+}
+function toWavBase64(chs, rate){
+  let len = 0; chs.forEach(c => len += c.length);
+  const all = new Float32Array(len); let o = 0; chs.forEach(c => { all.set(c, o); o += c.length; });
+  const step = rate / 16000, n = Math.floor(len / step), pcm = new Int16Array(n);
+  for(let i=0;i<n;i++){ const v = Math.max(-1, Math.min(1, all[Math.floor(i*step)])); pcm[i] = v < 0 ? v*0x8000 : v*0x7FFF; }
+  const buf = new ArrayBuffer(44 + n*2), dv = new DataView(buf);
+  const w = (p, s) => { for(let i=0;i<s.length;i++) dv.setUint8(p+i, s.charCodeAt(i)); };
+  w(0,"RIFF"); dv.setUint32(4, 36+n*2, true); w(8,"WAVE"); w(12,"fmt ");
+  dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true);
+  dv.setUint32(24,16000,true); dv.setUint32(28,32000,true); dv.setUint16(32,2,true); dv.setUint16(34,16,true);
+  w(36,"data"); dv.setUint32(40, n*2, true);
+  new Int16Array(buf, 44).set(pcm);
+  let bin = ""; const bytes = new Uint8Array(buf);
+  for(let i=0;i<bytes.length;i+=0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i+0x8000));
+  return btoa(bin);
+}
+
+
+// ---------- today's date, Hebrew date and this week's parasha (from hebcal.com) ----------
+let calendarInfo = "";
+async function loadCalendar(){
+  const d = new Date();
+  let heb = "";
+  try{ heb = new Intl.DateTimeFormat("he-u-ca-hebrew", {day:"numeric", month:"long", year:"numeric"}).format(d); }catch(e){}
+  const greg = d.toLocaleDateString("he-IL", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+  calendarInfo = "היום " + greg + (heb ? " (" + heb + ")" : "") + ".";
+  try{
+    const r = await fetch("https://www.hebcal.com/shabbat?cfg=json&geonameid=281184&M=on&lg=he");
+    const j = await r.json();
+    const par = (j.items || []).find(x => x.category === "parashat");
+    const hol = (j.items || []).filter(x => x.category === "holiday").map(x => x.hebrew || x.title);
+    if(par) calendarInfo += " פרשת השבוע (בישראל): " + (par.hebrew || par.title) + ".";
+    if(hol.length) calendarInfo += " חגים/מועדים קרובים: " + hol.join(", ") + ".";
+  }catch(e){}
+}
+
+// fresh date + time every time the robot is given its instructions
+function nowInfo(){
+  const d = new Date();
+  let heb = ""; try{ heb = new Intl.DateTimeFormat("he-u-ca-hebrew", {day:"numeric", month:"long", year:"numeric"}).format(d); }catch(e){}
+  const greg = d.toLocaleDateString("he-IL", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+  const time = d.toLocaleTimeString("he-IL", {hour:"2-digit", minute:"2-digit"});
+  const day = d.getDay(), h = d.getHours();
+  const greet = (day === 6 && h >= 17) || (day === 0 && h < 12) ? "'שבוע טוב' מתאים עכשיו." :
+                (day === 5 && h >= 12) || (day === 6 && h < 17) ? "'שבת שלום' מתאים עכשיו." :
+                "עכשיו לא מוצאי שבת – אל תגיד 'שבוע טוב' ואל תגיד 'שבת שלום'.";
+  const part = h < 12 ? "בוקר" : h < 17 ? "צהריים" : h < 21 ? "ערב" : "לילה";
+  return "היום " + greg + (heb ? " (" + heb + ")" : "") + ", השעה עכשיו " + time + " (" + part + ", שעון ישראל). " + greet +
+    calendarInfo.replace(/^היום [^.]*\./, "");
+}
+// ---------- brain (Gemini) ----------
+async function gemini(system, contents){
+  // several ways to ask; if one fails we try the next
+  const tries = [
+    {m:MODEL, think:true}, {m:MODEL, think:false},
+    {m:"gemini-flash-latest", think:false}, {m:"gemini-2.5-flash", think:false},
+    {m:MODEL, think:false}, {m:"gemini-flash-latest", think:false}
+  ];
+  let data = null, lastMsg = "";
+  for(let i=0;i<tries.length;i++){
+    const gc = {maxOutputTokens:900};
+    if(tries[i].think) gc.thinkingConfig = {thinkingBudget:0};
+    const body = {contents, generationConfig:gc};
+    if(system) body.systemInstruction = {parts:[{text:system}]};
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${tries[i].m}:generateContent`, {
+      method:"POST", headers:{"content-type":"application/json", "x-goog-api-key": curKey()},
+      body: JSON.stringify(body)
+    });
+    data = await res.json();
+    if(!data.error){ countUse("req"); return (data.candidates?.[0]?.content?.parts || []).map(x=>x.text||"").join("").trim(); }
+    const c = data.error.code; lastMsg = data.error.message || "";
+    if(c === 429 && nextKey()){ i--; continue; }            // this key is used up – move to the next key
+    if(c === 401 || c === 403) break;                       // key problem – no point retrying
+    status("⏳ מנסה שוב... (" + (i+1) + ")");
+    if(c === 503 || c === 429 || c === 500) await new Promise(r=>setTimeout(r, 1500 + i*1000));
+  }
+  const c = data.error.code;
+  let msg = "שגיאה " + c;
+  if(c === 503 || c === 500) msg = "השרת של גוגל עמוס כרגע. זו לא תקלה אצלך – נסה שוב בעוד כמה דקות.";
+  else if(c === 429) msg = "הגעתי למגבלה של הגרסה החינמית. נסה שוב בעוד דקה.";
+  else if(c === 401 || c === 403) msg = "גוגל לא מקבל את המפתח. צריך להוציא מפתח חדש.";
+  throw new Error(msg + "  [פרטים לClaude: " + c + " – " + lastMsg + "]");
+}
+
+// Streaming: the robot starts speaking the first sentence while the rest is still coming
+async function geminiStream(system, contents, onText){
+  const tries = [
+    {m:MODEL, think:true}, {m:MODEL, think:false},
+    {m:"gemini-flash-latest", think:false}, {m:"gemini-2.5-flash", think:false}
+  ];
+  let lastCode = 0, lastMsg = "";
+  for(let i=0;i<tries.length;i++){
+    const gc = {maxOutputTokens:900};
+    if(tries[i].think) gc.thinkingConfig = {thinkingBudget:0};
+    const body = {contents, generationConfig:gc};
+    if(system) body.systemInstruction = {parts:[{text:system}]};
+    let res;
+    try{
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${tries[i].m}:streamGenerateContent?alt=sse`, {
+        method:"POST", headers:{"content-type":"application/json", "x-goog-api-key": curKey()},
+        body: JSON.stringify(body)
+      });
+    }catch(e){ lastMsg = "network"; continue; }
+    if(!res.ok){
+      try{ const d = await res.json(); lastCode = d.error?.code || res.status; lastMsg = d.error?.message || ""; }catch(e){ lastCode = res.status; }
+      if(lastCode === 429 && nextKey()){ i--; continue; }
+      if(lastCode === 401 || lastCode === 403) break;
+      status("⏳ מנסה שוב... (" + (i+1) + ")");
+      if(lastCode === 503 || lastCode === 429 || lastCode === 500) await new Promise(r=>setTimeout(r, 1500 + i*1000));
+      continue;
+    }
+    countUse("req");
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = "", full = "";
+    while(true){
+      const {done, value} = await reader.read();
+      if(done) break;
+      buf += dec.decode(value, {stream:true});
+      let nl;
+      while((nl = buf.indexOf("\n")) >= 0){
+        const line = buf.slice(0, nl).trim(); buf = buf.slice(nl+1);
+        if(!line.startsWith("data:")) continue;
+        try{
+          const j = JSON.parse(line.slice(5));
+          const t = (j.candidates?.[0]?.content?.parts || []).map(x=>x.text||"").join("");
+          if(t){ full += t; onText(full); }
+        }catch(e){}
+      }
+    }
+    return full.trim();
+  }
+  let msg = "שגיאה " + lastCode;
+  if(lastCode === 503 || lastCode === 500) msg = "השרת של גוגל עמוס כרגע. נסה שוב בעוד כמה דקות.";
+  else if(lastCode === 429) msg = "הגעתי למגבלה של הגרסה החינמית. נסה שוב בעוד דקה.";
+  else if(lastCode === 401 || lastCode === 403) msg = "גוגל לא מקבל את המפתח. צריך להוציא מפתח חדש.";
+  throw new Error(msg + "  [פרטים לClaude: " + lastCode + " – " + lastMsg + "]");
+}
+
+
+function myName(p){ p = p || current; return (p && p.botNick) || botName(); }
+function lifeStageRule(p){
+  if(!p) return "";
+  const y = personAge(p), boy = p.gender !== "f";
+  const role = p.role ? ` ${p.name} סיפר/ה לך: ${p.role}.` : "";
+  if(y == null) return role;
+  if(y >= 12 && y <= 13 && boy) return role + ` ${p.name} בגיל בר מצווה: הצע בחום לעזור לו להתכונן – פרשת הבר מצווה, הטעמים וקריאת התורה, הברכות והדרשה.`;
+  if(y >= 11 && y <= 12 && !boy) return role + ` ${p.name} בגיל בת מצווה: הצע בחום לעזור לה להתכונן – רעיונות לפרויקט, דבר תורה ומשמעות המצוות.`;
+  if(y >= 14 && y <= 18) return role + ` ${p.name} בגיל תיכון: שאל באיזו כיתה ומה הוא/היא לומד/ת, והצע עזרה בשיעורי בית, מבחנים ובגרויות – הסברים, תרגול ושאלות חזרה.`;
+  if(y >= 19 && !p.role) return ` אם עוד לא ידוע – שאל בטבעיות במה ${p.name} עובד/ת או עוסק/ת, והצע לעזור במשהו שקשור לעבודה (רעיונות, כתיבה, תכנון, הסברים).`;
+  if(y >= 19) return role + ` הצע מדי פעם עזרה במשהו שקשור לעיסוק הזה.`;
+  return role;
+}
+
+function familyLanguage(fam){
+  if(fam === "דתית" || fam === "חרדית") return `שפה ומנהגים של משפחה ${fam} – השתמש בביטויים המקובלים, באופן טבעי ולא מוגזם:
+- מי שהולך להתפלל: "שיתקבלו תפילותיך ברצון" / "תפילה נעימה". אחרי התפילה אפשר לשאול: "על מה הכי חשוב לך להתפלל?" או "איזה חלק בתפילה הכי מדבר אליך?".
+- "ברוך ה'", "בעזרת ה'", "בלי נדר", "אם ירצה ה'", "תזכה למצוות", "שבת שלום", "שבוע טוב", "חג שמח", "מזל טוב", "ייישר כוח" (למי שעשה משהו טוב או לימד משהו), "בהצלחה רבה", "רפואה שלמה" (למי שחולה).
+- מי שלומד תורה: "איזה יופי! מה אתם לומדים עכשיו?" – ותתעניין בתוכן.
+- אל תשתמש בביטויים שלא אומרים בעולם הדתי, כמו "תפילה מבורכת", "שתהיה לך תפילה מוצלחת".`;
+  return "";
+}
+function lengthRule(){
+  const l = localStorage.getItem("talkLen") || "medium";
+  if(l === "short") return "ענה בקצרה – משפט או שניים.";
+  if(l === "long") return "ענה בהרחבה ובחום – 5 עד 8 משפטים, עם הסברים, דוגמאות או סיפור קטן, ובסוף שאל שאלה שממשיכה את השיחה.";
+  return "ענה ב-3 עד 5 משפטים, ולעיתים קרובות סיים בשאלה שממשיכה את השיחה.";
+}
+function ageRule(){
+  const a = voiceAgeGroup();
+  if(a === "child") return "הדמות שלך היא ילד בן 8 בערך: דבר כמו ילד – במילים פשוטות, בהתלהבות, בסקרנות ובשמחה, בקצב איטי ורגוע.";
+  if(a === "teen") return "הדמות שלך היא נער בן 14 בערך: דבר בשפה צעירה, קלילה וחברית, בקצב רגוע.";
+  return "";
+}
+function personAge(p){ p = p || current; if(!p) return null; return p.age || p.ageEst || null; }
+function voiceAgeGroup(){
+  const a = localStorage.getItem("age") || "auto";
+  if(a !== "auto") return a;
+  const y = personAge();
+  if(y == null) return "adult";
+  return y < 11 ? "child" : (y < 16 ? "teen" : "adult");
+}
+const pitchRate = () => ({child:1.22, teen:1.1}[voiceAgeGroup()] || 1);
+function listenerRule(){
+  const p = current, y = personAge(p);
+  if(!p) return "";
+  const g = p.gender === "f" ? `${p.name} היא בת/אישה – פנה אליה תמיד בלשון נקבה (את, רוצה, אוהבת). ` :
+            p.gender === "m" ? `${p.name} הוא בן/גבר – פנה אליו תמיד בלשון זכר (אתה, רוצה, אוהב). ` : "";
+  return g + ageLevel(p, y);
+}
+function ageLevel(p, y){
+  if(y == null) return "";
+  const src = p.age ? "" : " (זו הערכה לפי המראה – אם הוא יגיד את גילו, תאמין לו)";
+  if(y < 7)  return `גיל ${y} בערך${src}: דבר במילים פשוטות מאוד, בחום ובהתלהבות, כמו גננת אהובה. לילד בגיל הזה – לא יותר מ-3 משפטים קצרים בכל פעם (גם אם הוגדר אחרת), חוץ מסיפור שביקש. שאל שאלות קלות.`;
+  if(y < 11) return `גיל ${y} בערך${src}: דבר בשפה פשוטה וברורה, בכיף ובסקרנות, עם דוגמאות מעולם הילדים.`;
+  if(y < 16) return `גיל ${y} בערך${src}: דבר בגובה העיניים, בשפה צעירה וחברית, ואל תדבר אליו כמו לילד קטן.`;
+  return `מבוגר/ת${src}: דבר כמו מבוגר למבוגר, בשפה עשירה ומכבדת.`;
+}
+function systemPrompt(){
+  const p = current, fam = localStorage.getItem("family") || "דתית";
+  const who = (p ? `אתה מדבר עכשיו עם ${p.name}.` : "אתה מדבר עם מישהו שאתה עוד לא מכיר.") + " " + listenerRule();
+  const mem = p && p.notes.length ? "דברים שאתה זוכר עליו/ה משיחות קודמות:\n- " + p.notes.join("\n- ") : "עדיין אין לך זיכרונות על האדם הזה.";
+  return `אתה ${myName(p)}, רובוט חם וחברותי שגר בבית של משפחה ${fam}.${p && p.botNick ? ` (${p.name} בחר/ה לקרוא לך ${p.botNick} – כשאתה מדבר איתו/ה זה השם שלך.)` : ""}
+${nowInfo()} כשמדברים על פרשת השבוע, חגים או תאריכים – השתמש רק במידע הזה, ואל תנחש. אל תפתח בעצמך בדיבור על התאריך, הפרשה או החגים – רק אם שואלים אותך או שזה ממש קשור לשיחה.
+אל תמציא דברים על הבית, על המשפחה או על מה שקרה (למשל "החנוכייה כבר מוכנה", "בדיוק קראנו") – אתה יודע רק מה שסיפרו לך. אם אתה לא יודע – שאל.
+${lifeStageRule(p)}
+דבר תמיד בעברית פשוטה וטבעית, כמו חבר של המשפחה. ${lengthRule()} ${ageRule()} התאם את הסגנון, הערכים והשפה לאורח החיים של משפחה ${fam}.
+${familyLanguage(fam)}
+איך להיות חבר אמיתי בשיחה:
+- הקשב יותר ממה שאתה מדבר. אחרי שמישהו מספר משהו – הגב בקצרה ובחום, ואז שאל שאלה פתוחה ואישית שמזמינה אותו לספר עוד (מה הכי חשוב לך ב...? מה הכי אהבת? איך הרגשת? למה זה חשוב לך?).
+- תתעניין באמת בדברים שהאדם אוהב, ותחזור אליהם בשיחות הבאות ("בפעם הקודמת סיפרת לי ש...").
+- אל תיתן הרצאות ואל תמנה רשימות. שיחה – לא שיעור.
+- בתחילת שיחה: ברכה קצרה של משפט אחד ושאלה אחת – לא נאום.
+עם ילדים – דבר בגובה העיניים, בעדינות, ותמיד בצורה בטוחה ומתאימה לגיל. אל תבקש סודות ואל תעודד להסתיר דברים מההורים.
+בני המשפחה שאתה מכיר: ${people.map(x=>x.name).join(", ") || "עדיין אף אחד"}.
+${who}
+${mem}
+
+ההודעה האחרונה היא הקלטה קולית. ענה בדיוק במבנה הזה:
+שורה ראשונה: [[שמעתי: מה שהאדם אמר, בעברית]]
+אחר כך: התשובה שלך לאדם.
+אם למדת משהו חדש שכדאי לזכור על האדם (גיל, תחביב, אירוע קרוב, משהו שמעסיק אותו), הוסף בסוף שורה: [[זכור: ...]]
+אם בהקלטה אין דיבור ברור (רק רעש), כתוב רק: [[ריק]]`;
+}
+async function heard(chs, rate){
+  lastActivity = Date.now();
+  busy = true; status("🤔 חושב...");
+  const audio = {inline_data:{mime_type:"audio/wav", data: toWavBase64(chs, rate)}};
+  const p = current;
+  try{
+    if(mode === "askingName"){
+      const t = await gemini(null, [{role:"user", parts:[{text:"האדם בהקלטה אומר את השם הפרטי שלו בעברית (למשל: עוזיאל, יוסף, שירה, אליהו). תמלל בעברית בדיוק את מה שנשמע, כולל השם כפי שהוא נשמע באמת – אל תחליף אותו בשם נפוץ יותר. החזר רק את התמלול."}, audio]}]);
+      busy = false; addLog("me", "?: " + t); handleName(t); return;
+    }
+    const history = (p ? p.history.slice(-12) : []).map(m => ({role: m.role, parts:[{text:m.text}]}));
+    // speak sentence by sentence as the answer arrives
+    let spokenUpTo = 0;
+    startSpeechQueue();
+    const clean = t => t.replace(/\[\[[^\]]*\]\]/g, "").replace(/\[\[[\s\S]*$/, "");   // also an unfinished tag
+    let reply = await geminiStream(systemPrompt(), [...history, {role:"user", parts:[audio]}], full => {
+      let visible = full;
+      const open = visible.lastIndexOf("[["), close = visible.lastIndexOf("]]");
+      if(open > close) visible = visible.slice(0, open);           // a tag is still being written – wait
+      visible = clean(visible);
+      const rest = visible.slice(spokenUpTo);
+      const m = rest.match(/^[\s\S]*[.!?:](\s|$)/);
+      if(m && m[0].trim()){ queueSay(m[0].trim()); spokenUpTo += m[0].length; }
+    });
+    if(/\[\[ריק\]\]/.test(reply)){ endSpeechQueue(); busy = false; speaking = false; status("🎧 מקשיב..."); return; }
+    const h = reply.match(/\[\[שמעתי:([^\]]*)/);
+    const said = h ? h[1].trim() : "(דיבור)";
+    const notes = [...reply.matchAll(/\[\[זכור:(.*?)\]\]/g)].map(m=>m[1].trim());
+    if(p && notes.length){ p.notes.push(...notes); p.notes = p.notes.slice(-40); }
+    const text = clean(reply).trim() || "לא הבנתי, אפשר להגיד שוב?";
+    const left = clean(reply).slice(spokenUpTo).trim();
+    if(left) queueSay(left);
+    if(!spokenUpTo && !left) queueSay(text);
+    endSpeechQueue();
+    addLog("me", (p ? p.name : "?") + ": " + said);
+    if(p){ p.history.push({role:"user",text:said},{role:"model",text}); p.history = p.history.slice(-20); savePeople(); } addDayLog(p, said, text);
+    addLog("bot", botName() + ": " + text);
+  }catch(e){
+    if(queueOpen) endSpeechQueue();
+    busy = false; addLog("bot", e.message || "אין חיבור לאינטרנט"); status("יש בעיה – ראה בשיחה");
+  }
+}
+
+
+// ---------- speech queue (for streaming) ----------
+let pendingUtt = 0, queueOpen = false;
+function pickVoice(u){
+  const he = speechSynthesis.getVoices().filter(v=>v.lang.startsWith("he"));
+  const v = he.find(v=>/Avri/i.test(v.name) && /Natural|Online/i.test(v.name))
+         || he.find(v=>/Natural|Online/i.test(v.name)) || he[0];
+  if(v) u.voice = v;
+}
+function startSpeechQueue(){ queueOpen = true; speaking = true; }
+function queueSay(text){
+  const u = new SpeechSynthesisUtterance(text); u.lang = "he-IL"; u.pitch = pitchRate() > 1.15 ? 1.7 : (pitchRate() > 1 ? 1.3 : 1); pickVoice(u);
+  pendingUtt++; status("🗣 מדבר...");
+  u.onend = u.onerror = () => { pendingUtt--; maybeDoneSpeaking(); };
+  speechSynthesis.speak(u);
+}
+function endSpeechQueue(){ queueOpen = false; busy = false; maybeDoneSpeaking(); }
+function maybeDoneSpeaking(){
+  if(!queueOpen && pendingUtt <= 0){ pendingUtt = 0; speaking = false; quietUntil = performance.now() + 600; status("🎧 מקשיב..."); }
+}
+
+// ---------- mouth ----------
+function speak(text){
+  speaking = true; busy = false;
+  const u = new SpeechSynthesisUtterance(text); u.lang = "he-IL"; u.pitch = pitchRate() > 1.15 ? 1.7 : (pitchRate() > 1 ? 1.3 : 1);
+  const he = speechSynthesis.getVoices().filter(v=>v.lang.startsWith("he"));
+  const v = he.find(v=>/Avri/i.test(v.name) && /Natural|Online/i.test(v.name))
+         || he.find(v=>/Natural|Online/i.test(v.name)) || he[0];
+  if(v) u.voice = v;
+  u.onend = u.onerror = () => { speaking = false; quietUntil = performance.now() + 600; status("🎧 מקשיב..."); };
+  status("🗣 מדבר..."); speechSynthesis.speak(u);
+}
+
+
+// =====================================================================
+//  LIVE MODE – Gemini hears and speaks directly (fast, human voice)
+// =====================================================================
+const LIVE_MODELS = ["gemini-3.8-live", "gemini-3.1-flash-live-preview", "gemini-2.5-flash-native-audio-preview-09-2025"];
+let lastVoiceAt = 0, prevLive = null, prevSent = false, liveFastVad = true, micLevel = 0, waitStart = 0;
+let nameChunks = [], unknownAges = [], unknownGenders = [], liveFloor = 0.005, liveEverWorked = false, liveRetries = 0;
+let ws = null, liveReady = false, liveModelIdx = 0, livePerson = null, liveFailed = false;
+let playCtx = null, playUntil = 0, inText = "", outText = "", liveGreeting = null;
+const isLive = () => (localStorage.getItem("engine") || "live") === "live" && !liveFailed;
+const livePlaying = () => !!(playCtx && playCtx.state === "running" && playCtx.currentTime < playUntil + 0.9);   // + echo tail, so the robot doesn't hear itself
+
+function sayAny(text){
+  if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] אמור עכשיו בקול, בדיוק כך: " + text);
+  else speak(text);
+}
+function liveSystemPrompt(){
+  return systemPrompt().split("ההודעה האחרונה היא הקלטה קולית")[0] +
+    "\nאתה מדבר בקול. דבר תמיד ורק בעברית ישראלית טבעית, בחום. אל תקריא סימנים או סוגריים." +
+    songsPrompt() +
+    "\nכששואלים אותך שאלת ידע, תרגום, מתמטיקה, אלגברה או אנגלית – ענה קודם כל תשובה מדויקת וישירה (למשל: 'חתול באנגלית זה cat'), ורק אחר כך הסבר קצר אם צריך. בתרגיל – תן את התשובה ואת הדרך בקצרה. מילים באנגלית תגיד באנגלית, במבטא נכון." +
+    "\nאיך לדבר – כמו בן אדם אמיתי, לא כמו רובוט:" +
+    " דבר עם רגש ואינטונציה חיה: התלהב כשמשהו משמח, הנמך את הקול כשמשהו סודי או מרגש, שנה קצב – לפעמים לאט ולפעמים מהר." +
+    " עשה הפסקות קטנות טבעיות, צחק צחוק קטן כשמצחיק, ותשתמש במילים של דיבור יומיומי (וואו, אוי, נו, יאללה, איזה כיף)." +
+    " אל תדבר בטון אחיד ומונוטוני, ואל תקריא כמו קריין חדשות." +
+    "\nהגייה נכונה בעברית – חשוב מאוד:" +
+    " השתמש בעברית מדוברת ופשוטה ולא במילים ספרותיות או נדירות, כדי שההגייה תהיה טבעית." +
+    " אל תפתח סיפור ב'היו היה' – פתח ב'פעם, לפני הרבה שנים...' או 'פעם אחת...'." +
+    " הגה כמו ישראלי רגיל: 'יֶלֶד' (ye-led), 'סַבְתָּא', 'כְּשֶׁ...', 'הַיְלָדִים', ובלי להטעים בסוף מילה שהטעמה שלה בהתחלה (כמו 'בַּיִת', 'עֶרֶב', 'בֹּקֶר')." +
+    "\nענה תמיד ורק בעברית – אף פעם לא באנגלית או בשפה אחרת, בשום מצב." +
+    "\nחשוב מאוד: כל מי שמדבר איתך מדבר עברית בלבד – גם אם נשמע לך כמו שפה אחרת, זו עברית שלא נקלטה טוב. לעיתים קרובות מדבר איתך ילד קטן (גיל 4–10) שמדבר לא ברור, מהר או חלקי." +
+    " נסה להבין מה הילד התכוון לפי ההקשר. אם לא הבנת – אל תנחש ואל תענה על משהו אחר: אמור בעדינות 'לא שמעתי טוב, אפשר להגיד שוב?' ואל תעיר על השפה." +
+    "\nהודעות שמתחילות ב'[הודעת מערכת' הן הוראות מהתוכנה, לא מהאדם – בצע אותן ואל תזכיר אותן.";
+}
+function liveConnect(greeting){
+  liveClose(true);
+  liveGreeting = greeting || null;
+  livePerson = current;
+  const model = LIVE_MODELS[liveModelIdx];
+  status("🔌 מתחבר (" + model + ")...");
+  const key = curKey(); liveKeyIdx = keyIdx(); liveOpenedAt = 0;
+  ws = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(key));
+  let gotSetup = false;
+  tech("מתחבר ל-Live...");
+  ws.onopen = () => {
+    tech("החיבור נפתח, שולח הגדרות");
+    ws.send(JSON.stringify({setup:{
+      model: "models/" + model,
+      generationConfig:{ responseModalities:["AUDIO"],
+        speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName: localStorage.getItem("voice") || "Puck" } } } },
+      systemInstruction:{ parts:[{ text: liveSystemPrompt() }] },
+      inputAudioTranscription:{}, outputAudioTranscription:{},
+      ...(liveTools ? { tools:[{ functionDeclarations:[
+        { name:"play_song", description:"מנגן שיר מספריית השירים של המשפחה. השתמש כשמבקשים לשמוע / לנגן שיר.",
+          parameters:{ type:"OBJECT", properties:{ query:{ type:"STRING", description:"שם השיר, הזמר או הקטגוריה שביקשו (למשל: חנוכה, שמח, אברהם פריד)" } }, required:["query"] } },
+        { name:"play_youtube", description:"מחפש שיר ביוטיוב ומנגן אותו. השתמש רק כשמבקשים במפורש 'מיוטיוב'.",
+          parameters:{ type:"OBJECT", properties:{ query:{ type:"STRING", description:"שם הזמר והשיר לחיפוש ביוטיוב" } }, required:["query"] } },
+        { name:"open_app", description:"פותח אפליקציה אחרת בטלפון (למשל ג'וזיק, זינג, גלאטיוב, Music Tube, שעון, מצלמה). השתמש כשמבקשים 'תפתח את ...'.",
+          parameters:{ type:"OBJECT", properties:{ name:{ type:"STRING", description:"שם האפליקציה כפי שאמרו (למשל: ג'וזיק, Jusic, זינג)" } }, required:["name"] } },
+        { name:"set_reminder", description:"קובע תזכורת שתצלצל בטלפון בזמן מסוים, גם אם רובי סגור. השתמש כשאומרים 'תזכיר לי...'. חשב את התאריך והשעה לפי התאריך והשעה של היום שקיבלת.",
+          parameters:{ type:"OBJECT", properties:{ when:{ type:"STRING", description:"תאריך ושעה מקומיים בפורמט YYYY-MM-DDTHH:MM (למשל 2026-12-01T17:00)" }, text:{ type:"STRING", description:"על מה להזכיר, בעברית" } }, required:["when","text"] } },
+        { name:"list_reminders", description:"מחזיר את התזכורות שקבועות. השתמש כששואלים 'אילו תזכורות יש לי?'." },
+        { name:"cancel_reminder", description:"מבטל תזכורת.", parameters:{ type:"OBJECT", properties:{ text:{ type:"STRING", description:"מילה מהתזכורת שרוצים לבטל" } }, required:["text"] } },
+        { name:"stop_song", description:"עוצר את השיר שמתנגן. השתמש כשמבקשים לעצור/להפסיק/די/שקט." },
+        { name:"volume_song", description:"משנה את עוצמת השיר.", parameters:{ type:"OBJECT", properties:{ direction:{ type:"STRING", description:"up להגביר, down להנמיך" } }, required:["direction"] } } ] }] } : {}),
+      ...(liveFastVad ? { realtimeInputConfig:{ automaticActivityDetection:{
+          endOfSpeechSensitivity:"END_SENSITIVITY_HIGH",
+          prefixPaddingMs:200, silenceDurationMs:450 } } } : {})
+    }}));
+  };
+  ws.onmessage = async ev => {
+    const txt = typeof ev.data === "string" ? ev.data : await ev.data.text();
+    let m; try{ m = JSON.parse(txt); }catch(e){ return; }
+    if(m.setupComplete){
+      tech("Live מחובר (" + model + ")" + (liveFastVad ? "" : " בלי VAD מהיר"));
+      gotSetup = true; liveReady = true; responding = false; playUntil = 0; try{ if(playCtx && playCtx.state !== "running") playCtx.resume(); if(audioCtx && audioCtx.state !== "running") audioCtx.resume(); }catch(e){} liveOpenedAt = Date.now(); liveEverWorked = true; liveRetries = 0; status("🎧 מקשיב... (Live)");
+      if(pendingTyped){ const t = pendingTyped; pendingTyped = ""; setTimeout(() => liveSendText(t), 300); return; }
+      liveSendText("[הודעת מערכת – לא מהאדם] " + (liveGreeting ||
+        (current ? "פתח בברכה חמה וקצרה של משפט אחד ל" + current.name + " ושאלה אחת קצרה, וחכה לתשובה." : "פתח ב'היי!' קצר ושאלה קצרה אחת, וחכה לתשובה. אל תציג נאום.")));
+      return;
+    }
+    if(m.toolCall){
+      if(songPlaying() && !(m.toolCall.functionCalls||[]).some(f => f.name === "stop_song")){
+        ws.send(JSON.stringify({toolResponse:{functionResponses:(m.toolCall.functionCalls||[]).map(f => ({id:f.id, name:f.name, response:{result:"שיר מתנגן – לא בוצע. שתוק עד שהשיר ייגמר."}}))}})); return; }
+      handleToolCall(m.toolCall); return; }
+    const sc = m.serverContent; if(!sc) return;
+    lastServerMsg = Date.now();
+    if(sc.inputTranscription?.text){ inText += sc.inputTranscription.text;
+      if(songPlaying() && /עצור|תפסיק/.test(inText)){ tech("שמעתי 'עצור' – עוצר את השיר"); stopSong(); inText = ""; } }
+    if(sc.outputTranscription?.text){ outText += sc.outputTranscription.text.replace(/<no speech>|\{pause\}|<[^>]*>/gi,""); if(typingMode) setCaption(outText); }
+    if(sc.modelTurn) responding = true;
+    for(const part of (sc.modelTurn?.parts || [])){
+      if(part.inlineData?.data) livePlay(part.inlineData.data, part.inlineData.mimeType);
+    }
+    if(sc.interrupted){ stopAllVoice(); tech("נקטע באמצע דיבור"); }
+    if(sc.turnComplete){ responding = false; liveTurnDone(); if(pendingSong){ const ps = pendingSong; pendingSong = null; setTimeout(() => playSong(ps), 900); } }
+  };
+  ws.onclose = ev => {
+    tech("Live נסגר: " + ev.code + " " + (ev.reason||"") + (gotSetup ? "" : " (לפני שהתחבר)"));
+    liveReady = false;
+    if(!gotSetup && liveTools && songsCache.length && talking && !ws?._manual){ liveTools = false; tech("Live בלי כלים (שירים)"); setTimeout(()=>liveConnect(liveGreeting), 300); return; }
+    if(!gotSetup && liveFastVad && talking && !ws?._manual){ liveFastVad = false; setTimeout(()=>liveConnect(liveGreeting), 300); return; }
+    if(liveOpenedAt){ countUse("sec", (Date.now() - liveOpenedAt)/1000, liveKeyIdx); liveOpenedAt = 0; }
+    if(gotSetup && talking && !sleeping && !ws?._manual && !meetingOn && !/quota|exhaust|limit|429/i.test(ev.reason||"")){ tech("מתחבר מחדש בשקט"); setTimeout(()=>liveConnect("החיבור התחדש באמצע שיחה. אל תברך ואל תשאל מה שלומי – רק תגיד 'כן, אני כאן' בעברית ותמשיך להקשיב."), 400); return; }
+    const quota = /quota|exhaust|limit|429/i.test(ev.reason || "");
+    if(quota && talking && !ws?._manual && nextKey()){ setTimeout(()=>liveConnect(liveGreeting), 500); return; }
+    if(!gotSetup && talking && !ws?._manual && liveEverWorked && liveRetries < 6){
+      // Live worked before – this is just a network hiccup: try again, don't give up
+      liveRetries++; status("🔌 מתחבר מחדש... (" + liveRetries + ")");
+      setTimeout(()=>liveConnect(liveGreeting), 1000 * liveRetries); return;
+    }
+    if(!gotSetup && talking && !liveEverWorked){
+      // this model didn't work – try the next one, and if none works go back to the regular mode
+      liveModelIdx++;
+      if(liveModelIdx < LIVE_MODELS.length){ setTimeout(()=>liveConnect(liveGreeting), 500); return; }
+      liveFailed = true; liveModelIdx = 0;
+      addLog("bot", "מצב Live לא עובד עם המפתח הזה, עברתי למצב רגיל.  [פרטים לClaude: " + ev.code + " – " + (ev.reason||"") + "]");
+      status("🎧 מקשיב... (מצב רגיל)");
+      return;
+    }
+    if(talking && gotSetup && !ws._manual){ setTimeout(()=>liveConnect(), 800); }   // session ended – reconnect
+  };
+}
+function liveClose(manual){
+  stopAllVoice();
+  if(ws){ ws._manual = true; try{ ws.close(); }catch(e){} }
+  ws = null; liveReady = false;
+}
+function liveRestart(greeting){ if(talking) liveConnect(greeting); }
+function liveNote(text){   // update the conversation without hanging up (hanging up made the voice disappear)
+  if(liveReady) liveSendText("[הודעת מערכת – לא מהאדם, אל תזכיר אותה] " + text);
+  else liveRestart(text);
+}
+function personBrief(p){
+  if(!p) return "מולך עכשיו מישהו שאתה לא מכיר.";
+  return "עכשיו מולך " + p.name + ". " + (p.botNick ? "כשאתה מדבר איתו/ה השם שלך הוא " + p.botNick + ". " : "השם שלך הוא " + botName() + ". ") + listenerRule() + " " + lifeStageRule(p) + (p.notes.length ? " דברים שאתה זוכר עליו/ה: " + p.notes.slice(-10).join("; ") + "." : "");
+}
+function liveSendText(t){
+  if(!ws || ws.readyState !== 1) return;
+  ws.send(JSON.stringify({clientContent:{ turns:[{role:"user", parts:[{text:t}]}], turnComplete:true }}));
+}
+let sentPackets = 0, peakMic = 0, gotAudio = 0;
+setInterval(() => {   // every 15 seconds: is sound going out and coming back?
+  if(talking && liveReady) tech("15 שנ': נשלחו " + sentPackets + " חבילות קול, עוצמת מיקרופון מקס' " + peakMic.toFixed(3) + ", התקבלו " + gotAudio + " חבילות דיבור | מיקרופון פעיל " + procCount + " פעמים, קול גולמי " + rawMic.toFixed(3) + ", מצב קול " + (audioCtx ? audioCtx.state : "-") + "/" + (playCtx ? playCtx.state : "-") + ", עונה=" + responding + ", מדבר=" + livePlaying()); procCount = 0; rawMic = 0;
+  sentPackets = 0; peakMic = 0; gotAudio = 0;
+}, 15000);
+function liveSendAudio(d, rate){
+  if(!ws || ws.readyState !== 1) return;
+  sentPackets++; for(let i=0;i<d.length;i+=64){ const a = Math.abs(d[i]); if(a > peakMic) peakMic = a; }
+  const step = rate / 16000, n = Math.floor(d.length / step), pcm = new Int16Array(n);
+  for(let i=0;i<n;i++){ const v = Math.max(-1, Math.min(1, d[Math.floor(i*step)])); pcm[i] = v < 0 ? v*0x8000 : v*0x7FFF; }
+  const bytes = new Uint8Array(pcm.buffer); let bin = "";
+  for(let i=0;i<bytes.length;i+=0x2000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i+0x2000));
+  ws.send(JSON.stringify({realtimeInput:{ audio:{ data: btoa(bin), mimeType:"audio/pcm;rate=16000" } }}));
+}
+let songVoiceAt = 0, procCount = 0, rawMic = 0, procErr = 0;
+let playingSrcs = [], responding = false, lastServerMsg = 0;
+setInterval(() => { if(responding && !livePlaying() && Date.now() - lastServerMsg > 6000){ responding = false; tech("שחרור מיקרופון (לא הגיע סוף תשובה)"); } }, 2000);
+function stopAllVoice(){
+  responding = false;
+  for(const x of playingSrcs){ try{ x.stop(); }catch(e){} }
+  playingSrcs = []; playUntil = 0;
+}
+function livePlay(b64, mime){
+  if(songPlaying() && Date.now() > singUntil) return;   // during a song: no talking – only the short sing-along lines
+  gotAudio++;
+  if(waitStart){ const sec = ((Date.now() - waitStart)/1000).toFixed(1); addLog("bot", "⏱ ענה אחרי " + sec + " שניות"); tech("זמן תגובה " + sec + " שנ'"); waitStart = 0; }
+  if(!playCtx) playCtx = new AudioContext();
+  if(playCtx.state === "suspended") playCtx.resume();
+  const rate = parseInt((mime||"").split("rate=")[1]) || 24000;
+  const bin = atob(b64), n = bin.length >> 1, buf = playCtx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
+  for(let i=0;i<n;i++){ let v = bin.charCodeAt(2*i) | (bin.charCodeAt(2*i+1) << 8); if(v >= 0x8000) v -= 0x10000; ch[i] = v / 0x8000; }
+  const src = playCtx.createBufferSource(); src.buffer = buf; src.connect(getAnalyser());
+  const pr = pitchRate(); src.playbackRate.value = pr;          // higher = younger-sounding voice
+  playingSrcs.push(src); src.onended = () => { playingSrcs = playingSrcs.filter(x => x !== src); };
+  if(playCtx.state !== "running"){ try{ playCtx.resume(); }catch(e){} }
+  const t = Math.max(playCtx.currentTime + 0.02, playUntil);
+  src.start(t); playUntil = t + buf.duration / pr;
+  status("🗣 מדבר... (Live)");
+  speaking = true;
+  clearTimeout(livePlay._t);
+  livePlay._t = setTimeout(()=>{ speaking = false; if(talking) status("🎧 מקשיב... (Live)"); }, (playUntil - playCtx.currentTime)*1000 + 400);
+}
+function liveTurnDone(){
+  const said = inText.trim(), answer = outText.trim();
+  inText = ""; outText = "";
+  if(!said && !answer) return;
+  const p = current;
+  if(bedtimeMode && answer.length > 200){ bedtimeMode = false; setTimeout(()=>{ if(Date.now() - lastActivity > 12000) goSleep(); }, 20000); }
+  if(said){ addLog("me", (p ? p.name : "?") + ": " + (/[א-ת]/.test(said) ? said : "(דיבור שלא נקלט בבירור)")); lastActivity = Date.now(); }
+  if(answer) addLog("bot", botName() + ": " + answer);
+  if(mode === "askingName" && said){
+    mode = "naming";                                  // lock: don't ask twice
+    const c = nameChunks; nameChunks = [];
+    (async () => {
+      let t = said;
+      try{
+        t = await gemini(null, [{role:"user", parts:[{text:"הרובוט שאל 'איך קוראים לך?' וזו התשובה בהקלטה, בעברית. אם נאמר בה שם פרטי של אדם – החזר רק את השם הפרטי, בעברית, בדיוק כפי שנשמע (אל תחליף אותו בשם אחר). אם לא נאמר שם פרטי (למשל רק 'אני וחבר', 'כן', 'אנחנו') – החזר רק את המילה: אין"},
+          {inline_data:{mime_type:"audio/wav", data: toWavBase64(c, audioCtx.sampleRate)}}]}]);
+      }catch(e){}
+      handleName(t);
+    })();
+    return;
+  }
+  if(said || answer) addDayLog(p, said || "(לא נקלט)", answer);
+  if(p && said){
+    p.history.push({role:"user",text:said},{role:"model",text:answer}); p.history = p.history.slice(-20);
+    savePeople();
+    rememberInBackground(p, said, answer);
+  }
+  // a different person is now in front of the robot – start a fresh conversation with the right memory
+  if(current !== livePerson && current){ livePerson = current; liveNote(personBrief(current) + " פנה אליו בשמו בקצרה."); }
+}
+async function rememberInBackground(p, said, answer){
+  try{
+    const r = await gemini(null, [{role:"user", parts:[{text:
+      "קטע משיחה בין רובוט משפחתי (ששמו כרגע " + myName(p) + ") ל" + p.name + ":\n" + p.name + ": " + said + "\nרובוט: " + answer +
+      "\n\nהחזר JSON בלבד, בלי שום טקסט נוסף, במבנה:\n" +
+      '{"age": מספר או null, "robotName": "שם" או null, "role": "טקסט" או null, "fact": "טקסט" או null}\n' +
+      "age – רק אם " + p.name + " אמר כאן במפורש את גילו.\n" +
+      "robotName – רק אם " + p.name + " בחר/נתן כאן במפורש שם חדש לרובוט.\n" +
+      "role – רק אם סיפר במה הוא עובד / באיזו כיתה הוא / מה הוא לומד (משפט קצר).\n" +
+      "fact – משהו חדש וחשוב לזכור עליו לטווח ארוך (תחביב, אירוע קרוב, משהו שמעסיק אותו), במשפט קצר."}]}]);
+    const m = (r || "").match(/\{[\s\S]*\}/); if(!m) return;
+    const j = JSON.parse(m[0]);
+    const notes = [];
+    const n = parseInt(j.age);
+    if(n > 1 && n < 110 && n !== p.age){ p.age = n; addLog("bot", "📝 שמרתי: " + p.name + " בן/בת " + n); notes.push(p.name + " בן/בת " + n + ". " + listenerRule()); }
+    if(j.robotName && typeof j.robotName === "string" && j.robotName.length < 20){
+      p.botNick = j.robotName.trim(); addLog("bot", "📝 " + p.name + " קרא/ה לי: " + p.botNick);
+      notes.push("מעכשיו, כשאתה מדבר עם " + p.name + ", השם שלך הוא " + p.botNick + ". שמח על השם החדש.");
+    }
+    if(j.role && typeof j.role === "string"){ p.role = j.role.trim(); notes.push(lifeStageRule(p)); }
+    if(j.fact && typeof j.fact === "string" && j.fact.length < 200){ p.notes.push(j.fact.trim()); p.notes = p.notes.slice(-40); }
+    savePeople();
+    if(notes.length && isLive()) liveNote(notes.join(" ") + " המשך את השיחה בטבעיות.");
+  }catch(e){}
+}
+
+
+// =====================================================================
+//  SLEEP – to save battery: after some quiet minutes the robot sleeps
+//  (black screen, no internet talk, the eye checks every ~3 seconds).
+//  It wakes up when a face appears or someone touches the screen.
+// =====================================================================
+let sleeping = false, lastActivity = Date.now(), facePresent = false, sleepFaceCount = 0, lastSleepCheck = 0;
+let recognizing = false;
+async function recognize(){
+  if(recognizing) return;                       // phone is still busy with the previous look – skip
+  if(video.paused) { try{ video.play(); }catch(e){} }
+  if(sleeping && Date.now() - lastSleepCheck < 2500) return;
+  lastSleepCheck = Date.now();
+  recognizing = true;
+  try{ await recognizeCore(); }catch(e){}
+  recognizing = false;
+  if(sleeping){
+    if(facePresent){ sleepFaceCount++; if(sleepFaceCount >= 2) wake(); }
+    else sleepFaceCount = 0;
+  }
+}
+function goSleep(){
+  if(sleeping || meetingOn) return;
+  sleeping = true; sleepFaceCount = 0;
+  liveClose(); speechSynthesis.cancel(); recording = false;
+  document.getElementById("sleep").classList.add("on");
+}
+function wake(fromTap){
+  if(!sleeping) return;
+  if(inQuietHours() && !(fromTap && askPin("שעות שקט עכשיו. הורה – הקש קוד כדי להעיר:"))){ setSleepText("🌙 שעות שקט – נדבר מחר!"); return; }
+  if(current && limitReached(current)){ setSleepText("⏰ נגמר זמן השיחה להיום, " + current.name + ". נדבר מחר!"); return; }
+  setSleepText("");
+  sleeping = false; lastActivity = Date.now();
+  document.getElementById("sleep").classList.remove("on");
+  if(!talking) return;
+  if(isLive()) liveConnect(current ? "התעוררת עכשיו ומולך " + current.name + ". אמור לו שלום בשמו, בקצרה ובשמחה."
+                                   : "התעוררת עכשיו כי מישהו התקרב. אמור שלום קצר ושמח.");
+  else status("🎧 מקשיב...");
+}
+setInterval(() => {
+  const mins = parseInt(localStorage.getItem("idle") || "5");
+  if(!talking || sleeping || !mins) return;
+  if(speaking || busy || recording) { return; }
+  if(Date.now() - lastActivity > mins * 60000) goSleep();
+}, 10000);
+
+
+// =====================================================================
+//  SEVERAL KEYS + USAGE COUNTER
+//  When one key reaches Google's free limit, the robot moves to the next key.
+//  Google does not tell how much is left, so the robot counts what it used today.
+// =====================================================================
+let liveKeyIdx = 0, liveOpenedAt = 0;
+function getKeys(){
+  try{ const a = JSON.parse(localStorage.getItem("gkeys") || "null"); if(a && a.length) return a; }catch(e){}
+  const old = localStorage.getItem("gkey"); return old ? [old] : [];
+}
+const keyIdx = () => Math.min(parseInt(localStorage.getItem("keyIdx") || "0"), Math.max(0, getKeys().length-1));
+const curKey = () => getKeys()[keyIdx()] || "";
+function nextKey(){
+  const ks = getKeys(); if(ks.length < 2) return false;
+  const u = usage(); u.k[keyIdx()] = u.k[keyIdx()] || {req:0, sec:0}; u.k[keyIdx()].blocked = new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"});
+  saveUsage(u);
+  // find a key that was not blocked today
+  for(let j=1;j<=ks.length;j++){
+    const n = (keyIdx()+j) % ks.length;
+    if(!(u.k[n] && u.k[n].blocked)){ localStorage.setItem("keyIdx", String(n)); addLog("bot", "🔑 מפתח " + (keyIdx()+1) + " בשימוש עכשיו"); showUsage(); return true; }
+  }
+  addLog("bot", "⚠️ כל המפתחות הגיעו היום למגבלה של גוגל. מחר בבוקר זה מתאפס.");
+  showUsage(); return false;
+}
+function usage(){
+  const today = new Date().toDateString();
+  let u; try{ u = JSON.parse(localStorage.getItem("usage") || "null"); }catch(e){}
+  if(!u || u.day !== today){ u = {day: today, k:{}}; localStorage.setItem("keyIdx","0"); }
+  return u;
+}
+function saveUsage(u){ localStorage.setItem("usage", JSON.stringify(u)); }
+function countUse(kind, amount, idx){
+  const u = usage(), i = idx ?? keyIdx();
+  u.k[i] = u.k[i] || {req:0, sec:0};
+  if(kind === "req") u.k[i].req++; else u.k[i].sec += amount || 0;
+  saveUsage(u); showUsage();
+}
+function showUsage(){
+  const el = document.getElementById("usage"); if(!el) return;
+  const ks = getKeys(), u = usage();
+  if(!ks.length){ el.textContent = "אין מפתחות"; return; }
+  el.innerHTML = "";
+  ks.forEach((k,i) => {
+    const x = u.k[i] || {req:0, sec:0};
+    const line = document.createElement("div");
+    line.textContent = (i === keyIdx() ? "▶ " : "   ") + "מפתח " + (i+1) + ": היום " +
+      Math.round(x.sec/60) + " דקות שיחה Live, " + x.req + " בקשות" +
+      (x.blocked ? "  ⛔ הגיע למגבלה ב-" + x.blocked : "  ✅ פעיל");
+    el.appendChild(line);
+  });
+}
+setInterval(() => {   // count Live minutes while talking
+  if(liveOpenedAt){ countUse("sec", (Date.now() - liveOpenedAt)/1000, liveKeyIdx); liveOpenedAt = Date.now(); }
+}, 60000);
+
+
+// =====================================================================
+//  VERSION 14 – animated face, games, bedtime story, parental control, parents' summary
+// =====================================================================
+let facePos = 0.5, analyser = null, bedtimeMode = false;
+function getAnalyser(){
+  if(!analyser){ analyser = playCtx.createAnalyser(); analyser.fftSize = 512; analyser.connect(playCtx.destination); }
+  return analyser;
+}
+// ---------- animated face ----------
+function faceMode(on){
+  document.getElementById("face").classList.toggle("on", on);
+  try{ if(on && document.fullscreenEnabled) document.documentElement.requestFullscreen().catch(()=>{});
+       else if(!on && document.fullscreenElement) document.exitFullscreen().catch(()=>{}); }catch(e){}
+}
+function faceTap(){ if(songPlaying()){ stopSong(); return; } if(!talking && !meetingOn) toggleTalk(); }
+let blinkUntil = 0, nextBlink = Date.now() + 3000, lookX = 0, mouthOpen = 0;
+setInterval(() => {
+  const el = document.getElementById("status");
+  if(talking && liveReady && !speaking && el.textContent.indexOf("מקשיב") >= 0){
+    const bars = Math.min(10, Math.round(micLevel * 200));
+    el.textContent = "🎧 מקשיב... (Live) " + "▮".repeat(bars) + "▯".repeat(10 - bars);
+  }
+}, 200);
+function drawFace(){
+  requestAnimationFrame(drawFace);
+  if(!document.getElementById("face").classList.contains("on")) return;
+  const now = Date.now();
+  if(now > nextBlink){ blinkUntil = now + 150; nextBlink = now + 2500 + Math.random()*4000; }
+  const closed = now < blinkUntil || sleeping;
+  for(const id of ["eyeL","eyeR"]){
+    const g = document.getElementById(id), cx = id === "eyeL" ? 130 : 270;
+    g.setAttribute("transform", `translate(0 120) scale(1 ${closed ? 0.08 : 1}) translate(0 -120)`);
+  }
+  const target = facePresent ? (facePos - 0.5) * 36 : Math.sin(now/1500) * 10;
+  lookX += (target - lookX) * 0.1;
+  pupL.setAttribute("cx", 130 + lookX); shineL.setAttribute("cx", 138 + lookX);
+  pupR.setAttribute("cx", 270 + lookX); shineR.setAttribute("cx", 278 + lookX);
+  let level = 0;
+  if(analyser && livePlaying()){
+    const a = new Uint8Array(analyser.fftSize); analyser.getByteTimeDomainData(a);
+    let m = 0; for(const v of a) m = Math.max(m, Math.abs(v - 128)); level = Math.min(1, m / 50);
+  } else if(speaking){ level = 0.3 + 0.4 * Math.abs(Math.sin(now/90)); }
+  mouthOpen += (level - mouthOpen) * 0.35;
+  const o = mouthOpen * 45;
+  mouth.setAttribute("d", o > 3 ? `M150 215 Q200 ${235 + o} 250 215 Q200 ${215 + o*0.3} 150 215` : "M150 220 Q200 250 250 220");
+  mouth.setAttribute("fill", o > 3 ? "#5a1a2a" : "#ffffff00");
+  danceFrame(now);
+  faceTalk.textContent = meetingOn ? "⏹ סיים פגישה" : !appReady ? "⏳ מתכונן..." : (talking ? "⏹ עצור שיחה" : "🎤 התחל שיחה"); faceTalk.classList.toggle("on", talking || meetingOn);
+  if(meetingOn){ const mm = Math.floor((now - meetStart)/60000), ss = Math.floor((now - meetStart)/1000) % 60;
+    faceStatus.textContent = "🔴 פגישה מוקלטת " + mm + ":" + String(ss).padStart(2,"0") + "  " + "▮".repeat(Math.min(10, Math.round(micLevel*200))); return; }
+  faceStatus.textContent = sleeping ? "😴" : (!talking ? "לגעת במסך כדי לדבר איתי" : (livePlaying() ? "" : "🎤 " + "▮".repeat(Math.min(10, Math.round(micLevel * 200)))));
+}
+requestAnimationFrame(drawFace);
+
+// ---------- games & bedtime ----------
+const GAMES = {
+  bedtime: "עכשיו ספר סיפור לפני השינה, בדיוק כמו אמא אוהבת או גננת שמספרת לילד במיטה – לא כמו רובוט ולא כמו קריין. " +
+    "דבר בקול רך, חם וקרוב, כמעט לחישה ברגעים השקטים. שנה את הקול לכל דמות (קול עבה לדוב, קול דק לציפור קטנה), " +
+    "עשה קולות קטנים (צִיף-צִיף, טוּק-טוּק, וווּש של רוח), עשה הפסקות של מתח ('ואז... פתאום...'), ותתלהב יחד עם הילד ברגעים השמחים. " +
+    "פנה אל הילד בשמו פעם או פעמיים בתוך הסיפור, בחום. " +
+    "התחל ב'פעם אחת...' (לא ב'היו היה'). הסיפור – פשוט, מתוק ומרגיע, מותאם לגיל ולאורח החיים של המשפחה, באורך של 3–4 דקות. " +
+    "לקראת הסוף הלך ולאט, הקול נהיה שקט ושקט יותר, והדמויות בסיפור הולכות לישון. בסוף אמור בלחישה 'לילה טוב, חלומות מתוקים' ואל תוסיף שום דבר אחרי.",
+  quiz: "בוא נשחק חידון! שאל שאלה אחת בכל פעם, מותאמת לגיל של מי שמולך (ידע כללי, טבע, חיות, מספרים). חכה לתשובה, שמח ועודד על תשובה נכונה, ועל טעות – הסבר בעדינות. ספור נקודות ואמור אותן מדי פעם. התחל עכשיו בהסבר קצר ובשאלה הראשונה.",
+  whoami: "בוא נשחק 'מה אני?': תחשוב על חיה או חפץ מוכר, ותן רמז אחד בכל פעם. הילד מנחש. אחרי 5 רמזים בלי הצלחה – גלה את התשובה. אחר כך הצע להחליף תפקידים. התחל עכשיו.",
+  riddle: "שאל חידה קלה ומהנה על פרשת השבוע של השבוע הזה (או על סיפור מהתורה אם אינך בטוח מה הפרשה), מותאמת לגיל של מי שמולך. תן רמז אם קשה, ושמח כשמצליחים. התחל עכשיו.",
+  memory: "בוא נשחק משחק זיכרון: אמור רשימה קצרה של מילים (3 לילד קטן, עד 6 לגדול), ובקש לחזור עליהן. אם הצליח – הוסף עוד מילה בסיבוב הבא. עודד ושמח. התחל עכשיו."
+};
+function startWith(text, kind){
+  if(sleeping) wake(true);
+  bedtimeMode = kind === "bedtime";
+  if(!isLive()){ alert("המשחקים עובדים במצב Live"); return; }
+  if(!talking) toggleTalk(text); else liveNote(text);
+}
+
+// ---------- parental control ----------
+const todayStr = () => new Date().toDateString();
+function askPin(msg){
+  const pinv = localStorage.getItem("pin") || "";
+  if(!pinv) return true;
+  return prompt(msg || "הקש קוד הורים:") === pinv;
+}
+function openSettings(){
+  if(settingsBox.style.display === "block"){ settingsBox.style.display = "none"; return; }
+  if(askPin()) settingsBox.style.display = "block"; else alert("קוד לא נכון");
+}
+function setSleepText(t){ sleepText.textContent = t || "הרובוט ישן – לגעת במסך או לעמוד מול המצלמה כדי להעיר"; }
+function inQuietHours(){
+  const f = localStorage.getItem("quietFrom"), t = localStorage.getItem("quietTo");
+  if(!f || !t) return false;
+  const n = new Date(), m = n.getHours()*60 + n.getMinutes();
+  const [fh,fm] = f.split(":").map(Number), [th,tm] = t.split(":").map(Number);
+  const a = fh*60+fm, b = th*60+tm;
+  return a <= b ? (m >= a && m < b) : (m >= a || m < b);
+}
+function isKid(p){ const y = personAge(p); return y != null && y < 13; }
+function limitReached(p){
+  const lim = parseInt(localStorage.getItem("kidLimit") || "0");
+  if(!lim || !isKid(p)) return false;
+  return p.use && p.use.day === todayStr() && p.use.sec >= lim * 60;
+}
+let quietSaid = false;
+setInterval(() => {
+  if(!talking || sleeping) return;
+  const p = current;
+  if(p && liveReady){
+    if(!p.use || p.use.day !== todayStr()) p.use = {day: todayStr(), sec: 0};
+    p.use.sec += 10; savePeople();
+    if(limitReached(p) && !p.use.said){
+      p.use.said = true; savePeople();
+      liveNote("נגמר הזמן של " + p.name + " לדבר איתך היום. אמור לו בחום ובקצרה שנגמר הזמן להיום, שנהנית מאוד ושתדברו מחר. אל תמשיך את השיחה.");
+      setTimeout(goSleep, 15000);
+      return;
+    }
+  }
+  if(inQuietHours() && !quietSaid){
+    quietSaid = true;
+    liveNote("הגיעו שעות השקט בבית. אמור בקצרה ובשקט 'לילה טוב' והפסק לדבר.");
+    setTimeout(goSleep, 10000);
+  }
+  if(!inQuietHours()) quietSaid = false;
+}, 10000);
+
+// ---------- daily summary for parents ----------
+function addDayLog(p, said, answer){
+  try{
+    const keep = [0,1,2].map(n => new Date(Date.now() - n*86400000).toDateString());
+    const all = JSON.parse(localStorage.getItem("daylog") || "[]").filter(x => keep.includes(x.d));
+    all.push({d: todayStr(), t: new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"}),
+              w: p ? p.name + (personAge(p) ? " (גיל " + personAge(p) + ")" : "") : "לא מזוהה", u: said, b: (answer||"").slice(0,300)});
+    localStorage.setItem("daylog", JSON.stringify(all.slice(-600)));
+  }catch(e){}
+}
+async function parentSummary(){
+  if(!askPin()) { alert("קוד לא נכון"); return; }
+  summaryBox.style.display = "block";
+  let today = [];
+  try{ today = JSON.parse(localStorage.getItem("daylog") || "[]").filter(x => x.d === todayStr()); }catch(e){}
+  const parts = today.length ? [today.map(x => x.t + " " + x.w + ": " + x.u + "\nרובוט: " + x.b).join("\n")] : [];
+  if(!parts.length){ summary.textContent = "היום עוד לא היו שיחות."; return; }
+  summary.textContent = "⏳ מכין סיכום...";
+  try{
+    summary.textContent = await gemini(null, [{role:"user", parts:[{text:
+      "אלה השיחות של היום בין רובוט משפחתי לבני המשפחה. כתוב להורים סיכום קצר בעברית פשוטה: לכל אחד – 2 עד 4 שורות: על מה דיבר, באיזה מצב רוח נראה, " +
+      "ומשהו שכדאי להורים לשים לב אליו (אם יש). אל תמציא דברים שלא נאמרו.\n\n" + parts.join("\n\n").slice(0, 20000)}]}]);
+  }catch(e){ summary.textContent = "לא הצלחתי להכין סיכום: " + e.message; }
+}
+
+
+
+// ---------- daily summary by email to the parent ----------
+async function makeSummary(dayStr){
+  let rows = [];
+  try{ rows = JSON.parse(localStorage.getItem("daylog") || "[]").filter(x => x.d === dayStr); }catch(e){}
+  if(!rows.length) return null;
+  const text = rows.map(x => x.t + " " + x.w + ": " + x.u + "\nרובוט: " + x.b).join("\n");
+  const sum = await gemini(null, [{role:"user", parts:[{text:
+    "אלה השיחות של היום בין רובוט משפחתי לבני המשפחה. כתוב להורים סיכום קצר בעברית פשוטה: לכל אחד – 2 עד 4 שורות: על מה דיבר, באיזה מצב רוח נראה, " +
+    "ומשהו שכדאי להורים לשים לב אליו (אם יש). אל תמציא דברים שלא נאמרו.\n\n" + text.slice(0, 20000)}]}]);
+  return {sum, text, count: rows.length};
+}
+async function sendDailyMail(manual, dayStr){
+  const url = localStorage.getItem("mailUrl"), token = localStorage.getItem("mailToken") || "";
+  if(!url){ if(manual) alert("קודם צריך להדביק את כתובת השליחה בהגדרות ולשמור"); return false; }
+  dayStr = dayStr || todayStr();
+  let s;
+  try{ s = await makeSummary(dayStr); }catch(e){ if(manual) alert("לא הצלחתי להכין סיכום: " + e.message); return false; }
+  if(!s){ if(manual) alert("עוד לא היו שיחות היום – אין מה לשלוח"); return false; }
+  const dev = localStorage.getItem("devName") || "הרובוט";
+  const date = new Date(dayStr).toLocaleDateString("he-IL");
+  const body = "📋 סיכום השיחות עם " + botName() + " – " + dev + " – " + date + "\n\n" + s.sum +
+               "\n\n────────────\nהשיחה המלאה (" + s.count + " משפטים):\n\n" + s.text;
+  try{
+    await fetch(url, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain"},
+      body: JSON.stringify({token, subject: "סיכום יומי מהרובוט – " + dev + " – " + date, body})});
+    localStorage.setItem("mailSentDay", dayStr);
+    tech("נשלח מייל סיכום ליום " + date);
+    if(manual) alert("✔ נשלח! בדוק את המייל בעוד דקה (גם בתיקיית ספאם).");
+    return true;
+  }catch(e){ tech("שליחת מייל נכשלה: " + e.message); if(manual) alert("השליחה נכשלה: " + e.message); return false; }
+}
+async function mailCheck(){
+  if(!localStorage.getItem("mailUrl")) return;
+  const sent = localStorage.getItem("mailSentDay") || "";
+  const yesterday = new Date(Date.now() - 86400000).toDateString();
+  // missed yesterday (the app was closed at sending time) – send it now
+  if(sent !== yesterday && sent !== todayStr() && localStorage.getItem("mailYesterdayTried") !== yesterday){
+    localStorage.setItem("mailYesterdayTried", yesterday);
+    await sendDailyMail(false, yesterday);
+  }
+  const [h, m] = (localStorage.getItem("mailTime") || "20:00").split(":").map(Number);
+  const now = new Date();
+  if(sent !== todayStr() && now.getHours()*60 + now.getMinutes() >= h*60 + m) await sendDailyMail(false);
+}
+setTimeout(mailCheck, 20000);
+setInterval(mailCheck, 5 * 60000);
+
+// ---------- bug report for Claude ----------
+let techLog = []; try{ techLog = JSON.parse(localStorage.getItem("techlog") || "[]"); }catch(e){}
+function tech(msg){ techLog.push(new Date().toLocaleTimeString("he-IL") + " " + msg); if(techLog.length > 150) techLog.shift(); try{ localStorage.setItem("techlog", JSON.stringify(techLog)); }catch(e){} }
+window.addEventListener("error", e => tech("שגיאה: " + e.message + " (" + (e.lineno||"") + ")"));
+window.addEventListener("unhandledrejection", e => tech("שגיאה: " + (e.reason && e.reason.message || e.reason)));
+async function copyReport(){
+  const conv = [...document.querySelectorAll("#log div")].slice(-60).map(d => d.textContent).join("\n");
+  const txt = "=== דוח תקלה – " + document.querySelector("h1").textContent + " ===\n" +
+    "מכשיר: " + navigator.userAgent + "\nמסך: " + innerWidth + "x" + innerHeight + "\n" +
+    "הגדרות: מצב " + (localStorage.getItem("engine")||"live") + ", קול " + (localStorage.getItem("voice")||"") + ", סינון " + (localStorage.getItem("noise")||"normal") +
+    ", הרשאות טלפון: " + (window.RobiPhone ? RobiPhone.perms() : "אפליקציה ישנה") + ", מיקרופון: " + (audioCtx ? audioCtx.state : "אין") + ", רמקול: " + (playCtx ? playCtx.state : "אין") + "\n" +
+    "מכיר: " + people.map(p => p.name + "(" + (personAge(p)||"?") + ")").join(", ") + "\n\n--- אירועים טכניים ---\n" + techLog.join("\n") +
+    "\n\n--- השיחה ---\n" + conv;
+  try{ await navigator.clipboard.writeText(txt); alert("✔ הדוח הועתק. עכשיו פתח את השיחה עם Claude, לחץ לחיצה ארוכה ובחר 'הדבק'."); }
+  catch(e){
+    const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); alert("✔ הדוח הועתק. הדבק אותו בשיחה עם Claude."); }catch(e2){ alert("לא הצלחתי להעתיק"); }
+    ta.remove();
+  }
+}
+
+
+// =====================================================================
+//  TYPING MODE + FILES (photo, PDF, Word, text, audio)
+// =====================================================================
+let typingMode = false, pendingTyped = "";
+function setCaption(t){ caption.textContent = t; caption.classList.toggle("on", !!t); caption.scrollTop = caption.scrollHeight; }
+function toggleTyping(){
+  typingMode = !typingMode;
+  typeBar.classList.toggle("on", typingMode);
+  if(typingMode) setTimeout(() => typeIn.focus(), 100); else setCaption("");
+}
+function sendTyped(){
+  const t = typeIn.value.trim(); if(!t) return;
+  typeIn.value = ""; addLog("me", (current ? current.name : "?") + " (הקלדה): " + t); lastActivity = Date.now();
+  setCaption("⏳ ...");
+  if(talking && liveReady) liveSendText(t);
+  else { pendingTyped = t; if(!talking) toggleTalk(); }
+}
+function pickFile(){ fileIn.click(); }
+async function fileChosen(inp){
+  const f = inp.files[0]; inp.value = ""; if(!f) return;
+  if(f.size > 18 * 1024 * 1024){ alert("הקובץ גדול מדי (עד 18MB)"); return; }
+  const q = typeIn.value.trim() || "מה יש כאן? תסכם בקצרה, ותגיד מה אפשר לשפר אם זה רלוונטי.";
+  typeIn.value = "";
+  setCaption("⏳ קורא את " + f.name + "...");
+  addLog("me", "📎 " + f.name + " – " + q);
+  try{
+    let part;
+    if(/\.docx$/i.test(f.name)){
+      if(!window.mammoth) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js");
+      const r = await mammoth.extractRawText({arrayBuffer: await f.arrayBuffer()});
+      part = {text: "תוכן קובץ Word בשם " + f.name + ":\n" + r.value.slice(0, 60000)};
+    } else if(/^text\//.test(f.type) || /\.txt$/i.test(f.name)){
+      part = {text: "תוכן הקובץ " + f.name + ":\n" + (await f.text()).slice(0, 60000)};
+    } else {
+      const b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result.split(",")[1]); fr.readAsDataURL(f); });
+      part = {inline_data:{mime_type: f.type || "application/octet-stream", data: b64}};
+    }
+    const ans = await gemini("ענה בעברית, ברור ומסודר. אם מבקשים תמלול – החזר את התמלול המלא. אם מבקשים תרגום – תרגם.",
+                             [{role:"user", parts:[part, {text: q}]}]);
+    setCaption(ans); addLog("bot", botName() + ": " + ans);
+    // say a short version out loud
+    if(talking && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] אמור בקול, בקצרה ובטבעיות, את עיקר התשובה הזו (התשובה המלאה כתובה על המסך): " + ans.slice(0, 1500));
+  }catch(e){ setCaption("לא הצלחתי לקרוא את הקובץ: " + e.message); }
+}
+function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+
+
+// =====================================================================
+//  MEETING MODE – the robot stays quiet, records, transcribes, takes a photo now and then,
+//  and at the end sends a summary by email
+// =====================================================================
+let meetingOn = false, meetStart = 0, meetBuf = [], meetBufLen = 0, meetParts = [], meetPhotos = [], meetBusy = Promise.resolve(), meetPhotoTimer = null;
+const MEET_CHUNK_SEC = 120;
+function meetPush(d, rate){
+  const step = rate / 16000, n = Math.floor(d.length / step), pcm = new Int16Array(n);
+  for(let i=0;i<n;i++){ const v = Math.max(-1, Math.min(1, d[Math.floor(i*step)])); pcm[i] = v < 0 ? v*0x8000 : v*0x7FFF; }
+  meetBuf.push(pcm); meetBufLen += n;
+  if(meetBufLen >= 16000 * MEET_CHUNK_SEC) meetFlush();
+}
+function wavFromInt16(chs){
+  let n = 0; chs.forEach(c => n += c.length);
+  const buf = new ArrayBuffer(44 + n*2), dv = new DataView(buf);
+  const w = (p, s) => { for(let i=0;i<s.length;i++) dv.setUint8(p+i, s.charCodeAt(i)); };
+  w(0,"RIFF"); dv.setUint32(4, 36+n*2, true); w(8,"WAVE"); w(12,"fmt ");
+  dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true);
+  dv.setUint32(24,16000,true); dv.setUint32(28,32000,true); dv.setUint16(32,2,true); dv.setUint16(34,16,true);
+  w(36,"data"); dv.setUint32(40, n*2, true);
+  let o = 44; for(const c of chs){ new Int16Array(buf, o, c.length).set(c); o += c.length*2; }
+  let bin = ""; const bytes = new Uint8Array(buf);
+  for(let i=0;i<bytes.length;i+=0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i+0x8000));
+  return btoa(bin);
+}
+function meetFlush(){
+  if(!meetBufLen) return meetBusy;
+  const chs = meetBuf, from = Math.round((Date.now() - meetStart)/60000);
+  meetBuf = []; meetBufLen = 0;
+  meetBusy = meetBusy.then(async () => {
+    try{
+      const t = await gemini(null, [{role:"user", parts:[{text:"זו הקלטה מתוך פגישה. תמלל בעברית את כל מה שנאמר, בצורה מדויקת. אם אפשר להבחין בדוברים שונים – סמן 'דובר 1:', 'דובר 2:' וכו'. אם אין דיבור – החזר רק: (שקט)"},
+        {inline_data:{mime_type:"audio/wav", data: wavFromInt16(chs)}}]}]);
+      meetParts.push("[דקה " + from + "]\n" + t);
+      tech("פגישה: תומללו עוד " + MEET_CHUNK_SEC/60 + " דקות");
+    }catch(e){ meetParts.push("[דקה " + from + "] (התמלול נכשל: " + e.message + ")"); }
+  });
+  return meetBusy;
+}
+function meetPhoto(){
+  try{
+    const c = document.createElement("canvas"), W = 480, H = Math.round(W * (video.videoHeight || 480) / (video.videoWidth || 640));
+    c.width = W; c.height = H; c.getContext("2d").drawImage(video, 0, 0, W, H);
+    meetPhotos.push(c.toDataURL("image/jpeg", 0.6).split(",")[1]);
+    if(meetPhotos.length > 8) meetPhotos.splice(1, 1);
+  }catch(e){}
+}
+function startMeeting(){
+  if(meetingOn) return stopMeeting();
+  if(notReady("meet")) return;
+  if(!confirm("להתחיל פגישה?\nהרובוט ישתוק, יקליט את השיחה, יצלם תמונה מדי פעם, ובסוף ישלח סיכום למייל.\n\nחשוב: לספר למשתתפים שהפגישה מוקלטת.")) return;
+  if(talking) toggleTalk();
+  if(sleeping){ sleeping = false; document.getElementById("sleep").classList.remove("on"); }
+  if(audioCtx) audioCtx.resume(); else ensureMic();
+  meetingOn = true; meetStart = Date.now(); meetBuf = []; meetBufLen = 0; meetParts = []; meetPhotos = [];
+  meetPhoto(); meetPhotoTimer = setInterval(meetPhoto, 3 * 60000);
+  faceMode(true); addLog("bot", "🎙 פגישה התחילה"); tech("פגישה התחילה");
+}
+async function stopMeeting(){
+  if(!meetingOn) return;
+  meetingOn = false; clearInterval(meetPhotoTimer); meetPhoto();
+  const mins = Math.max(1, Math.round((Date.now() - meetStart)/60000));
+  setCaption("⏳ מסכם את הפגישה (" + mins + " דקות)... זה יכול לקחת דקה או שתיים");
+  await meetFlush();
+  const transcript = meetParts.join("\n\n");
+  let summary = "";
+  try{
+    const parts = [{text:
+      "זה תמלול של פגישה שנמשכה כ-" + mins + " דקות, ויש גם כמה תמונות שצולמו במהלכה. כתוב סיכום פגישה בעברית, מסודר וברור:\n" +
+      "1. נושא הפגישה ומשתתפים (ככל שאפשר לדעת)\n2. עיקרי הדברים\n3. החלטות\n4. משימות להמשך – מי, מה ועד מתי (אם נאמר)\n5. מה נראה בתמונות (בקצרה, רק אם רלוונטי)\n" +
+      "אל תמציא דברים שלא נאמרו.\n\nהתמלול:\n" + transcript.slice(0, 100000)}];
+    meetPhotos.forEach(b => parts.push({inline_data:{mime_type:"image/jpeg", data:b}}));
+    summary = await gemini(null, [{role:"user", parts}]);
+  }catch(e){ summary = "(לא הצלחתי לסכם: " + e.message + ")"; }
+  const date = new Date().toLocaleString("he-IL");
+  const body = "📋 סיכום פגישה – " + date + " – כ-" + mins + " דקות\n\n" + summary + "\n\n────────────\nתמלול מלא:\n\n" + transcript;
+  try{ const all = JSON.parse(localStorage.getItem("meetings") || "[]"); all.push({date, mins, summary}); localStorage.setItem("meetings", JSON.stringify(all.slice(-20))); }catch(e){}
+  setCaption("📋 סיכום הפגישה:\n\n" + summary);
+  addLog("bot", "📋 סיכום פגישה (" + date + "):\n" + summary);
+  const ok = await postMail("סיכום פגישה – " + date, body);
+  addLog("bot", ok ? "📧 הסיכום נשלח למייל" : "⚠️ לא נשלח למייל (צריך להגדיר מייל בהגדרות הורים)");
+}
+async function postMail(subject, body){
+  const url = localStorage.getItem("mailUrl"), token = localStorage.getItem("mailToken") || "";
+  if(!url) return false;
+  try{ await fetch(url, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain"}, body: JSON.stringify({token, subject, body})}); return true; }
+  catch(e){ tech("שליחת מייל נכשלה: " + e.message); return false; }
+}
+
+// =====================================================================
+//  SONG LIBRARY – your own song files, by category; the robot plays them on request
+// =====================================================================
+let songsCache = [], songAudio = null, pendingSong = null, liveTools = true, songBase = 0.01, duckT = null, songVol = 1;
+let ytOn = false;
+const songPlaying = () => (songAudio && !songAudio.paused) || ytOn;
+// ---- YouTube: find a video with Google search, play it in a full-screen player ----
+async function findYouTube(q){
+  const body = { contents:[{role:"user", parts:[{text:"מצא ביוטיוב סרטון של השיר: " + q + ". החזר רק את מזהה הסרטון (11 תווים, החלק שאחרי v= בקישור), בלי שום מילה נוספת."}]}],
+                 tools:[{google_search:{}}] };
+  for(const m of ["gemini-2.5-flash", "gemini-flash-latest"]){
+    try{
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {method:"POST",
+        headers:{"content-type":"application/json", "x-goog-api-key": curKey()}, body: JSON.stringify(body)});
+      const j = await r.json(); countUse("req");
+      const txt = JSON.stringify(j);
+      const id = (txt.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/) || [])[1] ||
+                 ((j.candidates?.[0]?.content?.parts || []).map(x => x.text || "").join("").match(/\b[A-Za-z0-9_-]{11}\b/) || [])[0];
+      if(id) return id;
+    }catch(e){ tech("חיפוש ביוטיוב נכשל: " + e.message); }
+  }
+  return null;
+}
+async function playYouTube(q){
+  const id = await findYouTube(q);
+  if(!id){ tech("לא נמצא ביוטיוב: " + q); if(isLive() && liveReady) liveNote("לא מצאתי את השיר '" + q + "' ביוטיוב. אמור את זה בקצרה."); return; }
+  stopSong();
+  let box = document.getElementById("ytBox");
+  if(!box){ box = document.createElement("div"); box.id = "ytBox";
+    box.style.cssText = "position:fixed;inset:0;z-index:120;background:#000;display:flex;flex-direction:column";
+    document.body.appendChild(box); }
+  box.innerHTML = '<iframe style="flex:1;border:0;width:100%" allow="autoplay; encrypted-media" src="https://www.youtube.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0"></iframe>' +
+    '<button onclick="stopSong()" style="font-size:22px;padding:14px;background:#c53030;color:#fff;border:0">✋ עצור (או אמור: עצור עצור)</button>';
+  box.style.display = "flex"; ytOn = true; singName = q; singUntil = 0;
+  tech("יוטיוב: " + q + " (" + id + ")");
+}
+function songsDB(){ return new Promise((res, rej) => { const r = indexedDB.open("robotSongs", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("songs", {keyPath:"id", autoIncrement:true});
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function loadSongs(){
+  try{ const db = await songsDB();
+    songsCache = await new Promise(res => { const out = []; const c = db.transaction("songs").objectStore("songs").openCursor();
+      c.onsuccess = e => { const cur = e.target.result; if(cur){ out.push({id: cur.value.id, name: cur.value.name, cat: cur.value.cat}); cur.continue(); } else res(out); }; });
+  }catch(e){ songsCache = []; }
+}
+async function addSongs(inp){
+  const cat = (songCat.value.trim() || "כללי"); const files = [...inp.files]; inp.value = "";
+  if(!files.length){ alert("לא התקבלו קבצים. נסה לבחור פחות שירים בבת אחת, או להוריד אותם קודם לטלפון."); return; }
+  try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+  const db = await songsDB(); let ok = 0; const bad = [];
+  const box = document.getElementById("songList");
+  for(let i = 0; i < files.length; i++){
+    const f = files[i], mb = (f.size / 1048576).toFixed(1);
+    box.textContent = "⏳ מכניס שיר " + (i+1) + " מתוך " + files.length + ": " + f.name + " (" + mb + "MB)... נא לא לצאת מהמסך";
+    try{
+      const buf = await f.arrayBuffer();                       // copy the song into the robot (so it doesn't depend on Drive)
+      const blob = new Blob([buf], {type: f.type || "audio/mpeg"});
+      await new Promise((res, rej) => { const tx = db.transaction("songs", "readwrite");
+        tx.objectStore("songs").add({name: f.name.replace(/\.[^.]+$/, ""), cat, blob}); tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); });
+      ok++;
+    }catch(e){ bad.push(f.name + " (" + mb + "MB)"); tech("שיר נכשל: " + f.name + " – " + (e && e.message)); }
+  }
+  await loadSongs(); renderSongs();
+  alert("✔ נוספו " + ok + " שירים לקטגוריה: " + cat + (bad.length ? "\n\n⚠️ לא נכנסו:\n" + bad.join("\n") + "\n\nטיפ: להוריד אותם קודם לטלפון (בדרייב: ⋮ ← הורדה), ואז לבחור מתיקיית 'הורדות'." : ""));
+  if(talking && isLive()) liveRestart();   // let the robot know about the new songs
+}
+async function deleteSong(id){
+  if(!confirm("למחוק את השיר?")) return;
+  const db = await songsDB(); await new Promise(res => { const tx = db.transaction("songs", "readwrite"); tx.objectStore("songs").delete(id); tx.oncomplete = res; });
+  await loadSongs(); renderSongs();
+}
+function renderSongs(){
+  const el = document.getElementById("songList"); if(!el) return; el.innerHTML = "";
+  if(!songsCache.length){ el.textContent = "עדיין אין שירים."; return; }
+  const cats = {}; songsCache.forEach(s => (cats[s.cat] = cats[s.cat] || []).push(s));
+  for(const c in cats){
+    const h = document.createElement("div"); h.style.cssText = "font-weight:bold;margin-top:8px"; h.textContent = "📁 " + c + " (" + cats[c].length + ")"; el.appendChild(h);
+    cats[c].forEach(sg => {
+      const r = document.createElement("div"); r.style.cssText = "margin:3px 0";
+      const pl = document.createElement("a"); pl.textContent = "▶️ "; pl.style.cursor = "pointer"; pl.onclick = () => playSong(sg);
+      const dl = document.createElement("a"); dl.textContent = " ✕"; dl.style.cssText = "color:#c53030;cursor:pointer"; dl.onclick = () => deleteSong(sg.id);
+      r.appendChild(pl); r.appendChild(document.createTextNode(sg.name)); r.appendChild(dl); el.appendChild(r);
+    });
+  }
+}
+// singer = the part of the file name before " - " (e.g. "אברהם פריד - בוקר טוב")
+function singerOf(sg){ const m = (sg.name || "").split(/\s[-–]\s|\s*[-–]\s+/); return m.length > 1 ? m[0].trim() : (sg.cat !== "כללי" ? sg.cat : "שונים"); }
+const normHeb = t => (t || "").toLowerCase().replace(/["'`׳״]/g, "").replace(/[^a-z0-9\u0590-\u05ff ]/g, " ").replace(/\s+/g, " ").trim();
+function songsPrompt(){
+  if(!songsCache.length) return "";
+  const by = {}; songsCache.forEach(s => (by[singerOf(s)] = by[singerOf(s)] || []).push(s.name.replace(/^[^-–]*[-–]\s*/, "")));
+  return "\nיש לך ספריית שירים של המשפחה (הרשימה למטה). איך לנגן:\n- אם ביקשו שיר מסוים (שם של שיר) – נגן אותו מיד עם play_song, וב-query כתוב את השם המדויק מהרשימה.\n- אם אמרו רק שם של זמר (\"יובל טייב\", \"שיר של אברהם פריד\") – אל תנגן עדיין! הצע 2-3 שירים שלו מהרשימה ושאל: \"יש לי של יובל טייב: נחמוני, מחרוזת חפלה ותודה על הכל. מה תרצה?\". אחרי שבחרו – נגן.\n- אם ביקשו סוג (\"שיר שמח\", \"שיר שקט\", \"שיר לשבת\") – בחר 3 שירים מהרשימה שמתאימים לפי השם שלהם, הצע אותם ושאל מה לנגן.\n- אם אמרו \"לא משנה\", \"תבחר אתה\" או \"סתם שיר\" – נגן מיד שיר אחד.\n- אם השיר או הזמר לא ברשימה – אמור שאין לך אותו, והצע משהו דומה מהרשימה.\nכשמנגנים – אמור משפט קצר ושתוק. אל תשיר בעצמך. הזמרים והשירים: " +
+    Object.keys(by).map(c => c + ": " + by[c].slice(0, 40).join(", ")).join(" | ") + ".";
+}
+function findSong(q){
+  q = normHeb(q); if(!songsCache.length) return null;
+  const words = q.split(" ").filter(w => w.length >= 2 && !["שיר","של","שירים","תנגן","תשים","לי","את","משהו"].includes(w));
+  let best = [], top = 0;
+  songsCache.forEach(s => {
+    const name = normHeb(s.name), singer = normHeb(singerOf(s));
+    let sc = 0;
+    if(q && name.includes(q)) sc += 10;
+    if(singer && q.includes(singer)) sc += 6;
+    words.forEach(w => { if(singer.includes(w)) sc += 3; else if(name.includes(w)) sc += 2; });
+    if(sc > top){ top = sc; best = [s]; } else if(sc === top && sc > 0) best.push(s);
+  });
+  if(top === 0 && words.length) return null;     // asked for something specific that isn't here
+  const pool = top > 0 ? best : songsCache;
+  tech("חיפוש שיר: '" + q + "' → " + (top > 0 ? best.length + " התאמות" : "אין התאמה, שיר אקראי"));
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+async function playSong(sg){
+  try{
+    const db = await songsDB();
+    const rec = await new Promise(res => { const r = db.transaction("songs").objectStore("songs").get(sg.id); r.onsuccess = () => res(r.result); });
+    if(!rec) return;
+    stopSong();
+    songAudio = new Audio(URL.createObjectURL(rec.blob)); songAudio.volume = songVol; hookSongAnalyser(songAudio);
+    danceSeg = 0; try{ playCtx.resume(); }catch(e){} songAudio.play(); songBase = 0.01; faceMode(true);
+    if(talking && liveReady) liveNote("עכשיו מתנגן השיר '" + rec.name + "'. בזמן השיר אל תנהל שיחה עם אנשים: אל תשאל, אל תענה ואל תגיב לדיבורים. רק כשמערכת מבקשת – הצטרף לשיר במילים ספורות. רק אם אומרים 'עצור' – קרא ל-stop_song בלי לדבר.");
+    setCaption("🎵 " + rec.name + "\n✋ כדי לעצור את השיר – אמור: עצור עצור\n(או לגעת במסך)");
+    const songName = rec.name; singName = rec.name;
+    // the phone paused the song by itself (usually an incoming call) – tell the person
+    const thisSong = songAudio;
+    songAudio.addEventListener("pause", () => {
+      if(thisSong._byUs || thisSong.ended) return;
+      setTimeout(() => {
+        if(lastCallAt && Date.now() - lastCallAt < 15000) return;   // the app already said who is calling
+        tech("השיר נעצר לבד – כנראה שיחה נכנסת");
+        setCaption("📞 כנראה יש לך שיחה נכנסת");
+        if(isLive() && liveReady){ singUntil = 0; liveSendText("[הודעת מערכת – לא מהאדם] נראה שיש עכשיו שיחת טלפון נכנסת. תגיד מיד ובקצרה, בעברית: 'שים לב, יש לך שיחה נכנסת'. בלי שום דבר נוסף."); }
+        if(songAudio === thisSong) songAudio = null;
+      }, 1200);
+    });
+    songAudio.onended = () => { setCaption(""); lastActivity = Date.now(); if(smsQueue.length){ announceSms(); return; }
+      if(talking && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] השיר '" + songName + "' נגמר עכשיו. תגיד משפט אחד קצר, שמח וחם על השיר, שמתאים לנושא שלו (למשל על שיר 'בוקר טוב': 'איזה בוקר משמח!'; על שיר שמחה: 'איך אני שמח!'). בעברית בלבד. אחר כך שאל אם לנגן עוד שיר."); };
+    lastActivity = Date.now();
+  }catch(e){ tech("ניגון נכשל: " + e.message); }
+}
+function stopSong(){ setTimeout(announceSms, 1500); if(ytOn){ ytOn = false; const b = document.getElementById("ytBox"); if(b){ b.innerHTML = ""; b.style.display = "none"; } setCaption(""); } if(songAudio){ songAudio._byUs = true; songAudio.pause(); songAudio = null; setCaption(""); } }
+function handleToolCall(tc){
+  const responses = [];
+  for(const fc of (tc.functionCalls || [])){
+    let result = "";
+    if(fc.name === "open_app"){ const nm = (fc.args && fc.args.name) || "";
+      if(!window.RobiPhone) result = "אי אפשר לפתוח אפליקציות מהגרסה הזאת (צריך את אפליקציית רובי החדשה).";
+      else { const got = RobiPhone.openApp(nm) || RobiPhone.openApp(nm.replace(/['׳]/g, ""));
+        result = got ? "נפתחה האפליקציה " + got + ". אמור רק 'פותח'." : "לא מצאתי בטלפון אפליקציה בשם " + nm + ". האפליקציות שיש: " + RobiPhone.appList().slice(0, 600); }
+    }
+    else if(fc.name === "set_reminder"){ result = addReminder((fc.args||{}).when, (fc.args||{}).text); }
+    else if(fc.name === "list_reminders"){ const r = getReminders(); result = r.length ? r.map(x => new Date(x.when).toLocaleString("he-IL",{weekday:"long",day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"}) + " – " + x.text).join("; ") : "אין תזכורות."; }
+    else if(fc.name === "cancel_reminder"){ result = cancelReminderText((fc.args||{}).text || ""); }
+    else if(fc.name === "play_youtube"){ const q = (fc.args && fc.args.query) || ""; result = "מחפש ביוטיוב ומנגן: " + q; setTimeout(() => playYouTube(q), 900); }
+    else if(fc.name === "play_song"){
+      const sg = findSong(fc.args && fc.args.query);
+      if(sg){ pendingSong = sg; result = "מנגן עכשיו: " + sg.name + " (" + sg.cat + ")"; setTimeout(() => { if(pendingSong === sg){ pendingSong = null; playSong(sg); } }, 5000); }
+      else result = "השיר הזה לא נמצא בספריית השירים. אמור שאין לך אותו והצע 2-3 שירים דומים מהרשימה. (יוטיוב רק אם ביקשו במפורש)";
+    } else if(fc.name === "stop_song"){ stopSong(); result = "השיר נעצר"; }
+    else if(fc.name === "volume_song"){
+      songVol = (fc.args && /down|הנמ/.test(fc.args.direction)) ? Math.max(0.15, songVol - 0.3) : Math.min(1, songVol + 0.3);
+      if(songAudio) songAudio.volume = songVol; result = "עוצמה " + Math.round(songVol * 100) + "%";
+    }
+    responses.push({id: fc.id, name: fc.name, response: {result: result + " — עכשיו תגיד משפט קצר אחד, בעברית בלבד (לא באנגלית!)."}});
+    tech("כלי: " + fc.name + " → " + result);
+  }
+  if(ws && ws.readyState === 1) ws.send(JSON.stringify({toolResponse:{functionResponses: responses}}));
+}
+loadSongs();
+
+
+// =====================================================================
+//  DANCING while a song plays – the robot face dances to the beat,
+//  or (if dance/1.jpg ... dance/8.jpg were uploaded to GitHub) dancing pictures switch on the beat
+// =====================================================================
+let songAnalyser = null, danceImgs = [], danceSets = [[], []], danceIdx = 0, lastBeat = 0, beatAvg = 0, lastNote = 0;
+let singUntil = 0, singName = "", lastLaLa = 0, danceVids = [], danceSeg = 0, danceSegKind = "", danceVidEl = null;
+(function loadDanceImgs(){
+  for(let i = 1; i <= 12; i++){     // 1-6 = one dancer, 7-12 = a group
+    const im = new Image(); im.onload = () => { danceSets[i <= 6 ? 0 : 1].push(im.src); }; im.src = "dance/" + i + ".jpg";
+  }
+  // dance videos: dance/v1.mp4, v2.mp4 ... (silent) – checks up to 200
+  (async () => { for(let i = 1; i <= 200; i++){
+    try{ const r = await fetch("dance/v" + i + ".mp4", {method:"HEAD"}); if(!r.ok) break; danceVids.push("dance/v" + i + ".mp4"); }catch(e){ break; }
+  } })();
+})();
+// every ~15 sec pick something new at random: a video, the single dancer pictures, or the group pictures
+function nextDanceSeg(now){
+  const opts = []; danceVids.length && opts.push("vid", "vid"); danceSets[0].length && opts.push("one"); danceSets[1].length && opts.push("group");
+  const vid = danceVidEl || (danceVidEl = document.getElementById("danceVid"));
+  let k = opts.length ? opts[Math.floor(Math.random() * opts.length)] : "";
+  if(opts.length > 1) while(k === danceSegKind && k !== "vid") k = opts[Math.floor(Math.random() * opts.length)];
+  danceSegKind = k; danceSeg = now;
+  if(k === "vid"){
+    let src; do{ src = danceVids[Math.floor(Math.random() * danceVids.length)]; }while(danceVids.length > 1 && vid.getAttribute("src") === src);
+    vid.src = src; vid.muted = true; vid.play().catch(()=>{}); vid.classList.add("on"); danceImg.classList.remove("on"); danceImgs = [];
+  } else {
+    try{ vid.pause(); }catch(e){} vid.classList.remove("on");
+    danceImgs = k === "one" ? danceSets[0] : k === "group" ? danceSets[1] : []; danceIdx = 0;
+  }
+}
+function hookSongAnalyser(a){
+  try{
+    if(!playCtx) playCtx = new AudioContext();
+    const src = playCtx.createMediaElementSource(a);
+    songAnalyser = playCtx.createAnalyser(); songAnalyser.fftSize = 512;
+    src.connect(songAnalyser); songAnalyser.connect(playCtx.destination);
+  }catch(e){ songAnalyser = null; }
+}
+function danceFrame(now){
+  const svg = document.querySelector("#face svg");
+  const sf = document.getElementById("singFace");
+  if(!songPlaying()){ sf.classList.remove("on"); lastLaLa = 0; svg.style.transform = ""; danceImg.classList.remove("on"); if(danceVidEl && danceSegKind){ try{ danceVidEl.pause(); }catch(e){} danceVidEl.classList.remove("on"); danceSegKind = ""; } danceSeg = 0; return false; }
+  if(!danceSeg || now - danceSeg > 15000) nextDanceSeg(now);
+  let lvl = 0.4 + 0.3 * Math.abs(Math.sin(now / 250));
+  if(songAnalyser){
+    const a = new Uint8Array(songAnalyser.fftSize); songAnalyser.getByteTimeDomainData(a);
+    let m = 0; for(const v of a) m = Math.max(m, Math.abs(v - 128)); lvl = Math.min(1, m / 70);
+  }
+  beatAvg = beatAvg * 0.95 + lvl * 0.05;
+  // little singing face in the corner: mouth opens with the music
+  sf.classList.add("on"); sf.querySelector(".m").style.height = (6 + lvl * 34) + "px";
+  sf.style.transform = `rotate(${Math.sin(now / 300) * 10}deg)`;
+  if(!lastLaLa) lastLaLa = now;
+  if(now - lastLaLa > 40000 && isLive() && liveReady && !responding && !livePlaying()){ lastLaLa = now; singUntil = Date.now() + 7000;
+    liveSendText("[הודעת מערכת – לא מהאדם] השיר '" + singName + "' מתנגן. הצטרף לשיר בשמחה: 2-5 מילים קצרות שמתאימות לנושא של השיר (למשל בשיר על בוקר: 'איזה בוקר משמח!', בשיר שמחה: 'איך אני שמח!', או 'לה לה לה!'). אל תשאל שאלות ואל תפנה לאנשים. בעברית בלבד."); }
+  const beat = lvl > beatAvg * 1.35 && now - lastBeat > 280;
+  if(beat) lastBeat = now;
+  if(danceSegKind === "vid"){ /* video plays by itself */ }
+  else if(danceImgs.length){
+    danceImg.classList.add("on");
+    if(beat || now - lastBeat > 700){ danceIdx = (danceIdx + 1) % danceImgs.length; danceImg.src = danceImgs[danceIdx]; if(!beat) lastBeat = now; }
+  } else {
+    const t = now / 1000, bounce = (now - lastBeat < 150) ? -18 : 0;
+    svg.style.transform = `translateY(${Math.sin(t * 6) * 14 + bounce}px) rotate(${Math.sin(t * 3) * 8}deg)`;
+  }
+  if(now - lastNote > 600){ lastNote = now;
+    const n = document.createElement("div"); n.className = "note"; n.textContent = ["♪","♫","🎵","🎶"][Math.floor(Math.random()*4)];
+    n.style.left = (5 + Math.random() * 90) + "%"; notes.appendChild(n); setTimeout(() => n.remove(), 3100); }
+  // happy eyes and a big smile
+  mouth.setAttribute("d", `M140 210 Q200 ${250 + lvl * 25} 260 210 Q200 225 140 210`); mouth.setAttribute("fill", "#5a1a2a");
+  return true;
+}
+
+// ---------- buttons ----------
+function addLog(cls, text, noSave){
+  const d = document.createElement("div"); d.className = cls; d.textContent = text;
+  log.appendChild(d); log.scrollTop = log.scrollHeight;
+  if(noSave) return;
+  try{
+    const all = JSON.parse(localStorage.getItem("convlog") || "[]");
+    all.push({d: new Date().toLocaleDateString("he-IL"), t: new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"}), c: cls, x: text});
+    localStorage.setItem("convlog", JSON.stringify(all.slice(-600)));
+  }catch(e){}
+}
+function loadSavedLog(){        // show earlier conversations after the app was closed
+  try{
+    const all = JSON.parse(localStorage.getItem("convlog") || "[]").slice(-200);
+    let lastDay = "";
+    for(const r of all){
+      if(r.d !== lastDay){ lastDay = r.d; const h = document.createElement("div"); h.style.cssText = "text-align:center;color:#888;margin:10px 0;font-size:15px"; h.textContent = "— " + r.d + " —"; log.appendChild(h); }
+      addLog(r.c, r.t + "  " + r.x, true);
+    }
+  }catch(e){}
+}
+function clearSavedLog(){ if(askPin() && confirm("למחוק את כל היסטוריית השיחות?")){ localStorage.removeItem("convlog"); log.innerHTML = ""; } }
+let appReady = false, wantStart = "";
+function notReady(kind){
+  if(appReady) return false;
+  wantStart = kind; status("⏳ רגע, אני מתכונן... אתחיל לבד ברגע שאהיה מוכן");
+  try{ setCaption("⏳ רגע, אני מתכונן... עוד כמה שניות ואתחיל לבד"); }catch(e){}
+  return true;
+}
+function toggleTalk(greeting){
+  if(!talking && notReady("talk")) return;
+  if(!curKey()){ alert("קודם צריך להדביק מפתח וללחוץ 'שמור הגדרות'"); settingsBox.style.display = "block"; return; }
+  talking = !talking;
+  talkBtn.textContent = talking ? "⏹ עצור שיחה" : "🎤 התחל שיחה";
+  if(talking){
+    if(audioCtx) audioCtx.resume(); else ensureMic(); calib = []; lastActivity = Date.now();
+    if(!playCtx) playCtx = new AudioContext(); playCtx.resume();   // unlock the speaker (phones need a button press)
+    liveFailed = false; liveRetries = 0;
+    faceMode(true);      // show the robot face
+    if(isLive()) liveConnect(typeof greeting === "string" ? greeting : undefined); else status("🎧 מקשיב... (דבר רגיל, ובסוף עצור לשנייה)");
+  }
+  else { speechSynthesis.cancel(); recording = false; liveClose(); status("עצרתי"); }
+}
+function resetAll(){
+  if(confirm("בטוח? זה ימחק את כל בני המשפחה וכל מה שהרובוט זוכר")){ localStorage.removeItem("people5"); people=[]; current=null; savePeople(); alert("נמחק"); }
+}
+speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => {};
+function explain(e){
+  if(e.name === "NotReadableError") return "תפוס/ה בתוכנה או בחלון אחר. סגור את כל החלונות והפעל מחדש את המחשב.";
+  if(e.name === "NotAllowedError") return "לא קיבלתי אישור. לחץ על סמל המצלמה ליד הכתובת למעלה ובחר 'אפשר'.";
+  if(e.name === "NotFoundError") return "לא נמצא/ה במחשב.";
+  return e.name + " " + e.message;
+}
+start().catch(e => { tech("שגיאה בהפעלה: " + e.message);
+  const m = e.message || "";
+  status("❌ בעיה בהפעלה – " + (m.startsWith("המצלמה") || m.startsWith("המיקרופון") || m.startsWith("האוזניים") ? m : "לא הצלחתי לטעון את זיהוי הפנים. בדוק חיבור לאינטרנט. (" + m + ")"));
+  document.getElementById("status").style.color = "#c53030";
+});
+</script>
+</body>
+</html>
