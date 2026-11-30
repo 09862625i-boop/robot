@@ -31,7 +31,12 @@ if(!window.speechSynthesis){
   #face{display:none;position:fixed;inset:0;background:radial-gradient(circle at 50% 40%,#1e3a5f,#0b1626);z-index:90;
     align-items:center;justify-content:center;flex-direction:column}
   #face.on{display:flex}
-  #face svg{width:min(92vw,92vh);height:auto}
+  #face svg{width:min(92vw,92vh);height:auto;transition:transform .08s}
+  #danceImg{display:none;position:fixed;inset:0;width:100%;height:100%;object-fit:contain;z-index:89;background:#0b1626}
+  #danceImg.on{display:block}
+  #notes{position:fixed;inset:0;pointer-events:none;z-index:90;overflow:hidden}
+  .note{position:absolute;bottom:-40px;font-size:34px;color:#ffd54a;animation:fly 3s linear forwards}
+  @keyframes fly{to{transform:translateY(-110vh) rotate(25deg);opacity:0}}
   #faceExit{position:fixed;top:10px;right:10px;z-index:91;background:#ffffff22;font-size:18px;padding:10px 16px}
   #faceTalk{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:91;font-size:24px;padding:16px 34px;border-radius:40px;background:#2f855a;box-shadow:0 4px 14px #0006}
   #faceTalk.on{background:#c53030}
@@ -63,6 +68,8 @@ if(!window.speechSynthesis){
     <ellipse cx="95" cy="200" rx="22" ry="12" fill="#ff7a9a55"/><ellipse cx="305" cy="200" rx="22" ry="12" fill="#ff7a9a55"/>
     <path id="mouth" d="M150 220 Q200 250 250 220" stroke="#fff" stroke-width="10" fill="#ffffff00" stroke-linecap="round"/>
   </svg>
+  <img id="danceImg" alt="">
+  <div id="notes"></div>
   <div id="faceStatus"></div>
   <div id="caption" onclick="event.stopPropagation()"></div>
   <button id="faceTalk" onclick="event.stopPropagation(); meetingOn ? stopMeeting() : toggleTalk()">🎤 התחל שיחה</button>
@@ -86,7 +93,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 28</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 30</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -355,7 +362,10 @@ function startAudio(stream){
     let sum = 0; for(let i=0;i<d.length;i++) sum += d[i]*d[i];
     const rms = Math.sqrt(sum/d.length), now = performance.now();
     if(meetingOn){ meetPush(d, audioCtx.sampleRate); micLevel = Math.max(micLevel * 0.8, rms); return; }
-    if(songPlaying()) return;
+    if(songPlaying()){
+      if(rms > songBase * 2.5 && rms > 0.03){ songAudio.volume = 0.25; clearTimeout(duckT); duckT = setTimeout(() => { if(songAudio) songAudio.volume = songVol; }, 2500); }
+      else songBase = songBase * 0.98 + rms * 0.02;
+    }
     if(sleeping) return;
     if(isLive()){
       if(talking && liveReady && !livePlaying() && !responding){
@@ -733,7 +743,8 @@ function liveConnect(greeting){
       ...(liveTools && songsCache.length ? { tools:[{ functionDeclarations:[
         { name:"play_song", description:"מנגן שיר מספריית השירים של המשפחה. השתמש כשמבקשים לשמוע / לנגן שיר.",
           parameters:{ type:"OBJECT", properties:{ query:{ type:"STRING", description:"שם השיר, הזמר או הקטגוריה שביקשו (למשל: חנוכה, שמח, אברהם פריד)" } }, required:["query"] } },
-        { name:"stop_song", description:"עוצר את השיר שמתנגן." } ] }] } : {}),
+        { name:"stop_song", description:"עוצר את השיר שמתנגן. השתמש כשמבקשים לעצור/להפסיק/די/שקט." },
+        { name:"volume_song", description:"משנה את עוצמת השיר.", parameters:{ type:"OBJECT", properties:{ direction:{ type:"STRING", description:"up להגביר, down להנמיך" } }, required:["direction"] } } ] }] } : {}),
       ...(liveFastVad ? { realtimeInputConfig:{ automaticActivityDetection:{
           endOfSpeechSensitivity:"END_SENSITIVITY_HIGH",
           prefixPaddingMs:200, silenceDurationMs:600 } } } : {})
@@ -1049,6 +1060,7 @@ function drawFace(){
   const o = mouthOpen * 45;
   mouth.setAttribute("d", o > 3 ? `M150 215 Q200 ${235 + o} 250 215 Q200 ${215 + o*0.3} 150 215` : "M150 220 Q200 250 250 220");
   mouth.setAttribute("fill", o > 3 ? "#5a1a2a" : "#ffffff00");
+  danceFrame(now);
   faceTalk.textContent = meetingOn ? "⏹ סיים פגישה" : (talking ? "⏹ עצור שיחה" : "🎤 התחל שיחה"); faceTalk.classList.toggle("on", talking || meetingOn);
   if(meetingOn){ const mm = Math.floor((now - meetStart)/60000), ss = Math.floor((now - meetStart)/1000) % 60;
     faceStatus.textContent = "🔴 פגישה מוקלטת " + mm + ":" + String(ss).padStart(2,"0") + "  " + "▮".repeat(Math.min(10, Math.round(micLevel*200))); return; }
@@ -1358,7 +1370,7 @@ async function postMail(subject, body){
 // =====================================================================
 //  SONG LIBRARY – your own song files, by category; the robot plays them on request
 // =====================================================================
-let songsCache = [], songAudio = null, pendingSong = null, liveTools = true;
+let songsCache = [], songAudio = null, pendingSong = null, liveTools = true, songBase = 0.01, duckT = null, songVol = 1;
 const songPlaying = () => songAudio && !songAudio.paused;
 function songsDB(){ return new Promise((res, rej) => { const r = indexedDB.open("robotSongs", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("songs", {keyPath:"id", autoIncrement:true});
@@ -1377,6 +1389,7 @@ async function addSongs(inp){
       tx.objectStore("songs").add({name: f.name.replace(/\.[^.]+$/, ""), cat, blob: f}); tx.oncomplete = res; tx.onerror = res; });
   }
   await loadSongs(); renderSongs(); alert("✔ נוספו " + files.length + " שירים לקטגוריה: " + cat);
+  if(talking && isLive()) liveRestart();   // let the robot know about the new songs
 }
 async function deleteSong(id){
   if(!confirm("למחוק את השיר?")) return;
@@ -1415,7 +1428,8 @@ async function playSong(sg){
     const rec = await new Promise(res => { const r = db.transaction("songs").objectStore("songs").get(sg.id); r.onsuccess = () => res(r.result); });
     if(!rec) return;
     stopSong();
-    songAudio = new Audio(URL.createObjectURL(rec.blob)); songAudio.play();
+    songAudio = new Audio(URL.createObjectURL(rec.blob)); songAudio.volume = songVol; hookSongAnalyser(songAudio); try{ playCtx.resume(); }catch(e){} songAudio.play(); songBase = 0.01; faceMode(true);
+    if(talking && liveReady) liveNote("עכשיו מתנגן השיר '" + rec.name + "'. בזמן השיר שתוק לגמרי ואל תגיב למוזיקה או לשירה. רק אם מישהו מבקש לעצור / להפסיק / להנמיך / להגביר / שיר אחר – בצע מיד עם הכלי המתאים (stop_song / volume_song / play_song) ואמור רק מילה או שתיים.");
     setCaption("🎵 " + rec.name + "\n(לגעת במסך כדי לעצור)");
     songAudio.onended = () => { setCaption(""); lastActivity = Date.now(); };
     lastActivity = Date.now();
@@ -1431,12 +1445,61 @@ function handleToolCall(tc){
       if(sg){ pendingSong = sg; result = "מנגן עכשיו: " + sg.name + " (" + sg.cat + ")"; setTimeout(() => { if(pendingSong === sg){ pendingSong = null; playSong(sg); } }, 5000); }
       else result = "אין שירים בספרייה";
     } else if(fc.name === "stop_song"){ stopSong(); result = "השיר נעצר"; }
+    else if(fc.name === "volume_song"){
+      songVol = (fc.args && /down|הנמ/.test(fc.args.direction)) ? Math.max(0.15, songVol - 0.3) : Math.min(1, songVol + 0.3);
+      if(songAudio) songAudio.volume = songVol; result = "עוצמה " + Math.round(songVol * 100) + "%";
+    }
     responses.push({id: fc.id, name: fc.name, response: {result}});
     tech("כלי: " + fc.name + " → " + result);
   }
   if(ws && ws.readyState === 1) ws.send(JSON.stringify({toolResponse:{functionResponses: responses}}));
 }
 loadSongs();
+
+
+// =====================================================================
+//  DANCING while a song plays – the robot face dances to the beat,
+//  or (if dance/1.jpg ... dance/8.jpg were uploaded to GitHub) dancing pictures switch on the beat
+// =====================================================================
+let songAnalyser = null, danceImgs = [], danceIdx = 0, lastBeat = 0, beatAvg = 0, lastNote = 0;
+(function loadDanceImgs(){
+  for(let i = 1; i <= 8; i++){
+    const im = new Image(); im.onload = () => { danceImgs.push(im.src); danceImgs.sort(); }; im.src = "dance/" + i + ".jpg";
+  }
+})();
+function hookSongAnalyser(a){
+  try{
+    if(!playCtx) playCtx = new AudioContext();
+    const src = playCtx.createMediaElementSource(a);
+    songAnalyser = playCtx.createAnalyser(); songAnalyser.fftSize = 512;
+    src.connect(songAnalyser); songAnalyser.connect(playCtx.destination);
+  }catch(e){ songAnalyser = null; }
+}
+function danceFrame(now){
+  const svg = document.querySelector("#face svg");
+  if(!songPlaying()){ svg.style.transform = ""; danceImg.classList.remove("on"); return false; }
+  let lvl = 0.4 + 0.3 * Math.abs(Math.sin(now / 250));
+  if(songAnalyser){
+    const a = new Uint8Array(songAnalyser.fftSize); songAnalyser.getByteTimeDomainData(a);
+    let m = 0; for(const v of a) m = Math.max(m, Math.abs(v - 128)); lvl = Math.min(1, m / 70);
+  }
+  beatAvg = beatAvg * 0.95 + lvl * 0.05;
+  const beat = lvl > beatAvg * 1.35 && now - lastBeat > 280;
+  if(beat) lastBeat = now;
+  if(danceImgs.length){
+    danceImg.classList.add("on");
+    if(beat || now - lastBeat > 700){ danceIdx = (danceIdx + 1) % danceImgs.length; danceImg.src = danceImgs[danceIdx]; if(!beat) lastBeat = now; }
+  } else {
+    const t = now / 1000, bounce = (now - lastBeat < 150) ? -18 : 0;
+    svg.style.transform = `translateY(${Math.sin(t * 6) * 14 + bounce}px) rotate(${Math.sin(t * 3) * 8}deg)`;
+  }
+  if(now - lastNote > 600){ lastNote = now;
+    const n = document.createElement("div"); n.className = "note"; n.textContent = ["♪","♫","🎵","🎶"][Math.floor(Math.random()*4)];
+    n.style.left = (5 + Math.random() * 90) + "%"; notes.appendChild(n); setTimeout(() => n.remove(), 3100); }
+  // happy eyes and a big smile
+  mouth.setAttribute("d", `M140 210 Q200 ${250 + lvl * 25} 260 210 Q200 225 140 210`); mouth.setAttribute("fill", "#5a1a2a");
+  return true;
+}
 
 // ---------- buttons ----------
 function addLog(cls, text, noSave){
