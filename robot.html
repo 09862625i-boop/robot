@@ -36,6 +36,11 @@ if(!window.speechSynthesis){
   #danceImg.on{display:block}
   #danceVid{display:none;position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:89;background:#0b1626}
   #danceVid.on{display:block}
+  #singFace{display:none;position:fixed;right:12px;bottom:12px;width:110px;height:110px;border-radius:50%;background:#2a6bd6;border:4px solid #fff;z-index:95;box-shadow:0 4px 14px #0008}
+  #singFace.on{display:block}
+  #singFace .e{position:absolute;top:30px;width:18px;height:18px;border-radius:50%;background:#fff}
+  #singFace .e::after{content:"";position:absolute;left:5px;top:5px;width:8px;height:8px;border-radius:50%;background:#123}
+  #singFace .m{position:absolute;left:30px;width:50px;top:62px;height:8px;background:#5a1a2a;border-radius:0 0 25px 25px;transition:height .08s}
   #notes{position:fixed;inset:0;pointer-events:none;z-index:90;overflow:hidden}
   .note{position:absolute;bottom:-40px;font-size:34px;color:#ffd54a;animation:fly 3s linear forwards}
   @keyframes fly{to{transform:translateY(-110vh) rotate(25deg);opacity:0}}
@@ -71,6 +76,7 @@ if(!window.speechSynthesis){
     <path id="mouth" d="M150 220 Q200 250 250 220" stroke="#fff" stroke-width="10" fill="#ffffff00" stroke-linecap="round"/>
   </svg>
   <img id="danceImg" alt="">
+  <div id="singFace"><div class="e" style="left:24px"></div><div class="e" style="right:24px"></div><div class="m"></div></div>
   <video id="danceVid" muted playsinline preload="none"></video>
   <div id="notes"></div>
   <div id="faceStatus"></div>
@@ -96,7 +102,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 36</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 37</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -1220,8 +1226,8 @@ setTimeout(mailCheck, 20000);
 setInterval(mailCheck, 5 * 60000);
 
 // ---------- bug report for Claude ----------
-const techLog = [];
-function tech(msg){ techLog.push(new Date().toLocaleTimeString("he-IL") + " " + msg); if(techLog.length > 150) techLog.shift(); }
+let techLog = []; try{ techLog = JSON.parse(localStorage.getItem("techlog") || "[]"); }catch(e){}
+function tech(msg){ techLog.push(new Date().toLocaleTimeString("he-IL") + " " + msg); if(techLog.length > 150) techLog.shift(); try{ localStorage.setItem("techlog", JSON.stringify(techLog)); }catch(e){} }
 window.addEventListener("error", e => tech("שגיאה: " + e.message + " (" + (e.lineno||"") + ")"));
 window.addEventListener("unhandledrejection", e => tech("שגיאה: " + (e.reason && e.reason.message || e.reason)));
 async function copyReport(){
@@ -1483,7 +1489,7 @@ loadSongs();
 //  or (if dance/1.jpg ... dance/8.jpg were uploaded to GitHub) dancing pictures switch on the beat
 // =====================================================================
 let songAnalyser = null, danceImgs = [], danceSets = [[], []], danceIdx = 0, lastBeat = 0, beatAvg = 0, lastNote = 0;
-let danceVids = [], danceSeg = 0, danceSegKind = "", danceVidEl = null;
+let lastLaLa = 0, danceVids = [], danceSeg = 0, danceSegKind = "", danceVidEl = null;
 (function loadDanceImgs(){
   for(let i = 1; i <= 12; i++){     // 1-6 = one dancer, 7-12 = a group
     const im = new Image(); im.onload = () => { danceSets[i <= 6 ? 0 : 1].push(im.src); }; im.src = "dance/" + i + ".jpg";
@@ -1518,7 +1524,8 @@ function hookSongAnalyser(a){
 }
 function danceFrame(now){
   const svg = document.querySelector("#face svg");
-  if(!songPlaying()){ svg.style.transform = ""; danceImg.classList.remove("on"); if(danceVidEl && danceSegKind){ try{ danceVidEl.pause(); }catch(e){} danceVidEl.classList.remove("on"); danceSegKind = ""; } danceSeg = 0; return false; }
+  const sf = document.getElementById("singFace");
+  if(!songPlaying()){ sf.classList.remove("on"); lastLaLa = 0; svg.style.transform = ""; danceImg.classList.remove("on"); if(danceVidEl && danceSegKind){ try{ danceVidEl.pause(); }catch(e){} danceVidEl.classList.remove("on"); danceSegKind = ""; } danceSeg = 0; return false; }
   if(!danceSeg || now - danceSeg > 15000) nextDanceSeg(now);
   let lvl = 0.4 + 0.3 * Math.abs(Math.sin(now / 250));
   if(songAnalyser){
@@ -1526,6 +1533,12 @@ function danceFrame(now){
     let m = 0; for(const v of a) m = Math.max(m, Math.abs(v - 128)); lvl = Math.min(1, m / 70);
   }
   beatAvg = beatAvg * 0.95 + lvl * 0.05;
+  // little singing face in the corner: mouth opens with the music
+  sf.classList.add("on"); sf.querySelector(".m").style.height = (6 + lvl * 34) + "px";
+  sf.style.transform = `rotate(${Math.sin(now / 300) * 10}deg)`;
+  if(!lastLaLa) lastLaLa = now;
+  if(now - lastLaLa > 35000 && isLive() && liveReady && !responding && !livePlaying()){ lastLaLa = now;
+    liveSendText("[הודעת מערכת – לא מהאדם] השיר מתנגן. תשיר בשמחה רק 2-4 מילים קצרות, כמו 'לה לה לה!' או 'יאללה, כולם רוקדים!'. בעברית בלבד, בלי שום דבר נוסף."); }
   const beat = lvl > beatAvg * 1.35 && now - lastBeat > 280;
   if(beat) lastBeat = now;
   if(danceSegKind === "vid"){ /* video plays by itself */ }
