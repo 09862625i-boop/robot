@@ -113,7 +113,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 63</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 64</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -412,29 +412,34 @@ function phoneAction(kind, a){
   const c = RobiPhone.findContact(a.to || "");
   if(!c) return "לא מצאתי באנשי הקשר את " + a.to + ". שאל פעם אחת למספר הטלפון, ואז קרא שוב לכלי עם המספר.";
   const [name, num] = c.split("|");
-  const key = kind + "|" + num + "|" + (a.text || "");
   const what = kind === "call_contact" ? "להתקשר ל" + name : (kind === "send_sms" ? "לשלוח SMS ל" : "לשלוח בוואטסאפ ל") + name + ": \"" + a.text + "\"";
-  // first time (or not confirmed): only ask. Do it only when asked again within a minute, after a yes.
-  if(!a.confirmed || !lastPhoneAsk || lastPhoneAsk.key !== key || Date.now() - lastPhoneAsk.at > 60000){
-    lastPhoneAsk = {key, at: Date.now()};
-    return "עוד לא בוצע. שאל את האדם: '" + what + "?' וחכה. רק אם אמר כן – קרא שוב לאותו כלי עם אותם פרטים ו-confirmed=true.";
-  }
-  lastPhoneAsk = null;
-  tech("פעולה בטלפון: " + what);
-  addLog("bot", "📱 " + what);
-  if(kind === "send_whatsapp"){
-    const w = RobiPhone.whatsappSend ? RobiPhone.whatsappSend(num, a.text || "") : RobiPhone.whatsapp(num, a.text || "");
-    if(w === "sent"){
+  // the robot never does it by itself: it waits until the PERSON says "כן" (checked here, not by the AI)
+  pendingPhone = {kind, num, name, text: a.text || "", what, at: Date.now()};
+  setCaption("❓ " + what + "?\nלאישור אמור או כתוב: כן");
+  return "עוד לא בוצע. שאל את האדם רק: '" + what + "?' ושתוק. המערכת עצמה תבצע כשהאדם יגיד כן, ותודיע לך. אל תגיד שנשלח/חויג עד שתקבל הודעת מערכת.";
+}
+let pendingPhone = null;
+// called with everything the person says or types
+function checkPhoneConfirm(said){
+  if(!pendingPhone || !said) return false;
+  if(Date.now() - pendingPhone.at > 90000){ pendingPhone = null; return false; }
+  const t = said.trim();
+  if(/^(לא|אל ת|בטל|עזוב|תבטל)/.test(t)){ pendingPhone = null; setCaption(""); if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] הפעולה בוטלה. אמור 'בסדר, ביטלתי'."); return true; }
+  if(!/^(כן|כן כן|שלח|תשלח|נכון|יאללה|בטח|אישור|תתקשר|חייג|בסדר|אוקי|ok)/i.test(t)) return false;
+  const p = pendingPhone; pendingPhone = null; setCaption("");
+  tech("פעולה בטלפון (אושרה): " + p.what); addLog("bot", "📱 " + p.what);
+  const tell = m => { if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] " + m); };
+  if(p.kind === "call_contact"){ const r = RobiPhone.call(p.num); tell(r === "ok" ? "מחייג עכשיו. אמור רק 'מחייג'." : "החיוג לא הצליח: " + r); }
+  else if(p.kind === "send_sms"){ const r = RobiPhone.sms(p.num, p.text); tell(r === "ok" ? "ה-SMS נשלח. אמור 'נשלח'." : "ה-SMS לא נשלח: " + r); }
+  else {
+    const w = RobiPhone.whatsappSend ? RobiPhone.whatsappSend(p.num, p.text) : RobiPhone.whatsapp(p.num, p.text);
+    if(w === "sent"){ tell("מנסה לשלוח בוואטסאפ. אמור רק 'רגע, שולח'.");
       setTimeout(() => { try{ const inf = RobiPhone.handsInfo(); tech("וואטסאפ: " + inf);
-        if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] " + (/לחצתי על שלח/.test(inf) ? "ההודעה בוואטסאפ נשלחה. אמור 'נשלח' בקצרה." : "לא הצלחתי ללחוץ על 'שלח' בוואטסאפ. אמור לאדם שההודעה מוכנה בוואטסאפ ושילחץ 'שלח' בעצמו.")); }catch(e){} }, 13000);
-      return "מנסה לשלוח בוואטסאפ. אמור רק 'רגע, שולח'. אל תגיד שנשלח עד שתקבל אישור.";
-    }
-    if(w === "opened" || w === "ok") return "וואטסאפ נפתח עם ההודעה. אמור לאדם ללחוץ על 'שלח'.";
-    return "לא הצליח: " + w;
+        tell(/לחצתי על שלח/.test(inf) ? "ההודעה בוואטסאפ נשלחה. אמור 'נשלח' בקצרה." : "לא הצלחתי ללחוץ על 'שלח' בוואטסאפ. אמור לאדם שההודעה מוכנה בוואטסאפ ושילחץ 'שלח' בעצמו."); }catch(e){} }, 13000); }
+    else if(w === "opened" || w === "ok") tell("וואטסאפ נפתח עם ההודעה. אמור לאדם ללחוץ על 'שלח'.");
+    else tell("וואטסאפ לא נפתח: " + w);
   }
-  const r = kind === "call_contact" ? RobiPhone.call(num) : RobiPhone.sms(num, a.text || "");
-  if(r !== "ok") return "לא הצליח: " + r;
-  return kind === "call_contact" ? "מחייג עכשיו. אמור רק 'מחייג'." : "ההודעה נשלחה. אמור 'נשלח'.";
+  return true;
 }
 // ---- reminders (saved in the phone's alarm, so they ring even when the robot is closed) ----
 function getReminders(){ try{ return JSON.parse(localStorage.getItem("reminders") || "[]").filter(r => r.when > Date.now() - 60000); }catch(e){ return []; } }
@@ -870,7 +875,7 @@ function sayAny(text){
 function liveSystemPrompt(){
   return systemPrompt().split("ההודעה האחרונה היא הקלטה קולית")[0] +
     "\nאתה מדבר בקול. דבר תמיד ורק בעברית ישראלית טבעית, בחום. אל תקריא סימנים או סוגריים." +
-    songsPrompt() +
+    songsPrompt() + PHONE_RULE +
     "\nכששואלים אותך שאלת ידע, תרגום, מתמטיקה, אלגברה או אנגלית – ענה קודם כל תשובה מדויקת וישירה (למשל: 'חתול באנגלית זה cat'), ורק אחר כך הסבר קצר אם צריך. בתרגיל – תן את התשובה ואת הדרך בקצרה. מילים באנגלית תגיד באנגלית, במבטא נכון." +
     "\nאיך לדבר – כמו בן אדם אמיתי, לא כמו רובוט:" +
     " דבר עם רגש ואינטונציה חיה: התלהב כשמשהו משמח, הנמך את הקול כשמשהו סודי או מרגש, שנה קצב – לפעמים לאט ולפעמים מהר." +
@@ -912,12 +917,12 @@ function liveConnect(greeting){
           parameters:{ type:"OBJECT", properties:{ name:{ type:"STRING", description:"שם האפליקציה כפי שאמרו (למשל: ג'וזיק, Jusic, זינג)" } }, required:["name"] } },
         { name:"set_reminder", description:"קובע תזכורת שתצלצל בטלפון בזמן מסוים, גם אם רובי סגור. השתמש כשאומרים 'תזכיר לי...'. חשב את התאריך והשעה לפי התאריך והשעה של היום שקיבלת.",
           parameters:{ type:"OBJECT", properties:{ when:{ type:"STRING", description:"תאריך ושעה מקומיים בפורמט YYYY-MM-DDTHH:MM (למשל 2026-12-01T17:00)" }, text:{ type:"STRING", description:"על מה להזכיר, בעברית" } }, required:["when","text"] } },
-        { name:"call_contact", description:"מתקשר לאיש קשר או למספר. תמיד שאל קודם 'להתקשר ל...?' וקרא לכלי רק אחרי שהאדם אמר כן, עם confirmed=true.",
-          parameters:{ type:"OBJECT", properties:{ to:{ type:"STRING", description:"שם איש הקשר או מספר" }, confirmed:{ type:"BOOLEAN", description:"true רק אחרי שהאדם אישר במפורש" } }, required:["to","confirmed"] } },
-        { name:"send_sms", description:"שולח הודעת SMS. תמיד הקרא קודם למי ומה תשלח ושאל 'לשלוח?', וקרא לכלי רק אחרי שאמרו כן, עם confirmed=true.",
-          parameters:{ type:"OBJECT", properties:{ to:{ type:"STRING" }, text:{ type:"STRING" }, confirmed:{ type:"BOOLEAN" } }, required:["to","text","confirmed"] } },
-        { name:"send_whatsapp", description:"פותח וואטסאפ עם הודעה מוכנה לאיש קשר (האדם לוחץ 'שלח' בעצמו). שאל קודם ואשר עם confirmed=true.",
-          parameters:{ type:"OBJECT", properties:{ to:{ type:"STRING" }, text:{ type:"STRING" }, confirmed:{ type:"BOOLEAN" } }, required:["to","text","confirmed"] } },
+        { name:"call_contact", description:"מתקשר לאיש קשר או למספר. קרא לכלי מיד כשמבקשים – המערכת תשאל את האדם ותבצע רק אחרי שיאשר.",
+          parameters:{ type:"OBJECT", properties:{ to:{ type:"STRING", description:"בדיוק המילים שהאדם אמר (למשל: אשתי, אמא, משה) – המערכת תמצא לבד באנשי הקשר" }, confirmed:{ type:"BOOLEAN", description:"true רק אחרי שהאדם אישר במפורש" } }, required:["to","confirmed"] } },
+        { name:"send_sms", description:"שולח הודעת SMS. קרא לכלי מיד כשמבקשים – המערכת תשאל את האדם ותשלח רק אחרי שיאשר.",
+          parameters:{ type:"OBJECT", properties:{ to:{ type:"STRING", description:"בדיוק המילים שהאדם אמר (למשל: אשתי, אמא) – המערכת תמצא לבד באנשי הקשר" }, text:{ type:"STRING" }, confirmed:{ type:"BOOLEAN" } }, required:["to","text"] } },
+        { name:"send_whatsapp", description:"פותח וואטסאפ עם הודעה מוכנה לאיש קשר (האדם לוחץ 'שלח' בעצמו). קרא לכלי מיד – המערכת תשאל ותשלח רק אחרי אישור. לעולם אל תגיד 'נשלח' בלי הודעת מערכת שאומרת שנשלח.",
+          parameters:{ type:"OBJECT", properties:{ to:{ type:"STRING", description:"בדיוק המילים שהאדם אמר (למשל: אשתי, אמא) – המערכת תמצא לבד באנשי הקשר" }, text:{ type:"STRING" }, confirmed:{ type:"BOOLEAN" } }, required:["to","text"] } },
         { name:"play_in_app", description:"מבקש מאפליקציית מוזיקה בטלפון (ג'וזיק, זינג וכו') לנגן שיר מסוים. השתמש כשאומרים 'תנגן מג'וזיק ...'.",
           parameters:{ type:"OBJECT", properties:{ app:{ type:"STRING" }, query:{ type:"STRING", description:"שם השיר/הזמר" } }, required:["app","query"] } },
         { name:"open_bluetooth", description:"מדליק בלוטות' (או פותח את המסך שלו)." },
@@ -1053,7 +1058,7 @@ function liveTurnDone(){
   if(!said && !answer) return;
   const p = current;
   if(bedtimeMode && answer.length > 200){ bedtimeMode = false; setTimeout(()=>{ if(Date.now() - lastActivity > 12000) goSleep(); }, 20000); }
-  if(said){ addLog("me", (p ? p.name : "?") + ": " + (/[א-ת]/.test(said) ? said : "(דיבור שלא נקלט בבירור)")); lastActivity = Date.now(); }
+  if(said){ addLog("me", (p ? p.name : "?") + ": " + (/[א-ת]/.test(said) ? said : "(דיבור שלא נקלט בבירור)")); lastActivity = Date.now(); checkPhoneConfirm(said); }
   if(answer) addLog("bot", botName() + ": " + answer);
   if(mode === "askingName" && said){
     mode = "naming";                                  // lock: don't ask twice
@@ -1480,6 +1485,7 @@ function sendTyped(){
   if(sleeping) wake(true);
   const t = typeIn.value.trim(); if(!t) return;
   typeIn.value = ""; addLog("me", (current ? current.name : "?") + " (הקלדה): " + t); lastActivity = Date.now();
+  if(checkPhoneConfirm(t)) return;
   setCaption("⏳ ...");
   if(talking && liveReady) liveSendText(t);
   else { pendingTyped = t; if(!talking) toggleTalk(); }
@@ -1694,6 +1700,7 @@ function renderSongs(){
 // singer = the part of the file name before " - " (e.g. "אברהם פריד - בוקר טוב")
 function singerOf(sg){ const m = (sg.name || "").split(/\s[-–]\s|\s*[-–]\s+/); return m.length > 1 ? m[0].trim() : (sg.cat !== "כללי" ? sg.cat : "שונים"); }
 const normHeb = t => (t || "").toLowerCase().replace(/["'`׳״]/g, "").replace(/[^a-z0-9\u0590-\u05ff ]/g, " ").replace(/\s+/g, " ").trim();
+const PHONE_RULE = "\nכשמבקשים להתקשר או לשלוח הודעה למישהו (למשל 'שלח לאשתי', 'תתקשר לאמא') – אל תשאל איך קוראים לו! קרא מיד לכלי עם המילה שהאדם אמר (אשתי / אמא), והמערכת תמצא לבד באנשי הקשר. שאל רק אם המערכת אמרה שלא מצאה.";
 function songsPrompt(){
   if(!songsCache.length) return "\nבטלפון הזה עדיין אין אף שיר בספריית השירים. אם מבקשים שיר – אמור בפשטות שעוד לא הכניסו לך שירים, ושאפשר להוסיף שירים דרך התפריט ☰ ← הוספת שירים. לעולם אל תמציא שמות של שירים ואל תציע שירים שאין לך.";
   const by = {}; songsCache.forEach(s => (by[singerOf(s)] = by[singerOf(s)] || []).push(s.name.replace(/^[^-–]*[-–]\s*/, "")));
@@ -1777,7 +1784,7 @@ function handleToolCall(tc){
             else if(/^כיביתי/.test(inf)) msg = nm + " כבוי עכשיו. אמור את זה במשפט קצר.";
             else if(/^כבר היה/.test(inf)) msg = nm + (on ? " כבר היה דלוק." : " כבר היה כבוי.") + " אמור את זה בקצרה.";
             else msg = "לא הצלחתי (" + nm + "). אמור את זה בקצרה, והצע לעשות את זה ידנית.";
-            if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] " + msg); }catch(e){} }, 5500); }
+            if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] " + msg); }catch(e){} }, what === "hotspot" ? 16000 : 5500); }
         else result = "לא הצליח: " + r; } }
     else if(fc.name === "open_bluetooth"){
       if(window.RobiPhone && RobiPhone.bluetoothOn){ const b = RobiPhone.bluetoothOn(); if(b === "on") setTimeout(() => { try{ tech("בלוטות': " + RobiPhone.handsInfo()); }catch(e){} }, 11000);
