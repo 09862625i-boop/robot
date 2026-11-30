@@ -7,6 +7,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Apply app update (newest robi-app-*.zip, if any)
+        run: |
+          f=$(ls robi-app-*.zip 2>/dev/null | sort -V | tail -1)
+          if [ -n "$f" ]; then echo "using $f"; unzip -o "$f"; fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
