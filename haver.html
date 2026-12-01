@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 74</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 76</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -1531,10 +1531,23 @@ function sendTyped(){
   else { pendingTyped = t; if(!talking) toggleTalk(); }
 }
 function pickFile(){ fileIn.click(); }
+// a file shared to Robi from another app (WhatsApp recording, voice recorder, gallery...)
+window.onSharedFile = function(name, type, b64){
+  try{
+    const bin = atob(b64), u = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i] = bin.charCodeAt(i);
+    const f = new File([u], name || "קובץ", {type: type || "application/octet-stream"});
+    tech("התקבל קובץ בשיתוף: " + f.name + " (" + Math.round(f.size/1024) + "KB)");
+    if(typeof faceMode === "function") try{ faceMode(true); }catch(e){}
+    fileChosen({files:[f], value:""});
+  }catch(e){ tech("קובץ משותף נכשל: " + e.message); }
+};
+window.onSharedText = function(t){ try{ typeIn.value = t; if(!typingMode) toggleTyping(); }catch(e){} };
+// remember the last file's full answer, so later questions about it can be answered
+let lastFileAnswer = "";
 async function fileChosen(inp){
   const f = inp.files[0]; inp.value = ""; if(!f) return;
   if(f.size > 18 * 1024 * 1024){ alert("הקובץ גדול מדי (עד 18MB)"); return; }
-  const q = typeIn.value.trim() || (window.haverMode === "study" ? "אם יש כאן תרגילים או שאלות – ענה על כל אחת בנפרד, לפי הסדר, בדיוק במבנה הזה:\nבשאלה 1: (מה שואלים, בקצרה)\nתכתוב: (התשובה הנכונה)\nלמה: (הסבר קצר ופשוט)\n\nבשאלה 2: ...\nוכן הלאה עד השאלה האחרונה, בלי לדלג על אף שאלה. בסוף כתוב משפט עידוד קצר. אם אין תרגילים – תאר בקצרה מה רואים." : "מה יש כאן? תסכם בקצרה, ותגיד מה אפשר לשפר אם זה רלוונטי.");
+  const q = typeIn.value.trim() || (/^audio|^video/.test(f.type) || /\.(mp3|m4a|wav|ogg|opus|aac|amr|3gp|mp4)$/i.test(f.name) ? "תמלל את ההקלטה במלואה, מילה במילה, בעברית (ואם מדברים בשפה אחרת – תמלל בשפה המקורית ותרגם לעברית). אחרי התמלול כתוב: \"סיכום:\" ובו 3–5 נקודות עיקריות." : null) || (window.haverMode === "study" ? "אם יש כאן תרגילים או שאלות – ענה על כל אחת בנפרד, לפי הסדר, בדיוק במבנה הזה:\nבשאלה 1: (מה שואלים, בקצרה)\nתכתוב: (התשובה הנכונה)\nלמה: (הסבר קצר ופשוט)\n\nבשאלה 2: ...\nוכן הלאה עד השאלה האחרונה, בלי לדלג על אף שאלה. בסוף כתוב משפט עידוד קצר. אם אין תרגילים – תאר בקצרה מה רואים." : "מה יש כאן? תסכם בקצרה, ותגיד מה אפשר לשפר אם זה רלוונטי.");
   typeIn.value = "";
   setCaption("⏳ קורא את " + f.name + "...");
   addLog("me", "📎 " + f.name + " – " + q);
@@ -1552,9 +1565,9 @@ async function fileChosen(inp){
     }
     const ans = await gemini("ענה בעברית, ברור ומסודר. אם מבקשים תמלול – החזר את התמלול המלא. אם מבקשים תרגום – תרגם.",
                              [{role:"user", parts:[part, {text: q}]}]);
-    setCaption(ans); addLog("bot", botName() + ": " + ans);
+    lastFileAnswer = ans; setCaption(ans); addLog("bot", botName() + ": " + ans);
     // say a short version out loud
-    if(talking && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] האדם הראה לך עכשיו " + (/^image/.test(f.type) ? "תמונה" : "קובץ") + ". זו התשובה שהכנת עליו (היא כתובה על המסך): " + ans.slice(0, 3000) + "\nאמור בקול, בקצרה ובטבעיות, את העיקר, ושאל אם יש שאלה על זה. אם ישאלו אחר כך על התמונה – ענה לפי המידע הזה.");
+    if(talking && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] האדם הראה לך עכשיו " + (/^image/.test(f.type) ? "תמונה" : "קובץ") + ". זו התשובה שהכנת עליו (היא כתובה על המסך): " + ans.slice(0, 12000) + "\nאמור בקול, בקצרה ובטבעיות, את העיקר, ושאל אם יש שאלה על זה. אם ישאלו אחר כך על התמונה – ענה לפי המידע הזה.");
   }catch(e){ setCaption("לא הצלחתי לקרוא את הקובץ: " + e.message); }
 }
 function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
@@ -2034,13 +2047,20 @@ if(APP === "haver"){
       #chatHead .nm{font-size:19px;font-weight:bold;line-height:1.1}
       #chatHead .st{font-size:14px;opacity:.9}
       #chatHead .x{margin-right:auto;font-size:22px;background:none;border:0;color:#fff;padding:8px}
-      #voiceChat{position:fixed;left:8px;right:8px;bottom:96px;top:250px;z-index:93;overflow-y:auto;padding:8px;border-radius:14px;
+      #voiceChat{position:fixed;left:8px;right:8px;bottom:86px;top:max(150px, 40vh);z-index:93;overflow-y:auto;padding:8px;border-radius:14px;
         background:#efeae2 radial-gradient(#d9d2c5 1px, transparent 1px) 0 0/18px 18px;box-shadow:0 2px 10px #0006}
       #voiceChat:empty{display:none}
       #voiceChat .b{position:relative;max-width:90%;width:fit-content;margin:4px 0 4px auto;padding:7px 10px 18px;border-radius:10px;border-top-right-radius:2px;font-size:17px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word;background:#fff;color:#111;box-shadow:0 1px 1px #0002;min-width:60px}
       #voiceChat .b .tm{position:absolute;bottom:3px;left:8px;font-size:11px;color:#667781}
       #face.vc{justify-content:flex-start!important;padding-top:44px;box-sizing:border-box}
-      #face.vc #avatarWrap{width:min(38vw,170px);margin-top:10px}
+      #face.vc #avatarWrap{width:min(34vw, 27vh);margin-top:6px}
+      #vcBtn{display:none;position:fixed;left:14px;top:calc(max(150px, 40vh) - 46px);z-index:151;font-size:17px;padding:8px 14px;border-radius:20px;border:0;background:#008069;color:#fff;box-shadow:0 2px 6px #0006}
+      #face.vc #vcBtn{display:block}
+      #face.vcBig #voiceChat{top:54px;z-index:150}
+      #face.vcBig #vcBtn{top:10px}
+      #face.vcBig #avatarWrap,#face.vcBig #faceFileBtns{visibility:hidden}
+      #face.vc #faceFileBtns{top:54px!important;gap:6px!important}
+      #face.vc #faceFileBtns button{font-size:20px!important;padding:6px 9px!important}
       #face.vc #faceFileBtns{bottom:auto!important;top:60px}
       html,body{overflow-x:hidden}
       #face.vc #faceTalk{white-space:nowrap;font-size:20px;padding:12px 26px;bottom:18px}
@@ -2066,6 +2086,9 @@ if(APP === "haver"){
     // voice mode: Robi's answers as WhatsApp bubbles under the picture
     const vc = document.createElement("div"); vc.id = "voiceChat"; vc.onclick = e => e.stopPropagation();
     document.getElementById("face").appendChild(vc);
+    const vbtn = document.createElement("button"); vbtn.id = "vcBtn"; vbtn.textContent = "⤢ פתח";
+    vbtn.onclick = e => { e.stopPropagation(); const f = document.getElementById("face"); f.classList.toggle("vcBig"); vbtn.textContent = f.classList.contains("vcBig") ? "⤡ סגור" : "⤢ פתח"; vc.scrollTop = vc.scrollHeight; };
+    document.getElementById("face").appendChild(vbtn);
     const ch = document.createElement("div"); ch.id = "chatHead"; ch.onclick = e => e.stopPropagation();
     ch.innerHTML = '<img id="chImg" alt=""><div><div class="nm"></div><div class="st">מחובר/ת</div></div><button class="x" title="חזרה לקול">🎤</button>';
     document.body.appendChild(ch);
