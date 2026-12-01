@@ -113,7 +113,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 86</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 87</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -1618,6 +1618,7 @@ async function fileChosen(inp){
     setCaption("⏳ קורא וחושב לעומק... (עד חצי דקה)"); try{ showTypingDots && showTypingDots(); }catch(e){}
     const ans = await geminiSmart("אתה מורה מומחה ובודק מבחנים מדויק מאוד, בכל מקצוע ובכל רמה (כולל אנגלית ברמה אקדמית). ענה בעברית, ברור ומסודר; מילים ומשפטים באנגלית כתוב באנגלית תקינה. כתוב רק באותיות עברית ואנגלית – בלי אותיות בערבית או בשפות אחרות. חשוב לאט ובדוק את עצמך לפני התשובה. אם מבקשים תמלול – החזר את התמלול המלא. אם מבקשים תרגום – תרגם.",
                              [{role:"user", parts:[part, {text: q}]}]);
+    fileBusy = false; try{ hideTypingDots(true); }catch(e){}
     lastFileAnswer = ans; setCaption(ans); addLog("bot", botName() + ": " + ans);
     // say a short version out loud
     if(talking && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] האדם הראה לך עכשיו " + (/^image/.test(f.type) ? "תמונה" : "קובץ") + ". זו התשובה שהכנת עליו (היא כתובה על המסך): " + ans.slice(0, 12000) + "\nאמור בקול, בקצרה ובטבעיות, את העיקר, ושאל אם יש שאלה על זה. אם ישאלו אחר כך על התמונה – ענה לפי המידע הזה.");
@@ -2325,14 +2326,22 @@ ${mem}
     try{ if(navigator.clipboard) navigator.clipboard.writeText(t).catch(()=>{}); ok = true; }catch(e){}
     return ok;
   }
+  function clearSel(){ document.querySelectorAll(".selB").forEach(x => { x.classList.remove("selB"); x.style.boxShadow = x.dataset.sh || ""; }); const t = document.getElementById("selBar"); if(t) t.remove(); }
   function msgMenu(ev){
     const b = ev.target.closest(".b"); if(!b || !b.dataset.txt) return;
-    document.querySelectorAll(".cpyMenu").forEach(x => x.remove());
-    const m = document.createElement("div"); m.className = "cpyMenu";
-    m.style.cssText = "position:fixed;z-index:99999;left:50%;transform:translateX(-50%);bottom:90px;background:#075e54;color:#fff;border-radius:22px;padding:12px 22px;font-size:20px;box-shadow:0 4px 14px rgba(0,0,0,.4)";
-    m.textContent = "📋 העתק הודעה";
-    m.onclick = e => { e.stopPropagation(); copyText(b.dataset.txt); m.textContent = "✓ הועתק – אפשר להדביק"; setTimeout(() => m.remove(), 1500); };
-    document.body.appendChild(m); setTimeout(() => { try{ m.remove(); }catch(e){} }, 5000);
+    const was = b.classList.contains("selB"); clearSel(); if(was) return;     // tap again = cancel
+    b.dataset.sh = b.style.boxShadow; b.classList.add("selB"); b.style.boxShadow = "0 0 0 9999px rgba(0,128,105,.12), 0 0 0 3px #53bdeb";
+    // like WhatsApp: a bar on top with ✕ and copy
+    const t = document.createElement("div"); t.id = "selBar";
+    t.style.cssText = "position:fixed;top:0;left:0;right:0;height:58px;z-index:99999;background:#008069;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:22px;direction:rtl";
+    const x = document.createElement("span"); x.textContent = "✕  1"; x.style.cssText = "padding:8px 10px;cursor:pointer";
+    x.onclick = e => { e.stopPropagation(); clearSel(); };
+    const cp = document.createElement("span"); cp.innerHTML = "📋 <span style='font-size:18px'>העתק</span>"; cp.style.cssText = "padding:8px 12px;cursor:pointer;border-radius:20px";
+    cp.onclick = e => { e.stopPropagation(); copyText(b.dataset.txt); clearSel();
+      const ok = document.createElement("div"); ok.textContent = "ההודעה הועתקה";
+      ok.style.cssText = "position:fixed;z-index:99999;left:50%;transform:translateX(-50%);bottom:100px;background:#333d;color:#fff;border-radius:18px;padding:8px 18px;font-size:17px";
+      document.body.appendChild(ok); setTimeout(() => ok.remove(), 1600); };
+    t.appendChild(x); t.appendChild(cp); document.body.appendChild(t);
   }
   document.addEventListener("click", ev => { try{ if(ev.target.closest && ev.target.closest("#chatView .b, #voiceChat .b")) msgMenu(ev); }catch(e){} }, true);
   // "רובי מקליד..." – like WhatsApp
@@ -2344,7 +2353,8 @@ ${mem}
     const st = document.querySelector("#chatHead .st"); if(st) st.textContent = "מקליד/ה...";
     clearTimeout(dotsT); dotsT = setTimeout(hideTypingDots, 45000);
   };
-  window.hideTypingDots = function(){
+  window.hideTypingDots = function(force){
+    if(!force && typeof fileBusy !== "undefined" && fileBusy){ clearTimeout(dotsT); dotsT = setTimeout(hideTypingDots, 15000); return; }   // still thinking about the photo – keep "מקליד..."
     const d = document.getElementById("typingDots"); if(d) d.remove();
     const st = document.querySelector("#chatHead .st"); if(st) st.textContent = "מחובר/ת";
   };
