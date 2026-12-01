@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 66</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 67</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -2036,12 +2036,12 @@ if(APP === "haver"){
     // a camera button next to 📎 (take a photo of a page and ask about it)
     const tb = document.getElementById("typeBar");
     const cam = document.createElement("button"); cam.type = "button"; cam.textContent = "📷"; cam.title = "צלם דף";
-    cam.onclick = () => { const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.capture = "environment"; i.onchange = () => fileChosen(i); i.click(); };
+    cam.onclick = () => openLiveCamera();
     tb.insertBefore(cam, tb.firstChild);
     const fb = document.createElement("div"); fb.id = "faceFileBtns";
     fb.style.cssText = "position:fixed;right:12px;bottom:96px;z-index:120;display:flex;flex-direction:column;gap:10px";
     fb.innerHTML = '<button style="font-size:26px;padding:10px 13px;border-radius:50%;border:0;background:#ffffffdd">📷</button><button style="font-size:26px;padding:10px 13px;border-radius:50%;border:0;background:#ffffffdd">📎</button>';
-    fb.children[0].onclick = e => { e.stopPropagation(); cam.click(); };
+    fb.children[0].onclick = e => { e.stopPropagation(); openLiveCamera(); };
     fb.children[1].onclick = e => { e.stopPropagation(); pickFile(); };
     document.getElementById("face").appendChild(fb);
     // things that belong to the kids/family robot are hidden here
@@ -2053,6 +2053,37 @@ if(APP === "haver"){
   })();
   { const _lsp = liveSystemPrompt; liveSystemPrompt = function(){ return _lsp().replace(PHONE_RULE, "").replace(/הילד/g, "האדם"); }; }
   try{ document.getElementById('otherApp').textContent = 'מעבר לרובי המשפחתי'; }catch(e){}
+  // ---- live camera: see the page, press the big button, the photo goes to Robi ----
+  window.openLiveCamera = async function(){
+    let ov = document.getElementById("camOv");
+    if(!ov){ ov = document.createElement("div"); ov.id = "camOv";
+      ov.style.cssText = "position:fixed;inset:0;z-index:300;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center";
+      ov.innerHTML = '<video id="camVid" playsinline muted autoplay style="width:100%;flex:1;object-fit:contain;background:#000"></video>' +
+        '<div style="display:flex;gap:18px;padding:16px;align-items:center">' +
+        '<button id="camFlip" style="font-size:26px;padding:12px 16px;border-radius:30px;border:0">🔄</button>' +
+        '<button id="camShot" style="font-size:34px;width:86px;height:86px;border-radius:50%;border:6px solid #fff;background:#e53e3e;color:#fff">📸</button>' +
+        '<button id="camClose" style="font-size:22px;padding:12px 16px;border-radius:30px;border:0">✕ סגור</button></div>';
+      ov.onclick = e => e.stopPropagation();
+      document.body.appendChild(ov); }
+    ov.style.display = "flex";
+    const vid = document.getElementById("camVid");
+    let facing = "environment", stream = null;
+    async function start(){
+      try{ if(stream) stream.getTracks().forEach(t => t.stop()); }catch(e){}
+      try{ stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing}, width:{ideal:1920}, height:{ideal:1080}}, audio:false}); }
+      catch(e){ try{ stream = await navigator.mediaDevices.getUserMedia({video:true, audio:false}); }catch(e2){ alert("לא הצלחתי לפתוח מצלמה: " + e2.message); close(); return; } }
+      vid.srcObject = stream; try{ await vid.play(); }catch(e){}
+    }
+    function close(){ try{ stream && stream.getTracks().forEach(t => t.stop()); }catch(e){} ov.style.display = "none"; }
+    document.getElementById("camClose").onclick = close;
+    document.getElementById("camFlip").onclick = () => { facing = facing === "environment" ? "user" : "environment"; start(); };
+    document.getElementById("camShot").onclick = () => {
+      const c = document.createElement("canvas"); c.width = vid.videoWidth || 1280; c.height = vid.videoHeight || 720;
+      c.getContext("2d").drawImage(vid, 0, 0, c.width, c.height);
+      c.toBlob(b => { close(); if(!b) return; const f = new File([b], "צילום.jpg", {type:"image/jpeg"}); fileChosen({files:[f], value:""}); }, "image/jpeg", 0.88);
+    };
+    start();
+  };
   function showBadge(){ const b = document.getElementById("modeBadge"); if(b) b.textContent = haverMode === "study" ? "📚 תומך למידה" : "💬 חבר"; }
 
   // the chooser: friend or study, and voice or typing
