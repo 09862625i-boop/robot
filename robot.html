@@ -113,7 +113,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 82</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 83</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -1042,7 +1042,13 @@ function liveConnect(greeting){
     tech("Live נסגר: " + ev.code + " " + (ev.reason||"") + (gotSetup ? "" : " (לפני שהתחבר)"));
     liveReady = false;
     if(!ws?._manual && liveSearch && (!gotSetup || /search|grounding|tool/i.test(ev.reason||"")) && !/quota|exhaust|429/i.test(ev.reason||"") && talking){ liveSearch = false; tech("Live בלי חיפוש בגוגל"); setTimeout(()=>liveConnect(liveGreeting), 300); return; }
-    if(!gotSetup && /quota|exhaust|429/i.test(ev.reason||"") && talking && !ws?._manual){ if(nextKey()){ setTimeout(()=>liveConnect(liveGreeting), 300); return; } }
+    if(!gotSetup && /quota|exhaust|429/i.test(ev.reason||"") && talking && !ws?._manual){
+      // some voice models have no free quota at all – first try the other voice models with the SAME key,
+      // and only if none of them works is this key really used up
+      if(liveModelIdx < LIVE_MODELS.length - 1){ liveModelIdx++; tech("מנסה מודל קול אחר: " + LIVE_MODELS[liveModelIdx]); setTimeout(()=>liveConnect(liveGreeting), 300); return; }
+      liveModelIdx = 0;
+      if(nextKey()){ setTimeout(()=>liveConnect(liveGreeting), 300); return; }
+    }
     if(!gotSetup && liveTools && songsCache.length && !/quota|exhaust|429/i.test(ev.reason||"") && talking && !ws?._manual){ liveTools = false; tech("Live בלי כלים (שירים)"); setTimeout(()=>liveConnect(liveGreeting), 300); return; }
     if(!gotSetup && liveFastVad && talking && !ws?._manual){ liveFastVad = false; setTimeout(()=>liveConnect(liveGreeting), 300); return; }
     if(liveOpenedAt){ countUse("sec", (Date.now() - liveOpenedAt)/1000, liveKeyIdx); liveOpenedAt = 0; }
@@ -1254,7 +1260,7 @@ function nextKey(){
   addLog("bot", "⚠️ כל המפתחות הגיעו היום למגבלה של גוגל. מחר בבוקר זה מתאפס.");
   showUsage(); return false;
 }
-try{ if(!localStorage.getItem("unblock81")){ localStorage.setItem("unblock81","1"); const u0 = JSON.parse(localStorage.getItem("usage") || "null"); if(u0 && u0.k){ Object.values(u0.k).forEach(x => { if(x) delete x.blocked; }); localStorage.setItem("usage", JSON.stringify(u0)); } } }catch(e){}
+try{ if(!localStorage.getItem("unblock82b")){ localStorage.setItem("unblock82b","1"); const u0 = JSON.parse(localStorage.getItem("usage") || "null"); if(u0 && u0.k){ Object.values(u0.k).forEach(x => { if(x) delete x.blocked; }); localStorage.setItem("usage", JSON.stringify(u0)); } } }catch(e){}
 function usage(){
   const today = new Date().toDateString();
   let u; try{ u = JSON.parse(localStorage.getItem("usage") || "null"); }catch(e){}
