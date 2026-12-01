@@ -113,7 +113,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 69</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 74</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -372,7 +372,7 @@ async function recognizeCore(){
   if(f.gender){ unknownGenders.push(f.gender); if(unknownGenders.length > 10) unknownGenders.shift(); }
   // ask a new face for its name only if it stays a while AND nobody was talking to the robot in the last 20 seconds
   if(!sleeping && talking && !speaking && !busy && !recording && !livePlaying() && mode === "chat" && unknownFaces.length >= 8
-     && Date.now() - lastActivity > 20000 && Date.now() > ignoreUnknownUntil && !songPlaying()){
+     && Date.now() - lastActivity > 20000 && Date.now() > ignoreUnknownUntil && !songPlaying() && !(APP === "haver" && people.length)){
     mode = "askingName"; nameChunks = []; ignoreUnknownUntil = Date.now() + 10 * 60000;   // ask at most once in 10 minutes
     sayAny("שלום! אני " + botName() + ". אני עוד לא מכיר אותך. איך קוראים לך?");
   }
@@ -1468,7 +1468,11 @@ async function copyReport(){
 //  TYPING MODE + FILES (photo, PDF, Word, text, audio)
 // =====================================================================
 let typingMode = false, pendingTyped = "";
-function setCaption(t){ caption.textContent = t; caption.classList.toggle("on", !!t); caption.scrollTop = caption.scrollHeight; }
+function cleanMd(t){
+  return (t || "").replace(/\$\\rightarrow\$/g, "←").replace(/\$([^$]{1,30})\$/g, "$1").replace(/^#{1,6}\s*/gm, "").replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/(^|\s)\*([^*\n]+)\*(?=\s|$)/g, "$1$2").replace(/^\s*[-*]\s+/gm, "• ").replace(/^-{3,}\s*$/gm, "").replace(/`([^`]+)`/g, "$1").replace(/\n{3,}/g, "\n\n").trim();
+}
+function setCaption(t){ t = cleanMd(t); caption.textContent = t; caption.classList.toggle("on", !!t); caption.scrollTop = caption.scrollHeight; }
 function toggleTyping(){
   typingMode = !typingMode;
   typeBar.classList.toggle("on", typingMode);
@@ -1529,7 +1533,7 @@ function pickFile(){ fileIn.click(); }
 async function fileChosen(inp){
   const f = inp.files[0]; inp.value = ""; if(!f) return;
   if(f.size > 18 * 1024 * 1024){ alert("הקובץ גדול מדי (עד 18MB)"); return; }
-  const q = typeIn.value.trim() || (window.haverMode === "study" ? "מה כתוב כאן? הסבר בפשטות, ואם יש תרגילים או שאלות – פתור אותם צעד אחרי צעד." : "מה יש כאן? תסכם בקצרה, ותגיד מה אפשר לשפר אם זה רלוונטי.");
+  const q = typeIn.value.trim() || (window.haverMode === "study" ? "אם יש כאן תרגילים או שאלות – ענה על כל אחת בנפרד, לפי הסדר, בדיוק במבנה הזה:\nבשאלה 1: (מה שואלים, בקצרה)\nתכתוב: (התשובה הנכונה)\nלמה: (הסבר קצר ופשוט)\n\nבשאלה 2: ...\nוכן הלאה עד השאלה האחרונה, בלי לדלג על אף שאלה. בסוף כתוב משפט עידוד קצר. אם אין תרגילים – תאר בקצרה מה רואים." : "מה יש כאן? תסכם בקצרה, ותגיד מה אפשר לשפר אם זה רלוונטי.");
   typeIn.value = "";
   setCaption("⏳ קורא את " + f.name + "...");
   addLog("me", "📎 " + f.name + " – " + q);
@@ -1930,7 +1934,7 @@ function danceFrame(now){
 
 // ---------- buttons ----------
 function addLog(cls, text, noSave){
-  const d = document.createElement("div"); d.className = cls; d.textContent = text;
+  text = cleanMd(text); const d = document.createElement("div"); d.className = cls; d.textContent = text;
   log.appendChild(d); log.scrollTop = log.scrollHeight;
   if(noSave) return;
   try{
@@ -2015,13 +2019,39 @@ if(APP === "haver"){
       #avatar.talk{box-shadow:0 0 0 6px #7ee3ff,0 0 40px #7ee3ffaa;transform:scale(1.02)}
       #avatar.listen{box-shadow:0 0 0 5px #68d391,0 8px 30px #0008}
       #modeBadge{position:absolute;top:-14px;left:50%;transform:translateX(-50%);background:#2b6cb0;color:#fff;border-radius:20px;padding:4px 14px;font-size:16px;white-space:nowrap}
-      #chatView{display:none;position:fixed;left:0;right:0;top:0;bottom:150px;z-index:140;overflow-y:auto;padding:12px 10px 20px;background:#f4f7fb}
+      #chatView{display:none;position:fixed;left:0;right:0;top:0;bottom:74px;z-index:140;overflow-y:auto;padding:66px 8px 14px;
+        background:#efeae2 radial-gradient(#d9d2c5 1px, transparent 1px) 0 0/18px 18px}
       #chatView.on{display:block}
-      #chatView .b{max-width:82%;margin:6px 0;padding:10px 13px;border-radius:16px;font-size:18px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word}
-      #chatView .me{background:#2b6cb0;color:#fff;margin-left:auto;border-bottom-left-radius:4px}
-      #chatView .bot{background:#fff;color:#111;margin-right:auto;border-bottom-right-radius:4px;box-shadow:0 1px 4px #0002}
-      #chatView .hd{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-      #chatView .hd img{width:46px;height:46px;border-radius:50%;object-fit:cover}
+      #chatView .b{position:relative;max-width:80%;width:fit-content;margin:4px 0;padding:7px 10px 18px;border-radius:10px;font-size:18px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word;box-shadow:0 1px 1px #0002;min-width:60px}
+      #chatView .me{background:#d9fdd3;color:#111;margin-right:auto;border-top-left-radius:2px}
+      #chatView .bot{background:#fff;color:#111;margin-left:auto;border-top-right-radius:2px}
+      #chatView .b .tm{position:absolute;bottom:3px;left:8px;font-size:11px;color:#667781}
+      #chatView .me .tm::after{content:" ✓✓";color:#53bdeb}
+      #chatHead{position:fixed;top:0;left:0;right:0;height:58px;z-index:145;background:#008069;color:#fff;display:none;align-items:center;gap:10px;padding:0 10px}
+      #chatHead.on{display:flex}
+      #chatHead img{width:42px;height:42px;border-radius:50%;object-fit:cover}
+      #chatHead .nm{font-size:19px;font-weight:bold;line-height:1.1}
+      #chatHead .st{font-size:14px;opacity:.9}
+      #chatHead .x{margin-right:auto;font-size:22px;background:none;border:0;color:#fff;padding:8px}
+      #voiceChat{position:fixed;left:8px;right:8px;bottom:96px;top:250px;z-index:93;overflow-y:auto;padding:8px;border-radius:14px;
+        background:#efeae2 radial-gradient(#d9d2c5 1px, transparent 1px) 0 0/18px 18px;box-shadow:0 2px 10px #0006}
+      #voiceChat:empty{display:none}
+      #voiceChat .b{position:relative;max-width:90%;width:fit-content;margin:4px 0 4px auto;padding:7px 10px 18px;border-radius:10px;border-top-right-radius:2px;font-size:17px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word;background:#fff;color:#111;box-shadow:0 1px 1px #0002;min-width:60px}
+      #voiceChat .b .tm{position:absolute;bottom:3px;left:8px;font-size:11px;color:#667781}
+      #face.vc{justify-content:flex-start!important;padding-top:44px;box-sizing:border-box}
+      #face.vc #avatarWrap{width:min(38vw,170px);margin-top:10px}
+      #face.vc #faceFileBtns{bottom:auto!important;top:60px}
+      html,body{overflow-x:hidden}
+      #face.vc #faceTalk{white-space:nowrap;font-size:20px;padding:12px 26px;bottom:18px}
+      .typingB{display:flex;gap:4px;align-items:center;padding:12px 14px!important}
+      .typingB i{width:8px;height:8px;border-radius:50%;background:#8696a0;display:inline-block;animation:tdot 1.2s infinite}
+      .typingB i:nth-child(2){animation-delay:.2s}.typingB i:nth-child(3){animation-delay:.4s}
+      @keyframes tdot{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-5px);opacity:1}}
+      #typeBar.on{background:#f0f2f5!important;left:0!important;right:0!important;border-radius:0!important;padding:8px!important}
+      #typeBar input{border-radius:24px!important;background:#fff!important;padding:12px 16px!important}
+      #typeBar button{border-radius:50%!important;width:48px;height:48px;padding:0!important;border:0;background:transparent;font-size:22px}
+      #typeBar button[type=submit]{background:#00a884!important;color:#fff;font-size:0!important}
+      #typeBar button[type=submit]::after{content:"➤";font-size:22px;display:inline-block;transform:scaleX(-1)}
       #typeBar.on{bottom:10px!important}
       #typeBar input{font-size:19px!important;padding:13px!important}`;
     document.head.appendChild(st);
@@ -2032,6 +2062,13 @@ if(APP === "haver"){
     document.getElementById("avatar").src = window.AVATAR || "teacher.jpg";
     const cv = document.createElement("div"); cv.id = "chatView"; cv.onclick = e => e.stopPropagation();
     document.body.appendChild(cv);
+    // voice mode: Robi's answers as WhatsApp bubbles under the picture
+    const vc = document.createElement("div"); vc.id = "voiceChat"; vc.onclick = e => e.stopPropagation();
+    document.getElementById("face").appendChild(vc);
+    const ch = document.createElement("div"); ch.id = "chatHead"; ch.onclick = e => e.stopPropagation();
+    ch.innerHTML = '<img id="chImg" alt=""><div><div class="nm"></div><div class="st">מחובר/ת</div></div><button class="x" title="חזרה לקול">🎤</button>';
+    document.body.appendChild(ch);
+    ch.querySelector(".x").onclick = () => toggleTyping();
     // a camera button next to 📎 (take a photo of a page and ask about it)
     const tb = document.getElementById("typeBar");
     const cam = document.createElement("button"); cam.type = "button"; cam.textContent = "📷"; cam.title = "צלם דף";
@@ -2067,13 +2104,28 @@ if(APP === "haver"){
     ov.style.display = "flex";
     const vid = document.getElementById("camVid");
     let facing = "environment", stream = null;
+    // the phone can use only one camera at a time: free the front camera (face recognition) first
+    try{ if(video.srcObject){ video.srcObject.getTracks().forEach(t => t.stop()); video.srcObject = null; } }catch(e){}
     async function start(){
       try{ if(stream) stream.getTracks().forEach(t => t.stop()); }catch(e){}
-      try{ stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing}, width:{ideal:1920}, height:{ideal:1080}}, audio:false}); }
-      catch(e){ try{ stream = await navigator.mediaDevices.getUserMedia({video:true, audio:false}); }catch(e2){ alert("לא הצלחתי לפתוח מצלמה: " + e2.message); close(); return; } }
+      await new Promise(r => setTimeout(r, 300));
+      try{
+        // pick the back camera by name if the phone lists it
+        let devId = null;
+        try{ const ds = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+          const back = ds.find(d => /back|rear|environment|אחור/i.test(d.label)) || (ds.length > 1 ? ds[ds.length - 1] : null);
+          const front = ds.find(d => /front|user|קדמ/i.test(d.label)) || ds[0];
+          devId = facing === "environment" ? (back && back.deviceId) : (front && front.deviceId);
+          tech("מצלמות: " + ds.map(d => d.label || "?").join(", ")); }catch(e){}
+        stream = await navigator.mediaDevices.getUserMedia({video: devId ? {deviceId:{exact:devId}, width:{ideal:1920}, height:{ideal:1080}} : {facingMode:{exact:facing}}, audio:false});
+      }
+      catch(e0){ try{ stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing}}, audio:false}); }
+      catch(e){ try{ stream = await navigator.mediaDevices.getUserMedia({video:true, audio:false}); }catch(e2){ alert("לא הצלחתי לפתוח מצלמה: " + e2.message); close(); return; } } }
       vid.srcObject = stream; try{ await vid.play(); }catch(e){}
     }
-    function close(){ try{ stream && stream.getTracks().forEach(t => t.stop()); }catch(e){} ov.style.display = "none"; }
+    function close(){ try{ stream && stream.getTracks().forEach(t => t.stop()); }catch(e){} ov.style.display = "none";
+      // give the front camera back to face recognition
+      setTimeout(async () => { try{ video.srcObject = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user", width:{ideal:640}, height:{ideal:480}}}); await video.play(); }catch(e){} }, 400); }
     document.getElementById("camClose").onclick = close;
     document.getElementById("camFlip").onclick = () => { facing = facing === "environment" ? "user" : "environment"; start(); };
     document.getElementById("camShot").onclick = () => {
@@ -2151,24 +2203,48 @@ ${mem}
   addLog = function(cls, text, noSave){
     _addLog(cls, text, noSave);
     const cv = document.getElementById("chatView"); if(!cv || !text || /^[⏱🔑]/.test(text)) return;
+    if(cls !== "me") hideTypingDots();
+    if(!typingMode && cls !== "me" && !/^[📎📱]/.test(text)){
+      const vc = document.getElementById("voiceChat");
+      if(vc){ const vb = document.createElement("div"); vb.className = "b"; vb.textContent = cleanMd(text.replace(/^[^:]{1,12}:\s*/, ""));
+        const t2 = document.createElement("span"); t2.className = "tm"; t2.textContent = new Date().toLocaleTimeString("he-IL", {timeZone:"Asia/Jerusalem", hour:"2-digit", minute:"2-digit"});
+        vb.appendChild(t2); vc.appendChild(vb); while(vc.children.length > 30) vc.firstChild.remove(); vc.scrollTop = vc.scrollHeight;
+        document.getElementById("face").classList.add("vc"); }
+    }
     const b = document.createElement("div");
     b.className = "b " + (cls === "me" ? "me" : "bot");
-    b.textContent = cls === "me" ? text.replace(/^[^:]*:\s*/, "") : text.replace(/^רובי:\s*/, "");
+    b.textContent = cleanMd(cls === "me" ? text.replace(/^[^:]*:\s*/, "") : text.replace(/^[^:]{1,12}:\s*/, ""));
+    const tm = document.createElement("span"); tm.className = "tm"; tm.textContent = new Date().toLocaleTimeString("he-IL", {timeZone:"Asia/Jerusalem", hour:"2-digit", minute:"2-digit"});
+    b.appendChild(tm);
     cv.appendChild(b); cv.scrollTop = cv.scrollHeight;
+    if(cls === "me" && typingMode) showTypingDots();
+  };
+  // "רובי מקליד..." – like WhatsApp
+  let dotsT = null;
+  window.showTypingDots = function(){
+    const cv = document.getElementById("chatView"); hideTypingDots();
+    const b = document.createElement("div"); b.className = "b bot typingB"; b.id = "typingDots"; b.innerHTML = "<i></i><i></i><i></i>";
+    cv.appendChild(b); cv.scrollTop = cv.scrollHeight;
+    const st = document.querySelector("#chatHead .st"); if(st) st.textContent = "מקליד/ה...";
+    clearTimeout(dotsT); dotsT = setTimeout(hideTypingDots, 45000);
+  };
+  window.hideTypingDots = function(){
+    const d = document.getElementById("typingDots"); if(d) d.remove();
+    const st = document.querySelector("#chatHead .st"); if(st) st.textContent = "מחובר/ת";
   };
   const _toggleTyping = toggleTyping;
   toggleTyping = function(){
     _toggleTyping.apply(this, arguments);
     const cv = document.getElementById("chatView");
     if(cv){ cv.classList.toggle("on", typingMode);
-      if(typingMode && !cv.querySelector(".hd")){ const h = document.createElement("div"); h.className = "hd";
-        h.innerHTML = '<img src="' + document.getElementById("avatar").src + '"><b>' + botName() + '</b> <span style="color:#666;font-size:15px">' + (haverMode === "study" ? "📚 תומך למידה" : "💬 חבר") + '</span>';
-        cv.insertBefore(h, cv.firstChild); }
+      const ch = document.getElementById("chatHead"); ch.classList.toggle("on", typingMode);
+      document.getElementById("chImg").src = document.getElementById("avatar").src;
+      ch.querySelector(".nm").textContent = botName() + " · " + (haverMode === "study" ? "📚 תומך למידה" : "💬 חבר");
       cv.scrollTop = cv.scrollHeight; }
   };
   // in the chat screen the answer is a bubble, not a caption
   const _setCaption = setCaption;
-  setCaption = function(t){ if(typingMode && document.getElementById("chatView").classList.contains("on") && t && !/^[❓⏳📞⏰📩]/.test(t)) return _setCaption(""); _setCaption(t); };
+  setCaption = function(t){ if(t && !/^[❓⏳📞⏰📩✋🎵]/.test(t)) return _setCaption(""); _setCaption(t); };
 }
 </script>
 
