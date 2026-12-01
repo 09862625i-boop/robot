@@ -113,7 +113,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 76</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 77</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -643,6 +643,21 @@ function nowInfo(){
     calendarInfo.replace(/^היום [^.]*\./, "");
 }
 // ---------- brain (Gemini) ----------
+// a smarter (slower) brain for photos, files and recordings: thinks before answering
+async function geminiSmart(system, contents){
+  for(const m of ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-flash-latest"]){
+    try{
+      const body = {contents, generationConfig:{maxOutputTokens:8000, ...(m.includes("pro") ? {} : {thinkingConfig:{thinkingBudget:4096}})}};
+      if(system) body.systemInstruction = {parts:[{text:system}]};
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {method:"POST",
+        headers:{"content-type":"application/json", "x-goog-api-key": curKey()}, body: JSON.stringify(body)});
+      const data = await res.json();
+      if(!data.error){ countUse("req"); const t = (data.candidates?.[0]?.content?.parts || []).filter(x => !x.thought).map(x=>x.text||"").join("").trim(); if(t){ tech("קובץ נענה ע\"י " + m); return t; } }
+      else tech("מודל " + m + ": " + (data.error.message || data.error.code).toString().slice(0, 80));
+    }catch(e){}
+  }
+  return gemini(system, contents);      // fall back to the quick brain
+}
 async function gemini(system, contents){
   // several ways to ask; if one fails we try the next
   const tries = [
@@ -1562,7 +1577,8 @@ async function fileChosen(inp){
       const b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result.split(",")[1]); fr.readAsDataURL(f); });
       part = {inline_data:{mime_type: f.type || "application/octet-stream", data: b64}};
     }
-    const ans = await gemini("ענה בעברית, ברור ומסודר. אם מבקשים תמלול – החזר את התמלול המלא. אם מבקשים תרגום – תרגם.",
+    setCaption("⏳ קורא וחושב לעומק... (עד חצי דקה)"); try{ showTypingDots && showTypingDots(); }catch(e){}
+    const ans = await geminiSmart("ענה בעברית, ברור ומסודר. אם מבקשים תמלול – החזר את התמלול המלא. אם מבקשים תרגום – תרגם.",
                              [{role:"user", parts:[part, {text: q}]}]);
     lastFileAnswer = ans; setCaption(ans); addLog("bot", botName() + ": " + ans);
     // say a short version out loud
