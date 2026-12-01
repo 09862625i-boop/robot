@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 90</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 91</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -136,7 +136,7 @@ if(!window.speechSynthesis){
    4. כאן לוחצים <b>➕ הוסף מפתח</b>, מדביקים, ולוחצים <b>שמור הגדרות</b>.
   </div><br>
   מחיקה אוטומטית של שיחות ודוחות:
-  <select id="autoDel"><option value="0">לעולם לא</option><option value="0.5">כל חצי שעה</option><option value="1">כל שעה</option><option value="6">כל 6 שעות</option><option value="12">כל 12 שעות</option><option value="24">כל יום</option><option value="168">כל שבוע</option></select><br>
+  <select id="autoDel"><option value="0">לעולם לא</option><option value="0.1667">כל 10 דקות</option><option value="0.5">כל חצי שעה</option><option value="1">כל שעה</option><option value="6">כל 6 שעות</option><option value="12">כל 12 שעות</option><option value="24">כל יום</option><option value="168">כל שבוע</option></select><br>
   שם הרובוט: <input id="botname" value="רובי" size="8">
   סוג המשפחה:
   <select id="family">
@@ -237,7 +237,7 @@ function autoPurge(){
   if(Date.now() - last < h * 3600000) return;
   localStorage.setItem("lastPurge", String(Date.now()));
   localStorage.removeItem("convlog"); localStorage.removeItem("techlog"); localStorage.removeItem("daylog");
-  try{ techLog.length = 0; log.innerHTML = ""; const cv = document.getElementById("chatView"); if(cv) cv.querySelectorAll(".b").forEach(x => x.remove()); }catch(e){}
+  try{ techLog.length = 0; log.innerHTML = ""; const cv = document.getElementById("chatView"); if(cv) cv.querySelectorAll(".b").forEach(x => x.remove()); const vc = document.getElementById("voiceChat"); if(vc) vc.innerHTML = ""; }catch(e){}
 }
 setTimeout(autoPurge, 3000);
 // tell the app "I'm alive" – if this stops (white screen), the app reloads Robi by itself
@@ -1590,6 +1590,9 @@ function sendTyped(){
   const t = typeIn.value.trim(); if(!t) return;
   typeIn.value = ""; addLog("me", (current ? current.name : "?") + " (הקלדה): " + t); lastActivity = Date.now();
   if(checkPhoneConfirm(t)) return;
+  if(lastFileObj && Date.now() - lastFileTime < 30 * 60000 && /תמלל|תמלול|סכם|סיכום|תרגם|תרגום|בקובץ|הקובץ|ההקלטה|בהקלטה|בתמונה|התמונה|בצילום|הצילום|בדף|השאלות|התרגיל/.test(t)){
+    typeIn.value = t; fileChosen({files:[lastFileObj], value:"", reuse:true}); return;
+  }
   setCaption("⏳ ...");
   if(talking && liveReady) liveSendText(t);
   else { pendingTyped = t; if(!talking) toggleTalk(); }
@@ -1608,14 +1611,18 @@ window.onSharedFile = function(name, type, b64){
 window.onSharedText = function(t){ try{ typeIn.value = t; if(!typingMode) toggleTyping(); }catch(e){} };
 // remember the last file's full answer, so later questions about it can be answered
 let lastFileAnswer = "";
+let lastFileObj = null, lastFileTime = 0;
 async function fileChosen(inp){
   const f = inp.files[0]; inp.value = ""; if(!f) return;
+  const reuse = !!inp.reuse; lastFileObj = f; lastFileTime = Date.now();
   if(f.size > 18 * 1024 * 1024){ alert("הקובץ גדול מדי (עד 18MB)"); return; }
   const q = typeIn.value.trim() || (/^audio|^video/.test(f.type) || /\.(mp3|m4a|wav|ogg|opus|aac|amr|3gp|mp4)$/i.test(f.name) ? "תמלל את ההקלטה במלואה, מילה במילה, בעברית (ואם מדברים בשפה אחרת – תמלל בשפה המקורית ותרגם לעברית). אחרי התמלול כתוב: \"סיכום:\" ובו 3–5 נקודות עיקריות." : null) || (window.haverMode === "study" ? "אם יש כאן תרגילים או שאלות – קרא קודם את כל הדף בעיון, כולל כל משפט וכל אפשרות. ענה על כל שאלה בנפרד, לפי הסדר, בדיוק במבנה הזה:\nבשאלה 1: (מה שואלים, בקצרה)\nתכתוב: (התשובה הנכונה – מלאה ומדויקת, בדיוק כפי שצריך לכתוב אותה בדף)\nלמה: (הסבר קצר ופשוט)\n\nבשאלה 2: ...\nוכן הלאה עד השאלה האחרונה, בלי לדלג על אף שאלה.\nכללים חשובים:\n• בשאלת בחירה – בדוק כל אפשרות מול המשפט המלא (שים לב למילים כמו despite / although / however שמראות ניגוד), ובחר את האפשרות שההסבר שלך תומך בה. ההסבר והתשובה חייבים להתאים.\n• בשאלה שמבקשת לכתוב או להמיר משפט – כתוב את כל המשפט עד הסוף. אסור לקצר, אסור לכתוב \"...\" או \"וכו'\" או \"[ההמשך]\".\n• לפני שאתה מסיים – בדוק שוב כל תשובה, ותקן אם מצאת טעות.\nבסוף כתוב משפט עידוד קצר. אם אין תרגילים – תאר בקצרה מה רואים." : "מה יש כאן? תסכם בקצרה, ותגיד מה אפשר לשפר אם זה רלוונטי.");
   typeIn.value = "";
   setCaption("⏳ קורא את " + f.name + "...");
-  addLog("me", "📎 " + f.name + " – " + q);
-  try{ if(/^image/.test(f.type) && window.chatAddImage) window.chatAddImage(f); }catch(e){}
+  if(!reuse){
+    addLog("me", "📎 " + f.name + " – " + q);
+    try{ if(window.chatAddFile) window.chatAddFile(f); }catch(e){}
+  }
   fileBusy = true; try{ stopAllVoice(); }catch(e){}
   try{
     let part;
@@ -2160,9 +2167,10 @@ if(APP === "haver"){
     vbtn.onclick = e => { e.stopPropagation(); const f = document.getElementById("face"); f.classList.toggle("vcBig"); vbtn.textContent = f.classList.contains("vcBig") ? "⤡ סגור" : "⤢ פתח"; vc.scrollTop = vc.scrollHeight; };
     document.getElementById("face").appendChild(vbtn);
     const ch = document.createElement("div"); ch.id = "chatHead"; ch.onclick = e => e.stopPropagation();
-    ch.innerHTML = '<img id="chImg" alt=""><div><div class="nm"></div><div class="st">מחובר/ת</div></div><button class="x" title="חזרה לקול">🎤</button>';
+    ch.innerHTML = '<img id="chImg" alt=""><div><div class="nm"></div><div class="st">מחובר/ת</div></div><button class="x" title="חזרה לקול">🎤</button><button class="mn" title="תפריט" style="font-size:24px;background:none;border:0;color:#fff;padding:8px">☰</button>';
     document.body.appendChild(ch);
     ch.querySelector(".x").onclick = () => toggleTyping();
+    ch.querySelector(".mn").onclick = e => { e.stopPropagation(); faceMode(false); };
     // a camera button next to 📎 (take a photo of a page and ask about it)
     const tb = document.getElementById("typeBar");
     const cam = document.createElement("button"); cam.type = "button"; cam.textContent = "📷"; cam.title = "צלם דף";
@@ -2315,19 +2323,29 @@ ${mem}
     if(cls === "me" && typingMode) showTypingDots();
   };
   // a photo you send shows in the chat like in WhatsApp
-  window.chatAddImage = function(f){
-    const url = URL.createObjectURL(f);
+  window.chatAddImage = window.chatAddFile = function(f){
+    const url = URL.createObjectURL(f), isImg = /^image/.test(f.type), isAud = /^audio|^video/.test(f.type) || /\.(mp3|m4a|wav|ogg|opus|aac|amr|3gp)$/i.test(f.name);
     ["chatView", "voiceChat"].forEach(id => {
       const box = document.getElementById(id); if(!box) return;
-      const b = document.createElement("div"); b.className = "b me imgB";
-      b.style.cssText = "padding:4px 4px 18px;max-width:70%";
-      const im = document.createElement("img"); im.src = url; im.style.cssText = "display:block;max-width:100%;max-height:260px;border-radius:8px";
-      im.onclick = e => { e.stopPropagation(); const o = document.createElement("div");
-        o.style.cssText = "position:fixed;inset:0;z-index:99999;background:#000e;display:flex;align-items:center;justify-content:center";
-        const big = document.createElement("img"); big.src = url; big.style.cssText = "max-width:100%;max-height:100%"; o.appendChild(big);
-        o.onclick = ev => { ev.stopPropagation(); o.remove(); }; document.body.appendChild(o); };
-      im.onload = () => { box.scrollTop = box.scrollHeight; };
-      b.appendChild(im);
+      const b = document.createElement("div"); b.className = "b me fileB";
+      b.style.cssText = "padding:4px 4px 18px;max-width:75%";
+      if(isImg){
+        const im = document.createElement("img"); im.src = url; im.style.cssText = "display:block;max-width:100%;max-height:260px;border-radius:8px";
+        im.onclick = e => { e.stopPropagation(); const o = document.createElement("div");
+          o.style.cssText = "position:fixed;inset:0;z-index:99999;background:#000e;display:flex;align-items:center;justify-content:center";
+          const big = document.createElement("img"); big.src = url; big.style.cssText = "max-width:100%;max-height:100%"; o.appendChild(big);
+          o.onclick = ev => { ev.stopPropagation(); o.remove(); }; document.body.appendChild(o); };
+        im.onload = () => { box.scrollTop = box.scrollHeight; };
+        b.appendChild(im);
+      } else if(isAud){
+        const t = document.createElement("div"); t.textContent = "🎤 " + f.name; t.style.cssText = "font-size:14px;padding:2px 6px;color:#333;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px";
+        const au = document.createElement("audio"); au.controls = true; au.src = url; au.style.cssText = "width:240px;max-width:100%;display:block";
+        au.onclick = e => e.stopPropagation();
+        b.appendChild(t); b.appendChild(au);
+      } else {
+        const t = document.createElement("div"); t.textContent = "📄 " + f.name; t.style.cssText = "font-size:16px;padding:6px 8px";
+        b.appendChild(t);
+      }
       const tm = document.createElement("span"); tm.className = "tm"; tm.textContent = new Date().toLocaleTimeString("he-IL", {timeZone:"Asia/Jerusalem", hour:"2-digit", minute:"2-digit"});
       b.appendChild(tm); box.appendChild(b); box.scrollTop = box.scrollHeight;
     });
@@ -2340,28 +2358,55 @@ ${mem}
     try{ if(navigator.clipboard) navigator.clipboard.writeText(t).catch(()=>{}); ok = true; }catch(e){}
     return ok;
   }
-  function clearSel(){ document.querySelectorAll(".selB").forEach(x => { x.classList.remove("selB"); x.style.boxShadow = x.dataset.sh || ""; }); const t = document.getElementById("selBar"); if(t) t.remove(); }
+  // tap messages to select them (one or many), then "📋 העתק" copies all of them – like WhatsApp
+  const selSt = document.createElement("style");
+  selSt.textContent = ".selB{background:#bfe3ff!important;outline:2px solid #53bdeb}";
+  document.head.appendChild(selSt);
+  function clearSel(){ document.querySelectorAll(".selB").forEach(x => x.classList.remove("selB")); const t = document.getElementById("selBar"); if(t) t.remove(); }
+  function selBar(){
+    const n = document.querySelectorAll(".selB").length;
+    let t = document.getElementById("selBar");
+    if(!n){ if(t) t.remove(); return; }
+    if(!t){
+      t = document.createElement("div"); t.id = "selBar";
+      t.style.cssText = "position:fixed;top:0;left:0;right:0;height:58px;z-index:99999;background:#008069;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:22px;direction:rtl";
+      t.onclick = e => e.stopPropagation();
+      t.innerHTML = '<span class="sx" style="padding:8px 10px">✕ <b class="sn"></b></span><span class="sc" style="padding:8px 12px">📋 <span style="font-size:18px">העתק</span></span>';
+      t.querySelector(".sx").onclick = e => { e.stopPropagation(); clearSel(); };
+      t.querySelector(".sc").onclick = e => {
+        e.stopPropagation();
+        const txt = [...document.querySelectorAll(".selB")].map(x => x.dataset.txt).filter(Boolean).join("\n\n");
+        copyText(txt); const k = document.querySelectorAll(".selB").length; clearSel();
+        toast(k > 1 ? k + " הודעות הועתקו" : "ההודעה הועתקה");
+      };
+      document.body.appendChild(t);
+    }
+    t.querySelector(".sn").textContent = n;
+  }
+  window.toast = function(msg){
+    const ok = document.createElement("div"); ok.textContent = msg;
+    ok.style.cssText = "position:fixed;z-index:99999;left:50%;transform:translateX(-50%);bottom:100px;background:#333d;color:#fff;border-radius:18px;padding:8px 18px;font-size:17px";
+    document.body.appendChild(ok); setTimeout(() => ok.remove(), 1800);
+  };
   function msgMenu(ev){
     const b = ev.target.closest(".b"); if(!b || !b.dataset.txt) return;
-    const was = b.classList.contains("selB"); clearSel(); if(was) return;     // tap again = cancel
-    b.dataset.sh = b.style.boxShadow; b.classList.add("selB"); b.style.boxShadow = "0 0 0 9999px rgba(0,128,105,.12), 0 0 0 3px #53bdeb";
-    // like WhatsApp: a bar on top with ✕ and copy
-    const t = document.createElement("div"); t.id = "selBar";
-    t.style.cssText = "position:fixed;top:0;left:0;right:0;height:58px;z-index:99999;background:#008069;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:22px;direction:rtl";
-    const x = document.createElement("span"); x.textContent = "✕  1"; x.style.cssText = "padding:8px 10px;cursor:pointer";
-    x.onclick = e => { e.stopPropagation(); clearSel(); };
-    const cp = document.createElement("span"); cp.innerHTML = "📋 <span style='font-size:18px'>העתק</span>"; cp.style.cssText = "padding:8px 12px;cursor:pointer;border-radius:20px";
-    cp.onclick = e => { e.stopPropagation(); copyText(b.dataset.txt); clearSel();
-      const ok = document.createElement("div"); ok.textContent = "ההודעה הועתקה";
-      ok.style.cssText = "position:fixed;z-index:99999;left:50%;transform:translateX(-50%);bottom:100px;background:#333d;color:#fff;border-radius:18px;padding:8px 18px;font-size:17px";
-      document.body.appendChild(ok); setTimeout(() => ok.remove(), 1600); };
-    t.appendChild(x); t.appendChild(cp); document.body.appendChild(t);
+    b.classList.toggle("selB"); selBar();
   }
+  // export the whole chat (like WhatsApp "ייצוא צ'אט") – copied, ready to paste anywhere
+  window.exportChat = function(){
+    const lines = [...document.querySelectorAll("#chatView .b, #voiceChat .b")].filter(x => x.dataset.txt).map(x => {
+      const tm = (x.querySelector(".tm") || {}).textContent || "";
+      return "[" + tm + "] " + (x.classList.contains("me") ? "אני" : botName()) + ": " + x.dataset.txt; });
+    if(!lines.length){ toast("אין עדיין שיחה לייצא"); return; }
+    const txt = "שיחה עם " + botName() + " – " + new Date().toLocaleDateString("he-IL", {timeZone:"Asia/Jerusalem"}) + "\n\n" + lines.join("\n\n");
+    copyText(txt); toast("כל הצ'אט הועתק – אפשר להדביק בוואטסאפ");
+    try{ const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], {type:"text/plain"})); a.download = "chat-" + botName() + ".txt"; document.body.appendChild(a); a.click(); a.remove(); }catch(e){}
+  };
   document.addEventListener("click", ev => { try{ if(ev.target.closest && ev.target.closest("#chatView .b, #voiceChat .b")) msgMenu(ev); }catch(e){} }, true);
   // "רובי מקליד..." – like WhatsApp
   let dotsT = null;
   window.showTypingDots = function(){
-    const cv = document.getElementById("chatView"); hideTypingDots();
+    const cv = document.getElementById("chatView"); document.querySelectorAll("#typingDots").forEach(x => x.remove());
     const b = document.createElement("div"); b.className = "b bot typingB"; b.id = "typingDots"; b.innerHTML = "<i></i><i></i><i></i>";
     cv.appendChild(b); cv.scrollTop = cv.scrollHeight;
     const st = document.querySelector("#chatHead .st"); if(st) st.textContent = "מקליד/ה...";
@@ -2389,6 +2434,27 @@ ${mem}
 </script>
 
 <script>
+// ================= two separate screens: the conversation, or the menu =================
+if(APP === "haver"){
+  const st = document.createElement("style");
+  st.textContent = `body.menuOn #chatView, body.menuOn #chatHead, body.menuOn #chooser, body.menuOn #selBar, body.menuOn #typingDots{display:none!important}
+    #backToChat{display:none;position:sticky;top:0;z-index:50;width:100%;margin:0 0 10px;font-size:20px;padding:14px;border:0;border-radius:0 0 14px 14px;background:#008069;color:#fff;text-align:right}
+    body.menuOn #backToChat{display:block}`;
+  document.head.appendChild(st);
+  const back = document.createElement("button"); back.id = "backToChat"; back.textContent = "→ חזרה לשיחה עם " + botName();
+  back.onclick = e => { e.stopPropagation(); faceMode(true); };
+  document.body.insertBefore(back, document.body.firstChild);
+  const _fm = faceMode;
+  faceMode = function(on){ _fm(on); document.body.classList.toggle("menuOn", !on); if(!on) window.scrollTo(0, 0); };
+  document.body.classList.toggle("menuOn", !document.getElementById("face").classList.contains("on"));
+  // menu: export the chat
+  const ex = document.createElement("button"); ex.textContent = "📤 ייצוא צ'אט";
+  ex.onclick = e => { e.stopPropagation(); exportChat(); };
+  const rep = [...document.querySelectorAll("button")].find(b => /דוח תקלה/.test(b.textContent));
+  if(rep) rep.parentNode.insertBefore(ex, rep);
+}
+</script>
+<script>
 // ================= "תומי" – learning support only (no friend mode, no parent settings) =================
 if(window.ROBI_NAME && APP === "haver"){
   haverMode = "study"; try{ localStorage.setItem("haverMode", "study"); }catch(e){}
@@ -2413,7 +2479,8 @@ if(window.ROBI_NAME && APP === "haver"){
   };
   // menu: no parent settings / parents summary / switch
   document.querySelectorAll('button').forEach(b => { const t = b.textContent;
-    if(/הגדרות הורים|סיכום להורים|מעבר לרובי|ספריית שירים|הוסף שירים/.test(t)) b.style.display = "none"; });
+    if(/הגדרות הורים|סיכום להורים|מעבר לרובי|ספריית שירים|הוסף שירים|חזרה לרובוט|מסך פנים|התחל פגישה|הצג\/הסתר מצלמה/.test(t)) b.style.display = "none"; });
+  try{ const h1 = document.querySelector("h1"); if(h1) h1.textContent = h1.textContent.replace(/.*–/, "📚 תומי –"); }catch(e){}
   // a simple "🔑 מפתחות" window
   const kb = document.createElement("div"); kb.id = "tomiKeys";
   kb.style.cssText = "display:none;position:fixed;inset:0;z-index:99990;background:#0008;align-items:center;justify-content:center";
@@ -2428,10 +2495,14 @@ if(window.ROBI_NAME && APP === "haver"){
   card.appendChild(close); kb.appendChild(card); document.body.appendChild(kb);
   kb.onclick = e => e.stopPropagation();
   window.openTomiKeys = function(){ try{ renderKeys(); }catch(e){} kb.style.display = "flex"; if(!getKeys().length) addKeyRow(""); };
+  // "🔑 הוסף מפתח" – only inside the menu
   const kbtn = document.createElement("button"); kbtn.textContent = "🔑 הוסף מפתח";
-  kbtn.style.cssText = "position:fixed;top:64px;left:8px;z-index:150;font-size:15px;padding:6px 12px;border-radius:18px;border:0;background:#ffffffdd;color:#0d2240;box-shadow:0 1px 4px #0004";
   kbtn.onclick = e => { e.stopPropagation(); openTomiKeys(); };
-  document.body.appendChild(kbtn);
+  const rep = [...document.querySelectorAll("button")].find(b => /דוח תקלה/.test(b.textContent));
+  if(rep) rep.parentNode.insertBefore(kbtn, rep); else document.body.appendChild(kbtn);
+  // history and fault report are deleted by themselves every 10 minutes
+  try{ localStorage.setItem("autoDel", "0.1667"); if(!localStorage.getItem("lastPurge")) localStorage.setItem("lastPurge", String(Date.now())); }catch(e){}
+  setInterval(autoPurge, 60000);
   // whenever the old settings box would open (e.g. no key yet) – open the keys window instead
   setInterval(() => {
     if(sb && sb.style.display === "block"){ sb.style.display = "none"; openTomiKeys(); }
