@@ -113,7 +113,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 84</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 86</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -1542,7 +1542,7 @@ function showChooser(){
     '<button style="font-size:22px;padding:14px 22px;margin:4px;border-radius:30px;border:0;background:#2b6cb0;color:#fff" onclick="event.stopPropagation();chooseMode(\'type\')">⌨️ בהקלדה</button>' +
     '<div style="font-size:14px;opacity:.8;margin-top:10px">אפשר להחליף בכל רגע בכפתור ⌨️ / 🎤</div>';
   document.body.appendChild(d);
-  sayGreeting("שלום, אני " + botName() + ". איך תרצה להשתמש בי? בקול, או בהקלדה?");
+  if(APP !== "haver") sayGreeting("שלום, אני " + botName() + ". איך תרצה להשתמש בי? בקול, או בהקלדה?");   // in haver: written only, no voice
 }
 function chooseMode(m){
   const d = document.getElementById("chooser"); if(d) d.remove();
@@ -1601,6 +1601,7 @@ async function fileChosen(inp){
   typeIn.value = "";
   setCaption("⏳ קורא את " + f.name + "...");
   addLog("me", "📎 " + f.name + " – " + q);
+  try{ if(/^image/.test(f.type) && window.chatAddImage) window.chatAddImage(f); }catch(e){}
   fileBusy = true; try{ stopAllVoice(); }catch(e){}
   try{
     let part;
@@ -2227,7 +2228,7 @@ if(APP === "haver"){
       '<label style="margin:0 10px"><input type="radio" name="hvIO" value="voice" ' + (localStorage.getItem("hvIO") !== "type" ? "checked" : "") + '> 🎤 בקול</label>' +
       '<label style="margin:0 10px"><input type="radio" name="hvIO" value="type" ' + (localStorage.getItem("hvIO") === "type" ? "checked" : "") + '> ⌨️ בהקלדה (שקט)</label></div>';
     document.body.appendChild(d);
-    sayGreeting("שלום, אני " + botName() + ", החבר ותומך הלמידה שלך. איך תרצה להשתמש בי עכשיו? כחבר, או כתומך למידה?");
+    // the opening question is written only, without voice (as requested)
   };
   window.pickHaver = function(m){
     const io = (document.querySelector('input[name=hvIO]:checked') || {}).value || "voice";
@@ -2284,19 +2285,56 @@ ${mem}
     if(cls !== "me") hideTypingDots();
     if(!typingMode && cls !== "me" && !/^[📎📱]/.test(text)){
       const vc = document.getElementById("voiceChat");
-      if(vc){ const vb = document.createElement("div"); vb.className = "b"; vb.textContent = cleanMd(text.replace(/^[^:]{1,12}:\s*/, ""));
+      if(vc){ const vb = document.createElement("div"); vb.className = "b"; vb.textContent = cleanMd(text.replace(/^[^:]{1,12}:\s*/, "")); vb.dataset.txt = vb.textContent;
         const t2 = document.createElement("span"); t2.className = "tm"; t2.textContent = new Date().toLocaleTimeString("he-IL", {timeZone:"Asia/Jerusalem", hour:"2-digit", minute:"2-digit"});
         vb.appendChild(t2); vc.appendChild(vb); while(vc.children.length > 30) vc.firstChild.remove(); vc.scrollTop = vc.scrollHeight;
         document.getElementById("face").classList.add("vc"); }
     }
+    if(cls === "me" && /^📎/.test(text) && /קרא קודם את כל הדף|תמלל את ההקלטה|מה יש כאן\?/.test(text)){ if(typingMode) showTypingDots(); return; }   // the photo itself is shown instead of the long instruction
     const b = document.createElement("div");
     b.className = "b " + (cls === "me" ? "me" : "bot");
-    b.textContent = cleanMd(cls === "me" ? text.replace(/^[^:]*:\s*/, "") : text.replace(/^[^:]{1,12}:\s*/, ""));
+    b.textContent = cleanMd(cls === "me" ? text.replace(/^[^:]*:\s*/, "") : text.replace(/^[^:]{1,12}:\s*/, "")); b.dataset.txt = b.textContent;
     const tm = document.createElement("span"); tm.className = "tm"; tm.textContent = new Date().toLocaleTimeString("he-IL", {timeZone:"Asia/Jerusalem", hour:"2-digit", minute:"2-digit"});
     b.appendChild(tm);
     cv.appendChild(b); cv.scrollTop = cv.scrollHeight;
     if(cls === "me" && typingMode) showTypingDots();
   };
+  // a photo you send shows in the chat like in WhatsApp
+  window.chatAddImage = function(f){
+    const url = URL.createObjectURL(f);
+    ["chatView", "voiceChat"].forEach(id => {
+      const box = document.getElementById(id); if(!box) return;
+      const b = document.createElement("div"); b.className = "b me imgB";
+      b.style.cssText = "padding:4px 4px 18px;max-width:70%";
+      const im = document.createElement("img"); im.src = url; im.style.cssText = "display:block;max-width:100%;max-height:260px;border-radius:8px";
+      im.onclick = e => { e.stopPropagation(); const o = document.createElement("div");
+        o.style.cssText = "position:fixed;inset:0;z-index:99999;background:#000e;display:flex;align-items:center;justify-content:center";
+        const big = document.createElement("img"); big.src = url; big.style.cssText = "max-width:100%;max-height:100%"; o.appendChild(big);
+        o.onclick = ev => { ev.stopPropagation(); o.remove(); }; document.body.appendChild(o); };
+      im.onload = () => { box.scrollTop = box.scrollHeight; };
+      b.appendChild(im);
+      const tm = document.createElement("span"); tm.className = "tm"; tm.textContent = new Date().toLocaleTimeString("he-IL", {timeZone:"Asia/Jerusalem", hour:"2-digit", minute:"2-digit"});
+      b.appendChild(tm); box.appendChild(b); box.scrollTop = box.scrollHeight;
+    });
+  };
+  // tap a message → "📋 העתק הודעה" (copies only that message, like WhatsApp)
+  function copyText(t){
+    let ok = false;
+    try{ const ta = document.createElement("textarea"); ta.value = t; ta.setAttribute("readonly",""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length); ok = document.execCommand("copy"); ta.remove(); }catch(e){}
+    try{ if(navigator.clipboard) navigator.clipboard.writeText(t).catch(()=>{}); ok = true; }catch(e){}
+    return ok;
+  }
+  function msgMenu(ev){
+    const b = ev.target.closest(".b"); if(!b || !b.dataset.txt) return;
+    document.querySelectorAll(".cpyMenu").forEach(x => x.remove());
+    const m = document.createElement("div"); m.className = "cpyMenu";
+    m.style.cssText = "position:fixed;z-index:99999;left:50%;transform:translateX(-50%);bottom:90px;background:#075e54;color:#fff;border-radius:22px;padding:12px 22px;font-size:20px;box-shadow:0 4px 14px rgba(0,0,0,.4)";
+    m.textContent = "📋 העתק הודעה";
+    m.onclick = e => { e.stopPropagation(); copyText(b.dataset.txt); m.textContent = "✓ הועתק – אפשר להדביק"; setTimeout(() => m.remove(), 1500); };
+    document.body.appendChild(m); setTimeout(() => { try{ m.remove(); }catch(e){} }, 5000);
+  }
+  document.addEventListener("click", ev => { try{ if(ev.target.closest && ev.target.closest("#chatView .b, #voiceChat .b")) msgMenu(ev); }catch(e){} }, true);
   // "רובי מקליד..." – like WhatsApp
   let dotsT = null;
   window.showTypingDots = function(){
