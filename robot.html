@@ -113,7 +113,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 79</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 80</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -965,9 +965,10 @@ function liveConnect(greeting){
       model: "models/" + model,
       generationConfig:{ responseModalities:["AUDIO"],
         speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName: localStorage.getItem("voice") || "Puck" } } } },
-      systemInstruction:{ parts:[{ text: liveSystemPrompt() }] },
+      systemInstruction:{ parts:[{ text: liveSystemPrompt() + (liveSearch ? "\nיש לך חיפוש בגוגל. כששואלים על משהו עדכני (מזג אוויר, חדשות, פוליטיקה, מחירים, תוצאות, אירועים, מה קורה היום) – חפש בגוגל וענה לפי מה שמצאת, בקצרה. אל תמציא מידע עדכני מהזיכרון." : "") }] },
       inputAudioTranscription:{}, outputAudioTranscription:{},
-      ...(liveTools ? { tools:[{ functionDeclarations:toolsFor([
+      ...(!liveTools && liveSearch ? { tools:[{ googleSearch:{} }] } : {}),
+      ...(liveTools ? { tools:[ ...(liveSearch ? [{ googleSearch:{} }] : []), { functionDeclarations:toolsFor([
         { name:"play_song", description:"מנגן שיר מספריית השירים של המשפחה. השתמש כשמבקשים לשמוע / לנגן שיר.",
           parameters:{ type:"OBJECT", properties:{ query:{ type:"STRING", description:"שם השיר, הזמר או הקטגוריה שביקשו (למשל: חנוכה, שמח, אברהם פריד)" } }, required:["query"] } },
         { name:"play_youtube", description:"מחפש שיר ביוטיוב ומנגן אותו. השתמש רק כשמבקשים במפורש 'מיוטיוב'.",
@@ -1027,6 +1028,7 @@ function liveConnect(greeting){
   ws.onclose = ev => {
     tech("Live נסגר: " + ev.code + " " + (ev.reason||"") + (gotSetup ? "" : " (לפני שהתחבר)"));
     liveReady = false;
+    if(!ws?._manual && liveSearch && (!gotSetup || /search|grounding|tool/i.test(ev.reason||"")) && !/quota|exhaust|429/i.test(ev.reason||"") && talking){ liveSearch = false; tech("Live בלי חיפוש בגוגל"); setTimeout(()=>liveConnect(liveGreeting), 300); return; }
     if(!gotSetup && liveTools && songsCache.length && talking && !ws?._manual){ liveTools = false; tech("Live בלי כלים (שירים)"); setTimeout(()=>liveConnect(liveGreeting), 300); return; }
     if(!gotSetup && liveFastVad && talking && !ws?._manual){ liveFastVad = false; setTimeout(()=>liveConnect(liveGreeting), 300); return; }
     if(liveOpenedAt){ countUse("sec", (Date.now() - liveOpenedAt)/1000, liveKeyIdx); liveOpenedAt = 0; }
@@ -1691,6 +1693,7 @@ async function postMail(subject, body){
 // =====================================================================
 let songsCache = [], songAudio = null, pendingSong = null, liveTools = true, songBase = 0.01, duckT = null, songVol = 0.75;   // a bit below max, so the robot can still hear "עצור"
 let ytOn = false;
+let liveSearch = true;   // Google search inside the voice conversation (turned off by itself if it breaks the connection)
 const songPlaying = () => (songAudio && !songAudio.paused) || ytOn;
 // ---- YouTube: find a video with Google search, play it in a full-screen player ----
 async function findYouTube(q){
