@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 88</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 90</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -245,8 +245,21 @@ setInterval(() => { try{ window.RobiPhone && RobiPhone.alive && RobiPhone.alive(
 function renderKeys(){ keyList.innerHTML = ""; const ks = getKeys(); (ks.length ? ks : [""]).forEach(k => addKeyRow(k)); }
 function addKeyRow(v){
   const n = keyList.children.length + 1, d = document.createElement("div");
-  d.innerHTML = 'מפתח ' + n + ': <input class="keyIn" type="password" size="34" placeholder="הדבק כאן מפתח"> <button type="button" onclick="this.parentNode.remove()" title="מחק">✕</button>';
-  d.querySelector("input").value = v || ""; keyList.appendChild(d);
+  d.innerHTML = 'מפתח ' + n + ': <input class="keyIn" type="password" size="34" placeholder="הדבק כאן מפתח"> <button type="button" onclick="this.parentNode.remove();keysAutoSave()" title="מחק">✕</button>';
+  const inp = d.querySelector("input"); inp.value = v || ""; keyList.appendChild(d);
+  ["input", "change", "paste"].forEach(ev => inp.addEventListener(ev, () => setTimeout(keysAutoSave, 50)));
+}
+// keys are saved the moment they are pasted (so nothing is lost if the screen reloads before pressing "save")
+function keysAutoSave(){
+  try{
+    const ks = [...document.querySelectorAll(".keyIn")].map(x => x.value.trim().replace(/\s+/g, "")).filter(x => x.length > 20);
+    if(!ks.length) return;
+    const old = JSON.stringify(getKeys()); if(JSON.stringify(ks) === old) return;
+    localStorage.setItem("gkeys", JSON.stringify(ks));
+    let m = document.getElementById("keySaved");
+    if(!m){ m = document.createElement("div"); m.id = "keySaved"; m.style.cssText = "color:#2f855a;font-weight:bold;margin:4px 0"; keyList.parentNode.insertBefore(m, keyList.nextSibling); }
+    m.textContent = "✓ המפתחות נשמרו (" + ks.length + ")"; clearTimeout(m._t); m._t = setTimeout(() => m.textContent = "", 4000);
+  }catch(e){}
 }
 const APP = window.ROBI_APP || "family";      // family / haver (friend & study) / ozer (assistant) / gan (kids)
 const PHONE_TOOLS = ["open_app","set_reminder","list_reminders","cancel_reminder","call_contact","send_sms","send_whatsapp","play_in_app","open_bluetooth","toggle_setting","setup_hands"];
@@ -2375,5 +2388,56 @@ ${mem}
 }
 </script>
 
+<script>
+// ================= "תומי" – learning support only (no friend mode, no parent settings) =================
+if(window.ROBI_NAME && APP === "haver"){
+  haverMode = "study"; try{ localStorage.setItem("haverMode", "study"); }catch(e){}
+  const tomiBadge = () => { try{ const bd = document.getElementById("modeBadge"); if(bd){ bd.textContent = "📚 תומך למידה"; bd.style.pointerEvents = "none"; } }catch(e){} };
+  tomiBadge(); setTimeout(tomiBadge, 1500);
+  // opening: only "voice or typing" – written, no question about friend/study
+  showChooser = function(){
+    if(document.getElementById("chooser")) return;
+    const d = document.createElement("div"); d.id = "chooser"; d.dataset.t = "1";
+    d.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:160;background:#0d2240f2;color:#fff;padding:18px 14px 22px;text-align:center;border-radius:22px 22px 0 0;font-size:20px";
+    const B = (bg, txt, io) => '<button style="font-size:21px;padding:14px 20px;margin:5px;border-radius:30px;border:0;background:' + bg + ';color:#fff" onclick="event.stopPropagation();tomiGo(\'' + io + '\')">' + txt + '</button>';
+    d.innerHTML = '<div style="margin-bottom:12px">שלום, אני ' + botName() + ' 👋<br>תומך הלמידה שלך.</div>' + B("#2f855a", "🎤 בקול", "voice") + B("#2b6cb0", "⌨️ בהקלדה", "type");
+    document.body.appendChild(d);
+  };
+  if(document.getElementById("chooser")){ document.getElementById("chooser").remove(); showChooser(); }
+  window.tomiGo = function(io){
+    localStorage.setItem("hvIO", io); haverMode = "study"; tomiBadge();
+    const d = document.getElementById("chooser"); if(d) d.remove();
+    try{ greetSrc && greetSrc.stop(); }catch(e){}
+    if(talking) liveClose(); talking = false;
+    chooseMode(io === "type" ? "type" : "voice");
+  };
+  // menu: no parent settings / parents summary / switch
+  document.querySelectorAll('button').forEach(b => { const t = b.textContent;
+    if(/הגדרות הורים|סיכום להורים|מעבר לרובי|ספריית שירים|הוסף שירים/.test(t)) b.style.display = "none"; });
+  // a simple "🔑 מפתחות" window
+  const kb = document.createElement("div"); kb.id = "tomiKeys";
+  kb.style.cssText = "display:none;position:fixed;inset:0;z-index:99990;background:#0008;align-items:center;justify-content:center";
+  const card = document.createElement("div");
+  card.style.cssText = "background:#fff;color:#111;border-radius:16px;padding:16px;width:92%;max-width:520px;max-height:85vh;overflow:auto;font-size:17px;direction:rtl";
+  card.innerHTML = '<div style="font-size:22px;font-weight:bold;margin-bottom:8px">🔑 מפתחות</div><div style="font-size:15px;margin-bottom:8px">מדביקים מפתח – והוא נשמר מיד.</div>';
+  const sb = document.getElementById("settingsBox"), kh = document.getElementById("keyHelp");
+  if(sb && kh){ const nodes = []; for(let n = sb.firstChild; n; n = n.nextSibling){ nodes.push(n); if(n === kh) break; }
+    nodes.forEach(n => { if(n.nodeName === "B") return; card.appendChild(n); }); }
+  const close = document.createElement("button"); close.textContent = "✓ סיום"; close.style.cssText = "font-size:19px;padding:10px 26px;margin-top:12px;border-radius:24px;border:0;background:#2f855a;color:#fff";
+  close.onclick = e => { e.stopPropagation(); keysAutoSave(); kb.style.display = "none"; };
+  card.appendChild(close); kb.appendChild(card); document.body.appendChild(kb);
+  kb.onclick = e => e.stopPropagation();
+  window.openTomiKeys = function(){ try{ renderKeys(); }catch(e){} kb.style.display = "flex"; if(!getKeys().length) addKeyRow(""); };
+  const kbtn = document.createElement("button"); kbtn.textContent = "🔑 הוסף מפתח";
+  kbtn.style.cssText = "position:fixed;top:64px;left:8px;z-index:150;font-size:15px;padding:6px 12px;border-radius:18px;border:0;background:#ffffffdd;color:#0d2240;box-shadow:0 1px 4px #0004";
+  kbtn.onclick = e => { e.stopPropagation(); openTomiKeys(); };
+  document.body.appendChild(kbtn);
+  // whenever the old settings box would open (e.g. no key yet) – open the keys window instead
+  setInterval(() => {
+    if(sb && sb.style.display === "block"){ sb.style.display = "none"; openTomiKeys(); }
+    const c = document.getElementById("chooser"); if(c && !c.dataset.t){ c.remove(); showChooser(); }   // always Tomi's own opening
+  }, 300);
+}
+</script>
 </body>
 </html>
