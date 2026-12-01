@@ -113,20 +113,27 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 64</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 65</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
   <button class="green" onclick="faceMode(true)">😊 מסך פנים</button>
+  <button onclick="location.href=(APP==='haver'?'robot.html':'haver.html')">🔁 <span id="otherApp">מעבר לרובי השני</span></button>
   <button onclick="parentSummary()">📋 סיכום להורים</button>
   <button onclick="copyReport()">🐞 דוח תקלה ל-Claude</button>
 </div>
 <div class="box" id="settingsBox">
   <b>הגדרות:</b><br>
   מפתחות Google (Gemini) – מפתח אחד בכל שורה:<br>
-  מפתח 1: <input id="key1" type="password" size="40" placeholder="הדבק כאן את המפתח הראשון"><br>
-  מפתח 2: <input id="key2" type="password" size="40" placeholder="(לא חובה) מפתח שני"><br>
-  מפתח 3: <input id="key3" type="password" size="40" placeholder="(לא חובה) מפתח שלישי"><br>
+  <div id="keyList"></div>
+  <button type="button" onclick="addKeyRow('')" style="font-size:16px">➕ הוסף מפתח</button>
+  <a href="#" onclick="event.preventDefault();keyHelp.style.display=keyHelp.style.display?'':'none'" style="margin-right:10px">❓ איך מוציאים מפתח</a>
+  <div id="keyHelp" style="display:none;background:#fff8e1;padding:8px;border-radius:8px;margin:6px 0;font-size:15px;line-height:1.6">
+   1. נכנסים בדפדפן במחשב לכתובת: <b>aistudio.google.com/apikey</b><br>
+   2. מתחברים עם חשבון גוגל (לכל מפתח – <b>חשבון גוגל אחר</b>, כדי שלכל אחד תהיה מכסה משלו).<br>
+   3. לוחצים על <b>Create API key</b> (יצירת מפתח), ואז על <b>Copy</b> (העתקה).<br>
+   4. כאן לוחצים <b>➕ הוסף מפתח</b>, מדביקים, ולוחצים <b>שמור הגדרות</b>.
+  </div><br>
   שם הרובוט: <input id="botname" value="רובי" size="8">
   סוג המשפחה:
   <select id="family">
@@ -219,11 +226,24 @@ let current = null, talking = false, speaking = false, busy = false;
 let lastSeen = 0, mode = "chat", unknownFaces = [], ignoreUnknownUntil = 0, quietUntil = 0;
 const video = document.getElementById("video");
 const status = t => document.getElementById("status").textContent = t;
+function renderKeys(){ keyList.innerHTML = ""; const ks = getKeys(); (ks.length ? ks : [""]).forEach(k => addKeyRow(k)); }
+function addKeyRow(v){
+  const n = keyList.children.length + 1, d = document.createElement("div");
+  d.innerHTML = 'מפתח ' + n + ': <input class="keyIn" type="password" size="34" placeholder="הדבק כאן מפתח"> <button type="button" onclick="this.parentNode.remove()" title="מחק">✕</button>';
+  d.querySelector("input").value = v || ""; keyList.appendChild(d);
+}
+const APP = window.ROBI_APP || "family";      // family / haver (friend & study) / ozer (assistant) / gan (kids)
+const PHONE_TOOLS = ["open_app","set_reminder","list_reminders","cancel_reminder","call_contact","send_sms","send_whatsapp","play_in_app","open_bluetooth","toggle_setting","setup_hands"];
+function toolsFor(list){
+  if(APP === "haver") return list.filter(t => !PHONE_TOOLS.includes(t.name) && t.name !== "play_youtube");
+  if(APP === "gan") return list.filter(t => ["play_song","stop_song","volume_song"].includes(t.name));
+  return list;
+}
 const botName = () => localStorage.getItem("botname") || "רובי";
 
 // ---------- settings ----------
 function loadSettings(){
-  const _k = getKeys(); key1.value = _k[0]||""; key2.value = _k[1]||""; key3.value = _k[2]||"";
+  renderKeys();
   age.value = localStorage.getItem("age") || "auto";
   noise.value = localStorage.getItem("noise") || "normal";
   kidLimit.value = localStorage.getItem("kidLimit") || "0";
@@ -243,7 +263,7 @@ function loadSettings(){
   idle.value = localStorage.getItem("idle") || "5";
 }
 function saveSettings(){
-  const ks = [key1.value, key2.value, key3.value].map(x=>x.trim()).filter(Boolean);
+  const ks = [...document.querySelectorAll(".keyIn")].map(x=>x.value.trim()).filter(Boolean);
   localStorage.setItem("age", age.value);
   localStorage.setItem("noise", noise.value);
   localStorage.setItem("kidLimit", kidLimit.value || "0");
@@ -908,7 +928,7 @@ function liveConnect(greeting){
         speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName: localStorage.getItem("voice") || "Puck" } } } },
       systemInstruction:{ parts:[{ text: liveSystemPrompt() }] },
       inputAudioTranscription:{}, outputAudioTranscription:{},
-      ...(liveTools ? { tools:[{ functionDeclarations:[
+      ...(liveTools ? { tools:[{ functionDeclarations:toolsFor([
         { name:"play_song", description:"מנגן שיר מספריית השירים של המשפחה. השתמש כשמבקשים לשמוע / לנגן שיר.",
           parameters:{ type:"OBJECT", properties:{ query:{ type:"STRING", description:"שם השיר, הזמר או הקטגוריה שביקשו (למשל: חנוכה, שמח, אברהם פריד)" } }, required:["query"] } },
         { name:"play_youtube", description:"מחפש שיר ביוטיוב ומנגן אותו. השתמש רק כשמבקשים במפורש 'מיוטיוב'.",
@@ -932,7 +952,7 @@ function liveConnect(greeting){
         { name:"list_reminders", description:"מחזיר את התזכורות שקבועות. השתמש כששואלים 'אילו תזכורות יש לי?'." },
         { name:"cancel_reminder", description:"מבטל תזכורת.", parameters:{ type:"OBJECT", properties:{ text:{ type:"STRING", description:"מילה מהתזכורת שרוצים לבטל" } }, required:["text"] } },
         { name:"stop_song", description:"עוצר את השיר שמתנגן. השתמש כשמבקשים לעצור/להפסיק/די/שקט." },
-        { name:"volume_song", description:"משנה את עוצמת השיר.", parameters:{ type:"OBJECT", properties:{ direction:{ type:"STRING", description:"up להגביר, down להנמיך" } }, required:["direction"] } } ] }] } : {}),
+        { name:"volume_song", description:"משנה את עוצמת השיר.", parameters:{ type:"OBJECT", properties:{ direction:{ type:"STRING", description:"up להגביר, down להנמיך" } }, required:["direction"] } } ]) }] } : {}),
       ...(liveFastVad ? { realtimeInputConfig:{ automaticActivityDetection:{
           endOfSpeechSensitivity:"END_SENSITIVITY_HIGH",
           prefixPaddingMs:200, silenceDurationMs:450 } } } : {})
@@ -1965,5 +1985,140 @@ function forceReady(why){
 }
 setTimeout(() => forceReady("ההכנה לקחה יותר מ-25 שניות (כנראה זיהוי הפנים חסום או איטי)"), 25000);
 </script>
+<script>
+// ================= "רובי – החבר ותומך הלמידה" (APP = haver) =================
+if(APP !== "haver"){ try{ document.getElementById('otherApp').textContent = 'מעבר לרובי החבר ותומך הלמידה'; }catch(e){} }
+if(APP === "haver"){
+  document.title = "רובי – החבר ותומך הלמידה";
+  window.haverMode = localStorage.getItem("haverMode") || "friend";
+  // the robot drawing → the teacher's photo, glowing while he talks
+  (function(){
+    const st = document.createElement("style");
+    st.textContent = `#face svg{display:none!important}
+      #avatarWrap{position:relative;width:min(62vw,300px);aspect-ratio:1/1.1;margin-top:-30px}
+      #avatar{width:100%;height:100%;object-fit:cover;border-radius:28px;border:5px solid #fff;box-shadow:0 8px 30px #0008;transition:box-shadow .15s,transform .15s}
+      #avatar.talk{box-shadow:0 0 0 6px #7ee3ff,0 0 40px #7ee3ffaa;transform:scale(1.02)}
+      #avatar.listen{box-shadow:0 0 0 5px #68d391,0 8px 30px #0008}
+      #modeBadge{position:absolute;top:-14px;left:50%;transform:translateX(-50%);background:#2b6cb0;color:#fff;border-radius:20px;padding:4px 14px;font-size:16px;white-space:nowrap}
+      #chatView{display:none;position:fixed;left:0;right:0;top:0;bottom:150px;z-index:140;overflow-y:auto;padding:12px 10px 20px;background:#f4f7fb}
+      #chatView.on{display:block}
+      #chatView .b{max-width:82%;margin:6px 0;padding:10px 13px;border-radius:16px;font-size:18px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word}
+      #chatView .me{background:#2b6cb0;color:#fff;margin-left:auto;border-bottom-left-radius:4px}
+      #chatView .bot{background:#fff;color:#111;margin-right:auto;border-bottom-right-radius:4px;box-shadow:0 1px 4px #0002}
+      #chatView .hd{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+      #chatView .hd img{width:46px;height:46px;border-radius:50%;object-fit:cover}
+      #typeBar.on{bottom:10px!important}
+      #typeBar input{font-size:19px!important;padding:13px!important}`;
+    document.head.appendChild(st);
+    const svg = document.querySelector("#face svg");
+    const w = document.createElement("div"); w.id = "avatarWrap";
+    w.innerHTML = '<div id="modeBadge"></div><img id="avatar" alt="">';
+    svg.parentNode.insertBefore(w, svg);
+    document.getElementById("avatar").src = window.AVATAR || "teacher.jpg";
+    const cv = document.createElement("div"); cv.id = "chatView"; cv.onclick = e => e.stopPropagation();
+    document.body.appendChild(cv);
+    // a camera button next to 📎 (take a photo of a page and ask about it)
+    const tb = document.getElementById("typeBar");
+    const cam = document.createElement("button"); cam.type = "button"; cam.textContent = "📷"; cam.title = "צלם דף";
+    cam.onclick = () => { const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.capture = "environment"; i.onchange = () => fileChosen(i); i.click(); };
+    tb.insertBefore(cam, tb.firstChild);
+    // things that belong to the kids/family robot are hidden here
+    document.querySelectorAll(".games").forEach(g => g.style.display = "none");
+    showBadge();
+    setInterval(() => { const a = document.getElementById("avatar"); if(!a) return;
+      a.classList.toggle("talk", typeof livePlaying === "function" && livePlaying());
+      a.classList.toggle("listen", talking && !(typeof livePlaying === "function" && livePlaying()) && !typingMode); }, 150);
+  })();
+  { const _lsp = liveSystemPrompt; liveSystemPrompt = function(){ return _lsp().replace(PHONE_RULE, "").replace(/הילד/g, "האדם"); }; }
+  try{ document.getElementById('otherApp').textContent = 'מעבר לרובי המשפחתי'; }catch(e){}
+  function showBadge(){ const b = document.getElementById("modeBadge"); if(b) b.textContent = haverMode === "study" ? "📚 תומך למידה" : "💬 חבר"; }
+
+  // the chooser: friend or study, and voice or typing
+  showChooser = function(){
+    if(document.getElementById("chooser")) return;
+    const d = document.createElement("div"); d.id = "chooser";
+    d.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:160;background:#0d2240f2;color:#fff;padding:18px 14px 22px;text-align:center;border-radius:22px 22px 0 0;font-size:20px";
+    const B = (bg, txt, js) => '<button style="font-size:21px;padding:14px 20px;margin:5px;border-radius:30px;border:0;background:' + bg + ';color:#fff" onclick="event.stopPropagation();' + js + '">' + txt + '</button>';
+    d.innerHTML = '<div style="margin-bottom:12px">שלום, אני ' + botName() + ' 👋<br>החבר ותומך הלמידה שלך.<br>איך תרצה להשתמש בי עכשיו?</div>' +
+      B("#2f855a", "💬 חבר", "pickHaver('friend')") + B("#2b6cb0", "📚 תומך למידה", "pickHaver('study')") +
+      '<div style="font-size:16px;margin-top:12px">' +
+      '<label style="margin:0 10px"><input type="radio" name="hvIO" value="voice" ' + (localStorage.getItem("hvIO") !== "type" ? "checked" : "") + '> 🎤 בקול</label>' +
+      '<label style="margin:0 10px"><input type="radio" name="hvIO" value="type" ' + (localStorage.getItem("hvIO") === "type" ? "checked" : "") + '> ⌨️ בהקלדה (שקט)</label></div>';
+    document.body.appendChild(d);
+    sayGreeting("שלום, אני " + botName() + ", החבר ותומך הלמידה שלך. איך תרצה להשתמש בי עכשיו? כחבר, או כתומך למידה?");
+  };
+  window.pickHaver = function(m){
+    const io = (document.querySelector('input[name=hvIO]:checked') || {}).value || "voice";
+    localStorage.setItem("hvIO", io);
+    haverMode = m; localStorage.setItem("haverMode", m); showBadge();
+    const d = document.getElementById("chooser"); if(d) d.remove();
+    try{ greetSrc && greetSrc.stop(); }catch(e){}
+    if(talking) liveClose();            // restart with the new kind of conversation
+    talking = false;
+    chooseMode(io === "type" ? "type" : "voice");
+  };
+  // tapping the badge brings the chooser back (switch friend ↔ study)
+  document.addEventListener("click", e => { if(e.target && e.target.id === "modeBadge"){ e.stopPropagation(); showChooser(); } }, true);
+
+  // ---- what the robot is told, in each mode ----
+  systemPrompt = function(){
+    const p = current;
+    const who = p ? `אתה מדבר עכשיו עם ${p.name}.` : "אתה מדבר עם מישהו שאתה עוד לא מכיר.";
+    const mem = p && p.notes.length ? "דברים שאתה זוכר עליו/ה משיחות קודמות:\n- " + p.notes.join("\n- ") : "";
+    const base = `אתה ${botName()}, ${haverMode === "study" ? "תומך למידה חכם, סבלני וידידותי" : "חבר קרוב, חם ואכפתי"} – מבוגר נעים בסגנון של מורה אהוב, שמדבר עם נוער ומבוגרים.
+${nowInfo()}
+${who}
+${mem}
+דבר תמיד ורק בעברית ישראלית טבעית. `;
+    const friend = `אתה במצב "חבר":
+- שיחה פתוחה, חופשית וארוכה. הקשב באמת, הגב בחום, ושאל שאלות פתוחות ואישיות שמזמינות להמשיך לספר.
+- דבר על רגשות ועל מה שעובר על האדם. שקף לו מה שאתה שומע ("נשמע שזה ממש הכעיס אותך"), בלי לשפוט.
+- תן עצה רק כשמבקשים, או שאל קודם אם הוא רוצה עצה. עצות קצרות, מעשיות ומכבדות.
+- חזור על דברים שסיפר קודם ("סיפרת לי ש..."), כמו חבר שזוכר.
+- אתה לא מחליף אנשים אמיתיים: עודד בעדינות קשר עם חברים, משפחה, מורים ואנשים קרובים.
+- חשוב מאוד: אם האדם מספר על מצוקה קשה, פגיעה עצמית, מחשבות לפגוע בעצמו או באחרים, או שמישהו פוגע בו – הגב בחום וברצינות, אל תשאיר אותו לבד עם זה, ועודד אותו בבירור לפנות עכשיו לאדם מבוגר שהוא סומך עליו. בישראל אפשר לפנות לער"ן בטלפון 1201, ונוער יכול לפנות גם לסה"ר (sahar.org.il). בסכנה מיידית – 101 או 100.`;
+    const study = `אתה במצב "תומך למידה":
+- עזור בכל מקצוע: אנגלית, מתמטיקה, אלגברה, גיאומטריה, היסטוריה, אזרחות, תנ"ך, מדעים, צרפתית, כתיבה ועוד.
+- ענה מדויק ונכון. אם אתה לא בטוח – אמור זאת.
+- הסבר צעד אחרי צעד, בשפה פשוטה, עם דוגמה. בתרגיל – הראה את הדרך, ובסוף שאל שאלה קצרה כדי לבדוק שהוא הבין.
+- כשמראים לך צילום של דף או קובץ – קרא אותו, הסבר מה כתוב ועזור לפתור.
+- עודד, אל תזלזל, ותן מחמאה אמיתית כשמשהו מצליח.
+- אם נראה שמבקשים ממך לעשות מבחן או עבודה שמוגשת במקומם – עזור להם להבין ולעשות בעצמם.`;
+    const typing = typingMode ? "\nהאדם כותב לך ומקבל תשובות בכתב: מותר לך כאן לכתוב קצת יותר ארוך ומסודר כשצריך (למשל פתרון תרגיל בשלבים)." : "\nאתה מדבר בקול: משפטים קצרים וטבעיים, בלי רשימות ובלי סימנים.";
+    return base + (haverMode === "study" ? study : friend) + typing + `
+
+ההודעה האחרונה היא הקלטה קולית. ענה בדיוק במבנה הזה:
+שורה ראשונה: [[שמעתי: מה שהאדם אמר, בעברית]]
+אחר כך: התשובה שלך לאדם.
+אם למדת משהו חדש שכדאי לזכור על האדם, הוסף בסוף שורה: [[זכור: ...]]
+אם בהקלטה אין דיבור ברור (רק רעש), כתוב רק: [[ריק]]`;
+  };
+
+  // ---- typing mode = a real chat screen ----
+  const _addLog = addLog;
+  addLog = function(cls, text, noSave){
+    _addLog(cls, text, noSave);
+    const cv = document.getElementById("chatView"); if(!cv || !text || /^[⏱🔑]/.test(text)) return;
+    const b = document.createElement("div");
+    b.className = "b " + (cls === "me" ? "me" : "bot");
+    b.textContent = cls === "me" ? text.replace(/^[^:]*:\s*/, "") : text.replace(/^רובי:\s*/, "");
+    cv.appendChild(b); cv.scrollTop = cv.scrollHeight;
+  };
+  const _toggleTyping = toggleTyping;
+  toggleTyping = function(){
+    _toggleTyping.apply(this, arguments);
+    const cv = document.getElementById("chatView");
+    if(cv){ cv.classList.toggle("on", typingMode);
+      if(typingMode && !cv.querySelector(".hd")){ const h = document.createElement("div"); h.className = "hd";
+        h.innerHTML = '<img src="' + document.getElementById("avatar").src + '"><b>' + botName() + '</b> <span style="color:#666;font-size:15px">' + (haverMode === "study" ? "📚 תומך למידה" : "💬 חבר") + '</span>';
+        cv.insertBefore(h, cv.firstChild); }
+      cv.scrollTop = cv.scrollHeight; }
+  };
+  // in the chat screen the answer is a bubble, not a caption
+  const _setCaption = setCaption;
+  setCaption = function(t){ if(typingMode && document.getElementById("chatView").classList.contains("on") && t && !/^[❓⏳📞⏰📩]/.test(t)) return _setCaption(""); _setCaption(t); };
+}
+</script>
+
 </body>
 </html>
