@@ -113,7 +113,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 81</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 82</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -646,17 +646,24 @@ function nowInfo(){
 }
 // ---------- brain (Gemini) ----------
 // a smarter (slower) brain for photos, files and recordings: thinks before answering
+// newest first; Google retires old models for new keys, so we keep several
+const SMART_MODELS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.1-pro-preview", "gemini-3.6-flash", "gemini-flash-latest", "gemini-2.5-flash"];
+const noThink = {};
 async function geminiSmart(system, contents){
   // strongest brain first. The strong brain has a small daily limit of its own, so when it is
   // used up we just move to the next brain – WITHOUT marking the key as used up (the key still
   // works for talking). Each key is tried in turn, quietly.
   const ks = getKeys(), order = ks.map((_, j) => (keyIdx() + j) % ks.length);
-  for(const m of ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-flash-latest"]){
+  for(const m of SMART_MODELS){
     for(const ki of order){
       let tries = 0;
       while(tries++ < 2){
         try{
-          const body = {contents, generationConfig:{maxOutputTokens:12000, temperature:0.2, thinkingConfig:{thinkingBudget: m.includes("pro") ? 8192 : 6144}}};
+          const g3 = /gemini-3/.test(m) || /latest/.test(m);
+          const gc = {maxOutputTokens:16000};
+          if(!noThink[m]) gc.thinkingConfig = g3 ? {thinkingLevel:"high"} : {thinkingBudget:6144};
+          if(!g3) gc.temperature = 0.2;
+          const body = {contents, generationConfig:gc};
           if(system) body.systemInstruction = {parts:[{text:system}]};
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {method:"POST",
             headers:{"content-type":"application/json", "x-goog-api-key": ks[ki]}, body: JSON.stringify(body)});
@@ -664,6 +671,7 @@ async function geminiSmart(system, contents){
           if(!data.error){ countUse("req"); const t = (data.candidates?.[0]?.content?.parts || []).filter(x => !x.thought).map(x=>x.text||"").join("").trim(); if(t){ tech("קובץ נענה ע\"י " + m + " (מפתח " + (ki+1) + ")"); return t; } break; }
           const c = data.error.code;
           tech("מודל " + m + " מפתח " + (ki+1) + ": " + (data.error.message || c).toString().slice(0, 60));
+          if(c === 400 && /think/i.test(data.error.message||"") && !noThink[m]){ noThink[m] = true; continue; }
           if(c === 503 || c === 500){ await new Promise(r=>setTimeout(r, 2000)); continue; }
           break;
         }catch(e){ break; }
@@ -676,8 +684,8 @@ async function gemini(system, contents){
   // several ways to ask; if one fails we try the next
   const tries = [
     {m:MODEL, think:true}, {m:MODEL, think:false},
-    {m:"gemini-flash-latest", think:false}, {m:"gemini-2.5-flash", think:false},
-    {m:MODEL, think:false}, {m:"gemini-flash-latest", think:false}
+    {m:"gemini-flash-latest", think:false}, {m:"gemini-3.5-flash-lite", think:false},
+    {m:"gemini-3.6-flash", think:false}, {m:MODEL, think:false}, {m:"gemini-flash-latest", think:false}
   ];
   let data = null, lastMsg = "";
   for(let i=0;i<tries.length;i++){
@@ -709,7 +717,7 @@ async function gemini(system, contents){
 async function geminiStream(system, contents, onText){
   const tries = [
     {m:MODEL, think:true}, {m:MODEL, think:false},
-    {m:"gemini-flash-latest", think:false}, {m:"gemini-2.5-flash", think:false}
+    {m:"gemini-flash-latest", think:false}, {m:"gemini-3.5-flash-lite", think:false}
   ];
   let lastCode = 0, lastMsg = "";
   for(let i=0;i<tries.length;i++){
@@ -1034,7 +1042,8 @@ function liveConnect(greeting){
     tech("Live נסגר: " + ev.code + " " + (ev.reason||"") + (gotSetup ? "" : " (לפני שהתחבר)"));
     liveReady = false;
     if(!ws?._manual && liveSearch && (!gotSetup || /search|grounding|tool/i.test(ev.reason||"")) && !/quota|exhaust|429/i.test(ev.reason||"") && talking){ liveSearch = false; tech("Live בלי חיפוש בגוגל"); setTimeout(()=>liveConnect(liveGreeting), 300); return; }
-    if(!gotSetup && liveTools && songsCache.length && talking && !ws?._manual){ liveTools = false; tech("Live בלי כלים (שירים)"); setTimeout(()=>liveConnect(liveGreeting), 300); return; }
+    if(!gotSetup && /quota|exhaust|429/i.test(ev.reason||"") && talking && !ws?._manual){ if(nextKey()){ setTimeout(()=>liveConnect(liveGreeting), 300); return; } }
+    if(!gotSetup && liveTools && songsCache.length && !/quota|exhaust|429/i.test(ev.reason||"") && talking && !ws?._manual){ liveTools = false; tech("Live בלי כלים (שירים)"); setTimeout(()=>liveConnect(liveGreeting), 300); return; }
     if(!gotSetup && liveFastVad && talking && !ws?._manual){ liveFastVad = false; setTimeout(()=>liveConnect(liveGreeting), 300); return; }
     if(liveOpenedAt){ countUse("sec", (Date.now() - liveOpenedAt)/1000, liveKeyIdx); liveOpenedAt = 0; }
     if(gotSetup && talking && !sleeping && !ws?._manual && !meetingOn && !/quota|exhaust|limit|429/i.test(ev.reason||"")){ tech("מתחבר מחדש בשקט"); setTimeout(()=>liveConnect("החיבור התחדש באמצע שיחה. אל תברך ואל תשאל מה שלומי – רק תגיד 'כן, אני כאן' בעברית ותמשיך להקשיב."), 400); return; }
@@ -1705,7 +1714,7 @@ const songPlaying = () => (songAudio && !songAudio.paused) || ytOn;
 async function findYouTube(q){
   const body = { contents:[{role:"user", parts:[{text:"חפש ביוטיוב את השיר: " + q + ". החזר רק קישור מלא לסרטון ביוטיוב בצורה https://www.youtube.com/watch?v=XXXXXXXXXXX – בלי שום מילה נוספת."}]}],
                  tools:[{google_search:{}}] };
-  for(const m of ["gemini-2.5-flash", "gemini-flash-latest"]){
+  for(const m of ["gemini-flash-latest", "gemini-3.6-flash", "gemini-2.5-flash"]){
     try{
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {method:"POST",
         headers:{"content-type":"application/json", "x-goog-api-key": curKey()}, body: JSON.stringify(body)});
