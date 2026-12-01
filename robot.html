@@ -113,7 +113,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 87</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 88</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -254,7 +254,7 @@ function toolsFor(list){
   if(APP === "gan") return list.filter(t => ["play_song","stop_song","volume_song"].includes(t.name));
   return list;
 }
-const botName = () => localStorage.getItem("botname") || "רובי";
+const botName = () => localStorage.getItem("botname") || window.ROBI_NAME || "רובי";
 
 // ---------- settings ----------
 function loadSettings(){
@@ -293,7 +293,7 @@ function saveSettings(){
   localStorage.setItem("mailTime", mailTime.value || "20:00");
   localStorage.setItem("talkLen", talkLen.value);
   localStorage.setItem("gkeys", JSON.stringify(ks)); localStorage.setItem("keyIdx", "0"); showUsage();
-  localStorage.setItem("botname", botname.value.trim() || "רובי");
+  localStorage.setItem("botname", botname.value.trim() || window.ROBI_NAME || "רובי");
   localStorage.setItem("family", family.value);
   localStorage.setItem("voice", voice.value);
   localStorage.setItem("engine", engine.value);
@@ -2078,7 +2078,7 @@ setTimeout(() => forceReady("ההכנה לקחה יותר מ-25 שניות (כנ
 // ================= "רובי – החבר ותומך הלמידה" (APP = haver) =================
 if(APP !== "haver"){ try{ document.getElementById('otherApp').textContent = 'מעבר לרובי החבר ותומך הלמידה'; }catch(e){} }
 if(APP === "haver"){
-  document.title = "רובי – החבר ותומך הלמידה";
+  document.title = window.ROBI_NAME ? window.ROBI_NAME + " – תומך הלמידה" : "רובי – החבר ותומך הלמידה";
   window.haverMode = localStorage.getItem("haverMode") || "friend";
   // the robot drawing → the teacher's photo, glowing while he talks
   (function(){
@@ -2168,7 +2168,7 @@ if(APP === "haver"){
       a.classList.toggle("listen", talking && !(typeof livePlaying === "function" && livePlaying()) && !typingMode); }, 150);
   })();
   { const _lsp = liveSystemPrompt; liveSystemPrompt = function(){ return _lsp().replace(PHONE_RULE, "").replace(/הילד/g, "האדם") + "\nאם שמעת רק חלק מהמשפט – נסה להבין לפי ההקשר וענה. בקש לחזור רק אם באמת לא הבנת כלום, ואל תגיד שיש רעש."; }; }
-  try{ document.getElementById('otherApp').textContent = 'מעבר לרובי המשפחתי'; }catch(e){}
+  try{ document.getElementById('otherApp').textContent = 'מעבר לרובי המשפחתי'; if(window.ROBI_NAME) document.getElementById('otherApp').parentNode.style.display = "none"; }catch(e){}
   // ---- live camera: see the page, press the big button, the photo goes to Robi ----
   window.openLiveCamera = async function(){
     let ov = document.getElementById("camOv");
