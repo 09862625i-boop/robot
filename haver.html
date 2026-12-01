@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 65</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 66</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -135,6 +135,8 @@ if(!window.speechSynthesis){
    3. לוחצים על <b>Create API key</b> (יצירת מפתח), ואז על <b>Copy</b> (העתקה).<br>
    4. כאן לוחצים <b>➕ הוסף מפתח</b>, מדביקים, ולוחצים <b>שמור הגדרות</b>.
   </div><br>
+  מחיקה אוטומטית של שיחות ודוחות:
+  <select id="autoDel"><option value="0">לעולם לא</option><option value="6">כל 6 שעות</option><option value="12">כל 12 שעות</option><option value="24">כל יום</option><option value="168">כל שבוע</option></select><br>
   שם הרובוט: <input id="botname" value="רובי" size="8">
   סוג המשפחה:
   <select id="family">
@@ -227,6 +229,17 @@ let current = null, talking = false, speaking = false, busy = false;
 let lastSeen = 0, mode = "chat", unknownFaces = [], ignoreUnknownUntil = 0, quietUntil = 0;
 const video = document.getElementById("video");
 const status = t => document.getElementById("status").textContent = t;
+// delete old conversations and reports by themselves (setting "מחיקה אוטומטית")
+function autoPurge(){
+  const h = parseInt(localStorage.getItem("autoDel") || "0"); if(!h) return;
+  const last = parseInt(localStorage.getItem("lastPurge") || "0");
+  if(!last){ localStorage.setItem("lastPurge", String(Date.now())); return; }
+  if(Date.now() - last < h * 3600000) return;
+  localStorage.setItem("lastPurge", String(Date.now()));
+  localStorage.removeItem("convlog"); localStorage.removeItem("techlog"); localStorage.removeItem("daylog");
+  try{ techLog.length = 0; log.innerHTML = ""; const cv = document.getElementById("chatView"); if(cv) cv.querySelectorAll(".b").forEach(x => x.remove()); }catch(e){}
+}
+setTimeout(autoPurge, 3000); setInterval(autoPurge, 10 * 60000);
 function renderKeys(){ keyList.innerHTML = ""; const ks = getKeys(); (ks.length ? ks : [""]).forEach(k => addKeyRow(k)); }
 function addKeyRow(v){
   const n = keyList.children.length + 1, d = document.createElement("div");
@@ -245,6 +258,7 @@ const botName = () => localStorage.getItem("botname") || "רובי";
 // ---------- settings ----------
 function loadSettings(){
   renderKeys();
+  autoDel.value = localStorage.getItem("autoDel") || "0";
   age.value = localStorage.getItem("age") || "auto";
   noise.value = localStorage.getItem("noise") || "normal";
   kidLimit.value = localStorage.getItem("kidLimit") || "0";
@@ -265,6 +279,7 @@ function loadSettings(){
 }
 function saveSettings(){
   const ks = [...document.querySelectorAll(".keyIn")].map(x=>x.value.trim()).filter(Boolean);
+  localStorage.setItem("autoDel", autoDel.value); autoPurge();
   localStorage.setItem("age", age.value);
   localStorage.setItem("noise", noise.value);
   localStorage.setItem("kidLimit", kidLimit.value || "0");
@@ -1515,7 +1530,7 @@ function pickFile(){ fileIn.click(); }
 async function fileChosen(inp){
   const f = inp.files[0]; inp.value = ""; if(!f) return;
   if(f.size > 18 * 1024 * 1024){ alert("הקובץ גדול מדי (עד 18MB)"); return; }
-  const q = typeIn.value.trim() || "מה יש כאן? תסכם בקצרה, ותגיד מה אפשר לשפר אם זה רלוונטי.";
+  const q = typeIn.value.trim() || (window.haverMode === "study" ? "מה כתוב כאן? הסבר בפשטות, ואם יש תרגילים או שאלות – פתור אותם צעד אחרי צעד." : "מה יש כאן? תסכם בקצרה, ותגיד מה אפשר לשפר אם זה רלוונטי.");
   typeIn.value = "";
   setCaption("⏳ קורא את " + f.name + "...");
   addLog("me", "📎 " + f.name + " – " + q);
@@ -1535,7 +1550,7 @@ async function fileChosen(inp){
                              [{role:"user", parts:[part, {text: q}]}]);
     setCaption(ans); addLog("bot", botName() + ": " + ans);
     // say a short version out loud
-    if(talking && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] אמור בקול, בקצרה ובטבעיות, את עיקר התשובה הזו (התשובה המלאה כתובה על המסך): " + ans.slice(0, 1500));
+    if(talking && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] האדם הראה לך עכשיו " + (/^image/.test(f.type) ? "תמונה" : "קובץ") + ". זו התשובה שהכנת עליו (היא כתובה על המסך): " + ans.slice(0, 3000) + "\nאמור בקול, בקצרה ובטבעיות, את העיקר, ושאל אם יש שאלה על זה. אם ישאלו אחר כך על התמונה – ענה לפי המידע הזה.");
   }catch(e){ setCaption("לא הצלחתי לקרוא את הקובץ: " + e.message); }
 }
 function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
@@ -2023,6 +2038,12 @@ if(APP === "haver"){
     const cam = document.createElement("button"); cam.type = "button"; cam.textContent = "📷"; cam.title = "צלם דף";
     cam.onclick = () => { const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.capture = "environment"; i.onchange = () => fileChosen(i); i.click(); };
     tb.insertBefore(cam, tb.firstChild);
+    const fb = document.createElement("div"); fb.id = "faceFileBtns";
+    fb.style.cssText = "position:fixed;right:12px;bottom:96px;z-index:120;display:flex;flex-direction:column;gap:10px";
+    fb.innerHTML = '<button style="font-size:26px;padding:10px 13px;border-radius:50%;border:0;background:#ffffffdd">📷</button><button style="font-size:26px;padding:10px 13px;border-radius:50%;border:0;background:#ffffffdd">📎</button>';
+    fb.children[0].onclick = e => { e.stopPropagation(); cam.click(); };
+    fb.children[1].onclick = e => { e.stopPropagation(); pickFile(); };
+    document.getElementById("face").appendChild(fb);
     // things that belong to the kids/family robot are hidden here
     document.querySelectorAll(".games").forEach(g => g.style.display = "none");
     showBadge();
