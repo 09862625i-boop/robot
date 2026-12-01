@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 91</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 92</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -2439,7 +2439,8 @@ if(APP === "haver"){
   const st = document.createElement("style");
   st.textContent = `body.menuOn #chatView, body.menuOn #chatHead, body.menuOn #chooser, body.menuOn #selBar, body.menuOn #typingDots{display:none!important}
     #backToChat{display:none;position:sticky;top:0;z-index:50;width:100%;margin:0 0 10px;font-size:20px;padding:14px;border:0;border-radius:0 0 14px 14px;background:#008069;color:#fff;text-align:right}
-    body.menuOn #backToChat{display:block}`;
+    body.menuOn #backToChat{display:block}
+    body:has(#chooser) #faceFileBtns{display:none!important}`;
   document.head.appendChild(st);
   const back = document.createElement("button"); back.id = "backToChat"; back.textContent = "→ חזרה לשיחה עם " + botName();
   back.onclick = e => { e.stopPropagation(); faceMode(true); };
