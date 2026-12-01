@@ -113,7 +113,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 68</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 69</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -531,7 +531,7 @@ function startAudio(stream){
     const d = new Float32Array(e.inputBuffer.getChannelData(0));
     let pk = 0; for(let i=0;i<d.length;i++){ const a = Math.abs(d[i]); if(a > pk) pk = a; }
     if(pk * inGain > 0.7) inGain = Math.max(0.15, 0.7 / pk);          // too loud – turn down fast
-    else inGain = Math.min(1, inGain * 1.002);                          // slowly back up
+    else inGain = Math.min(pk < 0.25 ? 2.2 : 1, inGain * 1.002);        // slowly back up – and boost a quiet / far voice
     for(let i=0;i<d.length;i++) d[i] *= inGain;
     let sum = 0; for(let i=0;i<d.length;i++) sum += d[i]*d[i];
     const rms = Math.sqrt(sum/d.length), now = performance.now();
@@ -2050,7 +2050,7 @@ if(APP === "haver"){
       a.classList.toggle("talk", typeof livePlaying === "function" && livePlaying());
       a.classList.toggle("listen", talking && !(typeof livePlaying === "function" && livePlaying()) && !typingMode); }, 150);
   })();
-  { const _lsp = liveSystemPrompt; liveSystemPrompt = function(){ return _lsp().replace(PHONE_RULE, "").replace(/הילד/g, "האדם"); }; }
+  { const _lsp = liveSystemPrompt; liveSystemPrompt = function(){ return _lsp().replace(PHONE_RULE, "").replace(/הילד/g, "האדם") + "\nאם שמעת רק חלק מהמשפט – נסה להבין לפי ההקשר וענה. בקש לחזור רק אם באמת לא הבנת כלום, ואל תגיד שיש רעש."; }; }
   try{ document.getElementById('otherApp').textContent = 'מעבר לרובי המשפחתי'; }catch(e){}
   // ---- live camera: see the page, press the big button, the photo goes to Robi ----
   window.openLiveCamera = async function(){
