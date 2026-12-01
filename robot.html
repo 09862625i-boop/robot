@@ -113,7 +113,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 77</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 79</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -238,7 +238,9 @@ function autoPurge(){
   localStorage.removeItem("convlog"); localStorage.removeItem("techlog"); localStorage.removeItem("daylog");
   try{ techLog.length = 0; log.innerHTML = ""; const cv = document.getElementById("chatView"); if(cv) cv.querySelectorAll(".b").forEach(x => x.remove()); }catch(e){}
 }
-setTimeout(autoPurge, 3000); setInterval(autoPurge, 10 * 60000);
+setTimeout(autoPurge, 3000);
+// tell the app "I'm alive" – if this stops (white screen), the app reloads Robi by itself
+setInterval(() => { try{ window.RobiPhone && RobiPhone.alive && RobiPhone.alive(); }catch(e){} }, 10000); setInterval(autoPurge, 10 * 60000);
 function renderKeys(){ keyList.innerHTML = ""; const ks = getKeys(); (ks.length ? ks : [""]).forEach(k => addKeyRow(k)); }
 function addKeyRow(v){
   const n = keyList.children.length + 1, d = document.createElement("div");
@@ -645,16 +647,23 @@ function nowInfo(){
 // ---------- brain (Gemini) ----------
 // a smarter (slower) brain for photos, files and recordings: thinks before answering
 async function geminiSmart(system, contents){
+  // strongest brain first; on "too many requests" switch key and retry the same brain
   for(const m of ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-flash-latest"]){
-    try{
-      const body = {contents, generationConfig:{maxOutputTokens:8000, ...(m.includes("pro") ? {} : {thinkingConfig:{thinkingBudget:4096}})}};
-      if(system) body.systemInstruction = {parts:[{text:system}]};
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {method:"POST",
-        headers:{"content-type":"application/json", "x-goog-api-key": curKey()}, body: JSON.stringify(body)});
-      const data = await res.json();
-      if(!data.error){ countUse("req"); const t = (data.candidates?.[0]?.content?.parts || []).filter(x => !x.thought).map(x=>x.text||"").join("").trim(); if(t){ tech("קובץ נענה ע\"י " + m); return t; } }
-      else tech("מודל " + m + ": " + (data.error.message || data.error.code).toString().slice(0, 80));
-    }catch(e){}
+    for(let attempt=0; attempt<3; attempt++){
+      try{
+        const body = {contents, generationConfig:{maxOutputTokens:12000, temperature:0.2, thinkingConfig:{thinkingBudget: m.includes("pro") ? 8192 : 6144}}};
+        if(system) body.systemInstruction = {parts:[{text:system}]};
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {method:"POST",
+          headers:{"content-type":"application/json", "x-goog-api-key": curKey()}, body: JSON.stringify(body)});
+        const data = await res.json();
+        if(!data.error){ countUse("req"); const t = (data.candidates?.[0]?.content?.parts || []).filter(x => !x.thought).map(x=>x.text||"").join("").trim(); if(t){ tech("קובץ נענה ע\"י " + m); return t; } break; }
+        const c = data.error.code;
+        tech("מודל " + m + ": " + (data.error.message || c).toString().slice(0, 80));
+        if(c === 429 && nextKey()) continue;                                   // other key, same brain
+        if(c === 503 || c === 500){ await new Promise(r=>setTimeout(r, 2000)); continue; }
+        break;
+      }catch(e){ break; }
+    }
   }
   return gemini(system, contents);      // fall back to the quick brain
 }
@@ -1561,7 +1570,7 @@ let lastFileAnswer = "";
 async function fileChosen(inp){
   const f = inp.files[0]; inp.value = ""; if(!f) return;
   if(f.size > 18 * 1024 * 1024){ alert("הקובץ גדול מדי (עד 18MB)"); return; }
-  const q = typeIn.value.trim() || (/^audio|^video/.test(f.type) || /\.(mp3|m4a|wav|ogg|opus|aac|amr|3gp|mp4)$/i.test(f.name) ? "תמלל את ההקלטה במלואה, מילה במילה, בעברית (ואם מדברים בשפה אחרת – תמלל בשפה המקורית ותרגם לעברית). אחרי התמלול כתוב: \"סיכום:\" ובו 3–5 נקודות עיקריות." : null) || (window.haverMode === "study" ? "אם יש כאן תרגילים או שאלות – ענה על כל אחת בנפרד, לפי הסדר, בדיוק במבנה הזה:\nבשאלה 1: (מה שואלים, בקצרה)\nתכתוב: (התשובה הנכונה)\nלמה: (הסבר קצר ופשוט)\n\nבשאלה 2: ...\nוכן הלאה עד השאלה האחרונה, בלי לדלג על אף שאלה. בסוף כתוב משפט עידוד קצר. אם אין תרגילים – תאר בקצרה מה רואים." : "מה יש כאן? תסכם בקצרה, ותגיד מה אפשר לשפר אם זה רלוונטי.");
+  const q = typeIn.value.trim() || (/^audio|^video/.test(f.type) || /\.(mp3|m4a|wav|ogg|opus|aac|amr|3gp|mp4)$/i.test(f.name) ? "תמלל את ההקלטה במלואה, מילה במילה, בעברית (ואם מדברים בשפה אחרת – תמלל בשפה המקורית ותרגם לעברית). אחרי התמלול כתוב: \"סיכום:\" ובו 3–5 נקודות עיקריות." : null) || (window.haverMode === "study" ? "אם יש כאן תרגילים או שאלות – קרא קודם את כל הדף בעיון, כולל כל משפט וכל אפשרות. ענה על כל שאלה בנפרד, לפי הסדר, בדיוק במבנה הזה:\nבשאלה 1: (מה שואלים, בקצרה)\nתכתוב: (התשובה הנכונה – מלאה ומדויקת, בדיוק כפי שצריך לכתוב אותה בדף)\nלמה: (הסבר קצר ופשוט)\n\nבשאלה 2: ...\nוכן הלאה עד השאלה האחרונה, בלי לדלג על אף שאלה.\nכללים חשובים:\n• בשאלת בחירה – בדוק כל אפשרות מול המשפט המלא (שים לב למילים כמו despite / although / however שמראות ניגוד), ובחר את האפשרות שההסבר שלך תומך בה. ההסבר והתשובה חייבים להתאים.\n• בשאלה שמבקשת לכתוב או להמיר משפט – כתוב את כל המשפט עד הסוף. אסור לקצר, אסור לכתוב \"...\" או \"וכו'\" או \"[ההמשך]\".\n• לפני שאתה מסיים – בדוק שוב כל תשובה, ותקן אם מצאת טעות.\nבסוף כתוב משפט עידוד קצר. אם אין תרגילים – תאר בקצרה מה רואים." : "מה יש כאן? תסכם בקצרה, ותגיד מה אפשר לשפר אם זה רלוונטי.");
   typeIn.value = "";
   setCaption("⏳ קורא את " + f.name + "...");
   addLog("me", "📎 " + f.name + " – " + q);
@@ -1578,7 +1587,7 @@ async function fileChosen(inp){
       part = {inline_data:{mime_type: f.type || "application/octet-stream", data: b64}};
     }
     setCaption("⏳ קורא וחושב לעומק... (עד חצי דקה)"); try{ showTypingDots && showTypingDots(); }catch(e){}
-    const ans = await geminiSmart("ענה בעברית, ברור ומסודר. אם מבקשים תמלול – החזר את התמלול המלא. אם מבקשים תרגום – תרגם.",
+    const ans = await geminiSmart("אתה מורה מומחה ובודק מבחנים מדויק מאוד, בכל מקצוע ובכל רמה (כולל אנגלית ברמה אקדמית). ענה בעברית, ברור ומסודר; מילים ומשפטים באנגלית כתוב באנגלית תקינה. כתוב רק באותיות עברית ואנגלית – בלי אותיות בערבית או בשפות אחרות. חשוב לאט ובדוק את עצמך לפני התשובה. אם מבקשים תמלול – החזר את התמלול המלא. אם מבקשים תרגום – תרגם.",
                              [{role:"user", parts:[part, {text: q}]}]);
     lastFileAnswer = ans; setCaption(ans); addLog("bot", botName() + ": " + ans);
     // say a short version out loud
