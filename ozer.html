@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 105</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 106</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -2841,7 +2841,7 @@ if(window.ROBI_NAME && APP === "haver"){
       else if(a === "sel") startSelect();
       else if(a === "stars") starsPanel();
       else if(a === "speed") speedPanel();
-      else if(a === "exp") exportChat(); else if(a === "keys") keysPanel(); };
+      else if(a === "exp") exportChat(); };
     document.body.appendChild(m);
     setTimeout(() => document.addEventListener("click", function cl(){ const x = document.getElementById("chatMenu"); if(x) x.remove(); document.removeEventListener("click", cl, true); }, true), 50);
   };
@@ -3166,7 +3166,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
       if(a === "menu") faceMode(false); else if(a === "brief") brief(); else if(a === "notes") notesPanel(); else if(a === "lists") listsPanel();
       else if(a === "drive") driveMode(); else if(a === "photo") openLiveCamera(); else if(a === "sel") startSelect();
       else if(a === "stars") document.querySelector('#chatHead .mn') && window.__starsPanel && window.__starsPanel();
-      else if(a === "exp") exportChat(); };
+      else if(a === "exp") exportChat(); else if(a === "keys") keysPanel(); };
     document.body.appendChild(m);
     setTimeout(() => document.addEventListener("click", function cl(){ const x = document.getElementById("chatMenu"); if(x) x.remove(); document.removeEventListener("click", cl, true); }, true), 50);
   };
