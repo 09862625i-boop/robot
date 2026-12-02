@@ -113,7 +113,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 98</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 99</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -1934,10 +1934,15 @@ async function playSong(sg){
   }catch(e){ tech("ניגון נכשל: " + e.message); }
 }
 function stopSong(){ setTimeout(announceSms, 1500); if(ytOn){ ytOn = false; const b = document.getElementById("ytBox"); if(b){ b.innerHTML = ""; b.style.display = "none"; } setCaption(""); } if(songAudio){ songAudio._byUs = true; songAudio.pause(); songAudio = null; setCaption(""); } }
-function handleToolCall(tc){
+async function handleToolCall(tc){
   const responses = [];
   for(const fc of (tc.functionCalls || [])){
     let result = "";
+    if(window.OZER_ASYNC_NAMES && window.OZER_ASYNC_NAMES.includes(fc.name)){
+      result = await window.OZER_ASYNC(fc);
+      responses.push({id: fc.id, name: fc.name, response: {result: result + " — ענה בעברית, קצר וברור."}});
+      tech("כלי: " + fc.name + " → " + String(result).slice(0, 120)); continue;
+    }
     if(window.OZER_TOOL && window.OZER_TOOL(fc)){ result = window.OZER_TOOL(fc, true); }
     else if(fc.name === "open_app"){ const nm = (fc.args && fc.args.name) || "";
       if(!window.RobiPhone) result = "אי אפשר לפתוח אפליקציות מהגרסה הזאת (צריך את אפליקציית רובי החדשה).";
@@ -2621,7 +2626,7 @@ if(window.ROBI_NAME && APP === "haver"){
 }
 </script>
 <script>
-// ================= תומי – גרסה 98: וידאו אונליין, הודעה קולית, האזנה, פגישה, שמורים, תרגום, בדיקה, קצב =================
+// ================= תומי – גרסה 99: וידאו אונליין, הודעה קולית, האזנה, פגישה, שמורים, תרגום, בדיקה, קצב =================
 if(window.ROBI_NAME && APP === "haver"){
   const TOMI = botName();
   // ---------- a full-screen panel with "→ חזרה לשיחה" on top ----------
@@ -2840,9 +2845,15 @@ if(window.ROBI_NAME && APP === "haver"){
     const p = panel("📧 כתובת מייל למסמכים"), b = p.querySelector(".tBody");
     b.innerHTML = '<p style="font-size:17px;margin:0 0 8px">מדביקים כאן את "כתובת ה-URL" של הדוור (מתחילה ב-https://script.google.com). נשמר לתמיד. הסיכומים יישלחו ל-09862625i@gmail.com.</p>' +
       '<input id="tMailUrl" dir="ltr" style="width:100%;font-size:16px;padding:12px;border-radius:12px;border:2px solid #ccc" placeholder="https://script.google.com/macros/s/.../exec">' +
-      '<button class="tBtn" id="tMailTest" style="background:#008069;color:#fff;margin-top:12px">📨 שלח מייל בדיקה</button><p id="tMailMsg" style="font-size:16px"></p>';
+      '<button class="tBtn" id="tMailTest" style="background:#008069;color:#fff;margin-top:12px">📨 שלח מייל בדיקה</button><p id="tMailMsg" style="font-size:16px"></p>' +
+      (window.ROBI_KIND === "ozer" ? '<p style="font-size:17px;margin:14px 0 6px">🔐 קוד סודי (בשביל היומן והמיילים):</p><input id="tGasSec" dir="ltr" style="width:100%;box-sizing:border-box;font-size:16px;padding:12px;border-radius:12px;border:2px solid #ccc" placeholder="eli-...">' +
+        '<button class="tBtn" id="tGasTest" style="background:#2b6cb0;color:#fff;margin-top:10px">📅 בדיקת יומן</button><p id="tGasMsg" style="font-size:16px"></p>' : "");
     const u = b.querySelector("#tMailUrl"); u.value = localStorage.getItem("mailUrl") || "";
     u.oninput = () => { localStorage.setItem("mailUrl", u.value.trim()); if(!localStorage.getItem("mailToken")) localStorage.setItem("mailToken", "tomi-ac168c0df034"); };
+    const gs = b.querySelector("#tGasSec");
+    if(gs){ gs.value = localStorage.getItem("gasSecret") || ""; gs.oninput = () => localStorage.setItem("gasSecret", gs.value.trim());
+      b.querySelector("#tGasTest").onclick = async () => { const m = b.querySelector("#tGasMsg"); m.textContent = "⏳ בודק...";
+        try{ const d = new Date().toISOString().slice(0, 10); const r = await window.OZER_ASYNC({name:"calendar_list", args:{from:d, to:d}}); m.textContent = "✅ " + r; }catch(e){ m.textContent = "❌ " + e.message; } }; }
     b.querySelector("#tMailTest").onclick = async () => {
       if(!/^https:\/\/script\.google\.com\//.test(u.value.trim())){ b.querySelector("#tMailMsg").textContent = "⚠️ הכתובת צריכה להתחיל ב-https://script.google.com"; return; }
       const ok = await postMail("בדיקה מ" + TOMI, "זו בדיקה של שליחת מייל מ" + TOMI + ". אם המייל הגיע – הכול עובד ✅");
@@ -2879,6 +2890,8 @@ ${nowInfo()}
 - "תרשום לי / תזכור ש..." = פתק (add_note). "מה רשמתי?" = show_notes.
 - "תוסיף ... לרשימת קניות/משימות" = list_add. "מה ברשימה?" = list_show. "קניתי / סיימתי ..." = list_remove.
 - "תשלח לי מייל עם..." = send_me_email (רק אחרי שהאדם אישר את התוכן).
+- יומן: "מה יש לי היום/מחר" = calendar_list. "תכניס ליומן..." = calendar_add (רק אחרי "כן").
+- מיילים: "תחפש מייל..." / "יש מיילים חדשים?" = mail_search. ספר בקצרה: ממי, מה הנושא, ומה העיקר.
 - שיחה / SMS / וואטסאפ – רק דרך הכלים, ורק אחרי אישור מפורש "כן".
 ${notes ? "פתקים אחרונים:\n" + notes : ""}
 ${lists ? "הרשימות:\n" + lists : ""}`;
@@ -2890,8 +2903,39 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     { name:"list_add", description:"מוסיף פריטים לרשימה (קניות / משימות / כל רשימה בשם).", parameters:{ type:"OBJECT", properties:{ list:{ type:"STRING", description:"שם הרשימה, למשל: קניות, משימות" }, items:{ type:"STRING", description:"פריטים מופרדים בפסיק" } }, required:["list","items"] } },
     { name:"list_show", description:"מחזיר את הפריטים ברשימה.", parameters:{ type:"OBJECT", properties:{ list:{ type:"STRING" } }, required:["list"] } },
     { name:"list_remove", description:"מוחק פריטים מרשימה (כשקנו / סיימו). items='הכול' מרוקן.", parameters:{ type:"OBJECT", properties:{ list:{ type:"STRING" }, items:{ type:"STRING" } }, required:["list","items"] } },
-    { name:"send_me_email", description:"שולח מייל לאדם עצמו (לכתובת שלו). רק אחרי שאישר את התוכן.", parameters:{ type:"OBJECT", properties:{ subject:{ type:"STRING" }, body:{ type:"STRING" } }, required:["subject","body"] } }
+    { name:"send_me_email", description:"שולח מייל לאדם עצמו (לכתובת שלו). רק אחרי שאישר את התוכן.", parameters:{ type:"OBJECT", properties:{ subject:{ type:"STRING" }, body:{ type:"STRING" } }, required:["subject","body"] } },
+    { name:"calendar_list", description:"קורא את יומן גוגל של האדם. השתמש כששואלים 'מה יש לי היום/מחר/ביום...', 'מה מתוכנן', 'מתי הפגישה'.", parameters:{ type:"OBJECT", properties:{ from:{ type:"STRING", description:"תאריך התחלה YYYY-MM-DD" }, to:{ type:"STRING", description:"תאריך סיום YYYY-MM-DD (כולל)" } }, required:["from","to"] } },
+    { name:"calendar_add", description:"מוסיף אירוע ליומן גוגל. קודם הקרא לאדם מה תכניס (כותרת, יום, שעה) – וקרא לכלי עם confirmed=true רק אחרי שאמר 'כן'.", parameters:{ type:"OBJECT", properties:{ title:{ type:"STRING" }, start:{ type:"STRING", description:"YYYY-MM-DDTHH:MM שעון ישראל" }, end:{ type:"STRING", description:"YYYY-MM-DDTHH:MM (לא חובה)" }, confirmed:{ type:"BOOLEAN" } }, required:["title","start","confirmed"] } },
+    { name:"mail_search", description:"מחפש מיילים בג'ימייל של האדם. השתמש כשמבקשים 'תחפש מייל מ...', 'יש לי מיילים חדשים?', 'מה כתבו לי על...'. q בסגנון חיפוש של ג'ימייל, למשל: from:אלוט, is:unread, subject:פגישה, newer_than:3d.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, max:{ type:"NUMBER" } }, required:["q"] } }
   ];
+  // calendar & mail go through the same "דוור" (Google script), with the secret code kept only on this phone
+  async function gas(payload){
+    const url = localStorage.getItem("mailUrl"), sec = localStorage.getItem("gasSecret");
+    if(!url) throw new Error("אין כתובת דוור – בתפריט: 📧 כתובת מייל למסמכים");
+    if(!sec) throw new Error("אין קוד סודי – בתפריט: 📧 כתובת מייל למסמכים");
+    const r = await fetch(url, {method:"POST", headers:{"Content-Type":"text/plain"}, body: JSON.stringify(Object.assign({secret: sec}, payload))});
+    const j = await r.json(); if(j.error) throw new Error(j.error === "no" ? "הקוד הסודי לא נכון" : j.error); return j;
+  }
+  window.OZER_ASYNC_NAMES = ["calendar_list","calendar_add","mail_search"];
+  window.OZER_ASYNC = async fc => {
+    const a = fc.args || {};
+    try{
+      if(fc.name === "calendar_list"){
+        const j = await gas({action:"cal_list", from: a.from + "T00:00:00+02:00", to: (a.to || a.from) + "T23:59:59+02:00"});
+        return j.events.length ? "ביומן: " + j.events.map(e => e.start + (e.allDay ? " (כל היום)" : "–" + e.end) + " " + e.title + (e.where ? " @ " + e.where : "")).join(" | ") : "אין כלום ביומן בתאריכים האלה.";
+      }
+      if(fc.name === "calendar_add"){
+        if(!a.confirmed) return "עוד לא אושר. הקרא לאדם מה תכניס ליומן ושאל 'להכניס?'. רק אחרי 'כן' קרא שוב עם confirmed=true.";
+        await gas({action:"cal_add", title: a.title, start: a.start + ":00+02:00", end: a.end ? a.end + ":00+02:00" : ""});
+        addLog("bot", "📅 נכנס ליומן: " + a.title + " – " + a.start.replace("T", " ")); return "נכנס ליומן. אמור 'הכנסתי'.";
+      }
+      if(fc.name === "mail_search"){
+        const j = await gas({action:"mail_search", q: a.q, max: a.max || 5});
+        return j.mails.length ? j.mails.map(m => "מאת " + m.from + " | " + m.date + " | " + m.subject + (m.unread ? " (לא נקרא)" : "") + " | " + m.text.slice(0, 300)).join("\n") : "לא נמצאו מיילים.";
+      }
+    }catch(e){ return "לא הצלחתי: " + e.message; }
+    return "";
+  };
   const norm = l => (l || "משימות").replace(/^רשימת\s*/, "").trim() || "משימות";
   window.OZER_TOOL = (fc, run) => {
     const a = fc.args || {}, n = fc.name;
@@ -2954,7 +2998,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     const rem = (window.RobiPhone && RobiPhone.listReminders) ? "" : "";
     const L = J("oLists", {}), z = J("oNotes", []);
     setTimeout(() => liveSendText("[הודעת מערכת – לא מהאדם] תן עכשיו סדר יום קצר לבוקר: ברכת בוקר במשפט אחד" + (NAME() ? " ל" + NAME() : "") +
-      ", התאריך והיום (וגם התאריך העברי), מזג האוויר להיום (חפש בגוגל, באזור רעננה אם לא ידוע אחר), התזכורות של היום (השתמש ב-list_reminders), " +
+      ", התאריך והיום (וגם התאריך העברי), מזג האוויר להיום (חפש בגוגל, באזור רעננה אם לא ידוע אחר), הפגישות ביומן להיום (calendar_list), התזכורות של היום (list_reminders), מיילים חדשים שלא נקראו מהיום (mail_search עם is:unread newer_than:1d – רק ממי והנושא), " +
       "המשימות הפתוחות" + ((L["משימות"] || []).length ? ": " + L["משימות"].join(", ") : " (אין)") + ", ופתק אחרון אם יש" + (z.length ? ": " + z[z.length - 1].t : "") + ". קצר וברור."), talking && liveReady ? 50 : 2500);
   }
 
