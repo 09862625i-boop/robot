@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 115</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 118</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -468,25 +468,39 @@ function phoneAction(kind, a){
   const [name, num] = c.split("|");
   const what = kind === "call_contact" ? "להתקשר ל" + name : (kind === "send_sms" ? "לשלוח SMS ל" : "לשלוח בוואטסאפ ל") + name + ": \"" + a.text + "\"";
   // the robot never does it by itself: it waits until the PERSON says "כן" (checked here, not by the AI)
-  pendingPhone = {kind, num, name, text: a.text || "", what, at: Date.now()};
+  if(pendingPhone && pendingPhone.kind === kind && pendingPhone.num === num && (pendingPhone.text || "") === (a.text || "") && Date.now() - pendingPhone.at < 90000 && pendingPhone.asked){
+    pendingPhone.at = Date.now(); showConfirmBar(what); return "עדיין מחכה לאישור. אמור רק: 'לאישור תגיד כן, או לחץ כן על המסך'."; }
+  pendingPhone = {kind, num, name, text: a.text || "", what, at: Date.now(), asked: true};
+  showConfirmBar(what);
   setCaption("❓ " + what + "?\nלאישור אמור או כתוב: כן");
   return "עוד לא בוצע. שאל את האדם רק: '" + what + "?' ושתוק. המערכת עצמה תבצע כשהאדם יגיד כן, ותודיע לך. אל תגיד שנשלח/חויג עד שתקבל הודעת מערכת.";
 }
 let pendingPhone = null;
 // called with everything the person says or types
+function showConfirmBar(what){
+  const o = document.getElementById("confirmBar"); if(o) o.remove();
+  const d = document.createElement("div"); d.id = "confirmBar";
+  d.style.cssText = "position:fixed;left:8px;right:8px;bottom:90px;z-index:100000;background:#1f2c34;color:#fff;border-radius:16px;padding:12px;text-align:center;font-size:19px;box-shadow:0 4px 14px #0006";
+  d.innerHTML = '<div style="margin-bottom:10px"></div><button data-y="1" style="font-size:20px;padding:12px 26px;margin:0 6px;border:0;border-radius:26px;background:#25d366;color:#fff;font-weight:bold">✅ כן</button><button style="font-size:20px;padding:12px 26px;margin:0 6px;border:0;border-radius:26px;background:#e53e3e;color:#fff;font-weight:bold">✖ לא</button>';
+  d.firstChild.textContent = what + "?";
+  d.onclick = e => { e.stopPropagation(); const b = e.target.closest("button"); if(!b) return; d.remove(); checkPhoneConfirm(b.dataset.y ? "כן" : "לא"); };
+  document.body.appendChild(d); setTimeout(() => { if(document.body.contains(d)) d.remove(); }, 120000);
+}
+function hideConfirmBar(){ const o = document.getElementById("confirmBar"); if(o) o.remove(); }
+function isYes(t){ t = (t || "").trim(); return /^(כן|כן כן|שלח|תשלח|נכון|יאללה|בטח|אישור|תתקשר|תקשר|חייג|תחייג|בסדר|אוקי|ok|תכניס|תקבע|תמחק|מחק)/i.test(t) || (t.length < 60 && /(^|[\s,.])(כן|יש אישור|אני מאשר|מאשר|תתקשר|תחייג)([\s,.!?]|$)/.test(t)); }
 function checkPhoneConfirm(said){
   if(window.pendingCal && said){
     const tc = said.trim();
     if(Date.now() - window.pendingCal.at > 120000) window.pendingCal = null;
-    else if(/^(לא|אל ת|עזוב|תבטל את זה|אל תבטל|אל תמחק|אל תשלח)/.test(tc) || /^לא\b/.test(tc)){ window.pendingCal = null; if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] בוטל. אמור 'בסדר, ביטלתי'."); return true; }
-    else if(/^(כן|נכון|יאללה|בטח|אישור|תכניס|תקבע|תמחק|תשלח|שלח|מחק|בסדר|אוקי|ok)/i.test(tc)){ const c = window.pendingCal; window.pendingCal = null; if(c.run) c.run(); else window.calDoAdd(c.a); return true; }
+    else if(/^(לא|אל ת|עזוב|תבטל את זה|אל תבטל|אל תמחק|אל תשלח)/.test(tc) || /^לא/.test(tc)){ hideConfirmBar(); window.pendingCal = null; if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] בוטל. אמור 'בסדר, ביטלתי'."); return true; }
+    else if(isYes(tc)){ hideConfirmBar(); const c = window.pendingCal; window.pendingCal = null; if(c.run) c.run(); else window.calDoAdd(c.a); return true; }
   }
   if(!pendingPhone || !said) return false;
   if(Date.now() - pendingPhone.at > 90000){ pendingPhone = null; return false; }
   const t = said.trim();
-  if(/^(לא|אל ת|בטל|עזוב|תבטל)/.test(t)){ pendingPhone = null; setCaption(""); if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] הפעולה בוטלה. אמור 'בסדר, ביטלתי'."); return true; }
-  if(!/^(כן|כן כן|שלח|תשלח|נכון|יאללה|בטח|אישור|תתקשר|חייג|בסדר|אוקי|ok)/i.test(t)) return false;
-  const p = pendingPhone; pendingPhone = null; setCaption("");
+  if(/^(לא|אל ת|בטל|עזוב|תבטל)/.test(t)){ pendingPhone = null; setCaption(""); hideConfirmBar(); if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] הפעולה בוטלה. אמור 'בסדר, ביטלתי'."); return true; }
+  if(!isYes(t)) return false;
+  const p = pendingPhone; pendingPhone = null; setCaption(""); hideConfirmBar();
   tech("פעולה בטלפון (אושרה): " + p.what); addLog("bot", "📱 " + p.what);
   const tell = m => { if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] " + m); };
   if(p.kind === "call_contact"){ const r = RobiPhone.call(p.num); tell(r === "ok" ? "מחייג עכשיו. אמור רק 'מחייג'." : "החיוג לא הצליח: " + r); }
@@ -2234,6 +2248,7 @@ if(APP === "haver"){
         background:#efeae2 radial-gradient(#d9d2c5 1px, transparent 1px) 0 0/18px 18px;box-shadow:0 2px 10px #0006}
       #voiceChat:empty{display:none}
       #voiceChat .b{position:relative;max-width:90%;width:fit-content;margin:4px 0 4px auto;padding:7px 10px 18px;border-radius:10px;border-top-right-radius:2px;font-size:17px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word;background:#fff;color:#111;box-shadow:0 1px 1px #0002;min-width:60px}
+      #voiceChat .b.me{background:#d9fdd3;margin:4px auto 4px 0;border-top-right-radius:10px;border-top-left-radius:2px}
       #voiceChat .b .tm{position:absolute;bottom:3px;left:8px;font-size:11px;color:#667781}
       #face.vc{justify-content:flex-start!important;padding-top:44px;box-sizing:border-box}
       #face.vc #avatarWrap{width:min(34vw, 27vh);margin-top:6px}
@@ -2418,9 +2433,9 @@ ${mem}
     _addLog(cls, text, noSave);
     const cv = document.getElementById("chatView"); if(!cv || !text || /^[⏱🔑]/.test(text)) return;
     if(cls !== "me") hideTypingDots();
-    if(!typingMode && cls !== "me" && !/^[📎📱]/.test(text)){
+    if(!typingMode && !/^[📎📱]/.test(text) && !(cls === "me" && /דיבור שלא נקלט/.test(text))){
       const vc = document.getElementById("voiceChat");
-      if(vc){ const vb = document.createElement("div"); vb.className = "b"; vb.textContent = cleanMd(text.replace(/^[^:]{1,12}:\s*/, "")); vb.dataset.txt = vb.textContent;
+      if(vc){ const vb = document.createElement("div"); vb.className = "b" + (cls === "me" ? " me" : ""); vb.textContent = cleanMd(cls === "me" ? text.replace(/^[^:]*:\s*/, "") : text.replace(/^[^:]{1,12}:\s*/, "")); vb.dataset.txt = vb.textContent;
         const t2 = document.createElement("span"); t2.className = "tm"; t2.textContent = new Date().toLocaleTimeString("he-IL", {timeZone:"Asia/Jerusalem", hour:"2-digit", minute:"2-digit"});
         vb.appendChild(t2); vc.appendChild(vb); while(vc.children.length > 30) vc.firstChild.remove(); vc.scrollTop = vc.scrollHeight;
         document.getElementById("face").classList.add("vc"); }
@@ -2533,7 +2548,7 @@ ${mem}
   }
   // export the whole chat (like WhatsApp "ייצוא צ'אט") – copied, ready to paste anywhere
   window.exportChat = function(){
-    const lines = [...document.querySelectorAll("#chatView .b, #voiceChat .b")].filter(x => x.dataset.txt).map(x => {
+    const lines = [...document.querySelectorAll("#chatView .b")].filter(x => x.dataset.txt).map(x => {
       const tm = (x.querySelector(".tm") || {}).textContent || "";
       return "[" + tm + "] " + (x.classList.contains("me") ? "אני" : botName()) + ": " + x.dataset.txt; });
     if(!lines.length){ toast("אין עדיין שיחה לייצא"); return; }
@@ -2942,6 +2957,8 @@ ${nowInfo()}
 - יומן: "מה יש לי היום/מחר" = calendar_list. "תכניס ליומן..." = קרא מיד ל-calendar_add (המערכת שואלת "כן" לבד – אל תשאל אישור בעצמך).
 - שעות ביומן: הבן לבד לפי ההקשר. "בערב/בלילה" + 10 = 22:00, "בבוקר" + 10 = 10:00, "אחר הצהריים" + 4 = 16:00. בלי הקשר – מספר 1–6 הוא אחה"צ, 7–11 בוקר. שאל שאלה אחת בלבד, ורק אם באמת חסר יום או שעה. ברגע שהאדם ענה – קרא מיד ל-calendar_add. לעולם אל תחזור על מה שהוא אמר ואל תשאל שוב "לאיזה יום ושעה" – המערכת כבר תשאל "כן" בעצמה. אם לא נאמר משך – שעה אחת.
 - ביטול/מחיקה ביומן: "תבטל את הפגישה..." / "תמחק את כל הפגישות מחר" = קרא מיד ל-calendar_delete (המערכת שואלת "כן" לבד).
+- דרייב: "מה יש לי בדרייב על..." = drive_find. "תמחק מהדרייב את..." = drive_delete. "תשים את הקובץ בתיקייה X" (אחרי שצירף קובץ) = drive_upload. "תסכם / תקרא לי את הקובץ X מהדרייב" = drive_read.
+- "תענה לשיר ש..." = mail_reply (q כמו 'from:שיר'). "תמחק את המיילים מ..." = mail_delete. המערכת שואלת "כן" לבד.
 - מייל לאחרים: "תשלח מייל לשיר..." = send_email עם השם (המערכת מוצאת את הכתובת מהמיילים הקודמים, ושולחת רק אחרי "כן"). נסח את המייל יפה ובקצרה בשמי.
 - שירים: "אילו שירים יש לי?" / "מה יש לך של אברהם פריד?" / "תכתוב לי את הרשימה" (כשמדברים על שירים) = song_list עם שם הזמר ב-query. הרשימה מוצגת לבד על המסך – אל תקריא אותה.
 - "תנגן אותם אחד אחרי השני" / "תנגן את כולם" / "תנגן שירים של X" = play_artist עם שם הזמר (הנגן מנגן את כולם ברצף).
@@ -2967,6 +2984,12 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     { name:"calendar_add", description:"מוסיף אירוע ליומן גוגל. קרא לכלי מיד כשיש כותרת, יום ושעה – המערכת תשאל את האדם ותכניס רק אחרי 'כן'. אל תגיד 'הכנסתי' בלי הודעת מערכת.", parameters:{ type:"OBJECT", properties:{ title:{ type:"STRING" }, start:{ type:"STRING", description:"YYYY-MM-DDTHH:MM שעון ישראל" }, end:{ type:"STRING", description:"YYYY-MM-DDTHH:MM (לא חובה)" }, confirmed:{ type:"BOOLEAN" } }, required:["title","start"] } },
     { name:"drive_mode", description:"עובר למצב נהיגה (מסך גדול, תשובות קצרות, שמיעה מרחוק). השתמש כשאומרים 'עבור למצב נהיגה', 'אני נוהג', 'מצב רכב'. on=false כשאומרים 'צא ממצב נהיגה'.", parameters:{ type:"OBJECT", properties:{ on:{ type:"BOOLEAN" } } } },
     { name:"calendar_delete", description:"מוחק/מבטל אירועים מיומן גוגל בטווח תאריכים (ואם נאמר – רק כאלה שבכותרת שלהם מופיעה מילה). קרא מיד – המערכת תקריא מה יימחק ותמחק רק אחרי 'כן'.", parameters:{ type:"OBJECT", properties:{ from:{ type:"STRING", description:"YYYY-MM-DD" }, to:{ type:"STRING", description:"YYYY-MM-DD (לא חובה)" }, title:{ type:"STRING", description:"מילה מהכותרת, למשל 'שיר' (לא חובה)" } }, required:["from"] } },
+    { name:"drive_find", description:"מחפש קבצים בגוגל דרייב לפי מילה מהשם. הרשימה מוצגת על המסך עם מספרים.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" } }, required:["q"] } },
+    { name:"drive_delete", description:"מעביר קובץ מהדרייב לאשפה. q = מילה מהשם, או n = מספר מהרשימה האחרונה. המערכת מקריאה ומוחקת רק אחרי 'כן'.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, n:{ type:"NUMBER" } } } },
+    { name:"drive_upload", description:"מעלה לדרייב את הקובץ האחרון שהאדם צירף בשיחה (📎), לתוך תיקייה. folder = שם התיקייה, name = שם חדש לקובץ (לא חובה).", parameters:{ type:"OBJECT", properties:{ folder:{ type:"STRING" }, name:{ type:"STRING" } } } },
+    { name:"drive_read", description:"פותח קובץ מהדרייב ועושה עליו את הבקשה (סיכום, הסבר, מה כתוב...). q = מילה מהשם או n = מספר מהרשימה, request = מה לעשות.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, n:{ type:"NUMBER" }, request:{ type:"STRING" } }, required:["request"] } },
+    { name:"mail_reply", description:"עונה על מייל קיים (באותה שרשרת). q = חיפוש בג'ימייל למייל שעליו עונים, למשל 'from:שיר'. body = נוסח התשובה. המערכת מקריאה ושולחת רק אחרי 'כן'.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, body:{ type:"STRING" } }, required:["q","body"] } },
+    { name:"mail_delete", description:"מעביר מיילים לאשפה (אפשר לשחזר 30 יום). q = חיפוש בג'ימייל, למשל 'from:google' או 'subject:פרסומת'. max = כמה לכל היותר (ברירת מחדל 5). המערכת מקריאה מה יימחק ומוחקת רק אחרי 'כן'.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, max:{ type:"NUMBER" } }, required:["q"] } },
     { name:"send_email", description:"שולח מייל לאדם אחר. to = שם (למשל 'שיר') או כתובת מייל. המערכת מוצאת את הכתובת מהמיילים הקודמים, מקריאה למי ומה, ושולחת רק אחרי 'כן'.", parameters:{ type:"OBJECT", properties:{ to:{ type:"STRING" }, subject:{ type:"STRING" }, body:{ type:"STRING" } }, required:["to","subject","body"] } },
     { name:"play_number", description:"מנגן שיר לפי המספר שלו ברשימת השירים האחרונה שהוצגה ('תנגן את 3').", parameters:{ type:"OBJECT", properties:{ n:{ type:"NUMBER" } }, required:["n"] } },
     { name:"player_control", description:"שליטה בנגן המוזיקה: next=שיר הבא, prev=שיר קודם, pause=עצור, play=תמשיך, up=תגביר, down=תנמיך.", parameters:{ type:"OBJECT", properties:{ action:{ type:"STRING" } }, required:["action"] } },
@@ -2991,7 +3014,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
         "\n- לפני שיחה, הודעה או אירוע ביומן – חזור בקול על השם והתוכן המדויקים ושאל 'נכון?'." +
         "\n- לעולם אל תבקש ממנו להסתכל על המסך, לקרוא או להקליד." : ""); }; }
   window.OZER_TOOLS.push({ name:"navigate", description:"פותח ווייז ומתחיל ניווט לכתובת או למקום. השתמש כשאומרים 'תנווט ל...', 'קח אותי ל...'. אם הכתובת לא ברורה – שאל קודם.", parameters:{ type:"OBJECT", properties:{ place:{ type:"STRING", description:"הכתובת או המקום, כולל עיר, למשל 'אחוזה 100 רעננה'" } }, required:["place"] } });
-  window.OZER_ASYNC_NAMES = ["play_number","player_control","play_artist","calendar_delete","send_email","song_list","navigate","calendar_list","calendar_add","mail_search"];
+  window.OZER_ASYNC_NAMES = ["drive_find","drive_delete","drive_upload","drive_read","mail_reply","mail_delete","play_number","player_control","play_artist","calendar_delete","send_email","song_list","navigate","calendar_list","calendar_add","mail_search"];
   window.calDoAdd = async a => {
     const tell = m => { try{ if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] " + m); }catch(e){} };
     try{
@@ -3009,7 +3032,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
         const r = RobiPhone.navigate(a.place || ""); addLog("bot", "🧭 ניווט ל: " + a.place);
         return r === "ok" ? "ווייז נפתח ומנווט. אמור רק 'מנווט ל" + a.place + "'." : r === "ok-maps" ? "נפתח ניווט בגוגל מפות (ווייז לא נמצא). אמור את זה בקצרה." : "לא הצלחתי לפתוח ניווט: " + r;
       }
-      const ask = (q, run) => { window.pendingCal = {run, at: Date.now()}; return "עוד לא בוצע. שאל את האדם רק: '" + q + "' ושתוק. המערכת עצמה תבצע כשהאדם יגיד כן, ותודיע לך. אל תקרא שוב לכלי."; };
+      const ask = (q, run) => { window.pendingCal = {run, at: Date.now()}; showConfirmBar(q.replace(/\?$/, "")); return "עוד לא בוצע. שאל את האדם רק: '" + q + "' ושתוק. המערכת עצמה תבצע כשהאדם יגיד כן, ותודיע לך. אל תקרא שוב לכלי."; };
       const tellR = m => { try{ if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] " + m); }catch(e){} };
       if(fc.name === "calendar_delete"){
         const rng = {from: a.from + "T00:00:00+02:00", to: (a.to || a.from) + "T23:59:59+02:00", title: a.title || ""};
@@ -3019,6 +3042,67 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
         return ask("למחוק מהיומן " + (j.events.length > 1 ? j.events.length + " אירועים: " : "את: ") + what + "?", async () => {
           try{ const k = await gas(Object.assign({action:"cal_del"}, rng)); addLog("bot", "🗑 נמחק מהיומן: " + k.events.map(e => e.title).join(", ")); tellR("נמחק מהיומן. אמור רק 'מחקתי'."); }
           catch(e){ addLog("bot", "❌ לא הצלחתי למחוק: " + e.message); tellR("המחיקה לא הצליחה. אמור בקצרה."); } });
+      }
+      const pickFile = async () => {
+        if(a.n && window.lastDriveList && window.lastDriveList[a.n - 1]) return window.lastDriveList[a.n - 1];
+        const j = await gas({action:"drive_find", q: a.q || "", max: 10});
+        if(!j.files.length) return null;
+        if(j.files.length > 1){ window.lastDriveList = j.files; showDriveList(j.files); return "many"; }
+        return j.files[0]; };
+      const showDriveList = L => addLog("bot", "📁 קבצים בדרייב (" + L.length + "):\n" + L.map((f, i) => (i + 1) + ". " + f.name + (f.folder ? "  (בתיקייה " + f.folder + ")" : "") + " · " + f.date).join("\n"));
+      if(fc.name === "drive_find"){
+        const j = await gas({action:"drive_find", q: a.q || "", max: 15});
+        if(!j.files.length) return "לא מצאתי קבצים כאלה בדרייב. אמור בקצרה.";
+        window.lastDriveList = j.files; showDriveList(j.files);
+        return "הרשימה (" + j.files.length + ") מוצגת על המסך. אמור רק: 'מצאתי " + j.files.length + " קבצים, הנה הרשימה'.";
+      }
+      if(fc.name === "drive_delete"){
+        const f = await pickFile();
+        if(!f) return "לא מצאתי קובץ כזה בדרייב. אמור בקצרה.";
+        if(f === "many") return "נמצאו כמה קבצים – הרשימה על המסך. שאל איזה מספר למחוק, ואז קרא שוב ל-drive_delete עם n.";
+        return ask("למחוק מהדרייב את '" + f.name + "'" + (f.folder ? " מהתיקייה " + f.folder : ""), async () => {
+          try{ await gas({action:"drive_trash", id: f.id}); addLog("bot", "🗑 הועבר לאשפה בדרייב: " + f.name); tellR("נמחק. אמור רק 'מחקתי'."); }
+          catch(e){ addLog("bot", "❌ לא נמחק: " + e.message); tellR("המחיקה לא הצליחה. אמור בקצרה."); } });
+      }
+      if(fc.name === "drive_upload"){
+        const file = window.lastFiles && window.lastFiles[0];
+        if(!file) return "אין קובץ מצורף. אמור לאדם לצרף קודם את הקובץ עם 📎 (או לשתף אותו לאליעזר), ואז לבקש שוב.";
+        const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(file); });
+        const nm = a.name ? (a.name + (/\.[a-z0-9]{2,5}$/i.test(a.name) ? "" : (file.name.match(/\.[a-z0-9]{2,5}$/i) || [""])[0])) : file.name;
+        const up = async create => gas({action:"drive_upload", folder: a.folder || "", create, name: nm, mime: file.type, data: b64});
+        try{ const k = await up(false); addLog("bot", "📤 הועלה לדרייב: " + k.name + " ← " + k.folder); return "הקובץ הועלה לתיקייה " + k.folder + ". אמור רק 'העליתי'."; }
+        catch(e){ if(!/nofolder/.test(e.message)) throw e;
+          return ask("אין תיקייה בשם '" + a.folder + "'. ליצור אותה ולהעלות לשם את " + nm, async () => {
+            try{ const k = await up(true); addLog("bot", "📤 נוצרה תיקייה והועלה: " + k.name + " ← " + k.folder); tellR("העליתי. אמור רק 'העליתי'."); }
+            catch(e2){ addLog("bot", "❌ לא הועלה: " + e2.message); tellR("ההעלאה לא הצליחה. אמור בקצרה."); } }); }
+      }
+      if(fc.name === "drive_read"){
+        const f = await pickFile();
+        if(!f) return "לא מצאתי קובץ כזה בדרייב. אמור בקצרה.";
+        if(f === "many") return "נמצאו כמה קבצים – הרשימה על המסך. שאל איזה מספר, ואז קרא שוב ל-drive_read עם n.";
+        const j = await gas({action:"drive_read", id: f.id});
+        let file;
+        if(j.text !== undefined) file = new File([j.text], f.name + ".txt", {type:"text/plain"});
+        else { const bin = atob(j.data), u = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); file = new File([u], f.name, {type: j.mime}); }
+        addLog("bot", "📄 פותח מהדרייב: " + f.name);
+        fileChosen({files:[file], value:"", q: (a.request || "סכם את הקובץ") + "\n(בצע מיד ובמלואו, בעברית, בלי שאלות חזרה.)"});
+        return "הקובץ נפתח והתשובה המלאה תופיע על המסך בעוד כמה שניות. אמור רק: 'פותח את הקובץ, רגע'.";
+      }
+      if(fc.name === "mail_reply"){
+        const j = await gas({action:"mail_reply", q: a.q, dry: true});
+        const who = (j.from || "").replace(/<.*>/, "").replace(/"/g, "").trim() || j.from;
+        return ask("לענות ל" + who + " על '" + j.subject + "': " + a.body + "?", async () => {
+          try{ await gas({action:"mail_reply", q: a.q, body: a.body}); addLog("bot", "↩️ נשלחה תשובה ל" + who + ": " + a.body); tellR("התשובה נשלחה. אמור רק 'עניתי'."); }
+          catch(e){ addLog("bot", "❌ התשובה לא נשלחה: " + e.message); tellR("התשובה לא נשלחה. אמור בקצרה."); } });
+      }
+      if(fc.name === "mail_delete"){
+        const mx = Math.min(a.max || 5, 20);
+        const j = await gas({action:"mail_find", q: a.q, max: mx});
+        if(!j.mails.length) return "לא מצאתי מיילים כאלה. אמור בקצרה.";
+        addLog("bot", "🗑 מיילים שיימחקו (" + j.mails.length + "):\n" + j.mails.map((m, i) => (i + 1) + ". " + m.from.replace(/<.*>/, "").replace(/"/g, "").trim() + " – " + m.subject).join("\n"));
+        return ask("להעביר לאשפה " + j.mails.length + " מיילים (הרשימה על המסך)?", async () => {
+          try{ const k = await gas({action:"mail_trash", q: a.q, max: mx}); addLog("bot", "🗑 הועברו לאשפה " + k.mails.length + " מיילים"); tellR("נמחקו. אמור רק 'מחקתי'."); }
+          catch(e){ addLog("bot", "❌ לא נמחק: " + e.message); tellR("המחיקה לא הצליחה. אמור בקצרה."); } });
       }
       if(fc.name === "send_email"){
         let to = (a.to || "").trim(), who = to;
@@ -3067,7 +3151,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
         return j.events.length ? "ביומן: " + j.events.map(e => e.start + (e.allDay ? " (כל היום)" : "–" + e.end) + " " + e.title + (e.where ? " @ " + e.where : "")).join(" | ") : "אין כלום ביומן בתאריכים האלה.";
       }
       if(fc.name === "calendar_add"){
-        window.pendingCal = {a, at: Date.now()};
+        window.pendingCal = {a, at: Date.now()}; showConfirmBar("להכניס ליומן: " + a.title + ", " + a.start.replace("T", " בשעה "));
         const when = a.start.replace("T", " בשעה ");
         return "עוד לא בוצע. שאל את האדם רק: 'להכניס ליומן: " + a.title + ", " + when + "?' ושתוק. המערכת עצמה תכניס כשהאדם יגיד כן, ותודיע לך. אל תקרא שוב לכלי הזה.";
       }
