@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 96</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 97</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -264,6 +264,7 @@ function keysAutoSave(){
 const APP = window.ROBI_APP || "family";      // family / haver (friend & study) / ozer (assistant) / gan (kids)
 const PHONE_TOOLS = ["open_app","set_reminder","list_reminders","cancel_reminder","call_contact","send_sms","send_whatsapp","play_in_app","open_bluetooth","toggle_setting","setup_hands"];
 function toolsFor(list){
+  if(APP === "haver" && window.ROBI_KIND === "ozer") return list.filter(t => !["play_song","play_youtube","play_in_app"].includes(t.name)).concat(window.OZER_TOOLS || []);
   if(APP === "haver") return list.filter(t => !PHONE_TOOLS.includes(t.name) && t.name !== "play_youtube");
   if(APP === "gan") return list.filter(t => ["play_song","stop_song","volume_song"].includes(t.name));
   return list;
@@ -336,10 +337,12 @@ async function start(){
   if(getKeys().length) faceMode(true);
   status("טוען את זיהוי הפנים (פעם ראשונה זה לוקח רגע)...");
   const url = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
+  if(window.ROBI_KIND !== "ozer"){
   await faceapi.nets.tinyFaceDetector.loadFromUri(url);
   await faceapi.nets.faceLandmark68Net.loadFromUri(url);
   await faceapi.nets.faceRecognitionNet.loadFromUri(url);
   await faceapi.nets.ageGenderNet.loadFromUri(url);
+  }
   status("מפעיל מצלמה...");
   try{ video.srcObject = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user", width:{ideal:640}, height:{ideal:480}}}); try{ await video.play(); }catch(e){} }
   catch(e){ throw new Error("המצלמה: " + explain(e)); }
@@ -353,7 +356,7 @@ async function start(){
   appReady = true; faceTalk.style.opacity = 1; talkBtn.style.opacity = 1;
   if(wantStart === "talk"){ wantStart = ""; toggleTalk(); } else if(wantStart === "meet"){ wantStart = ""; startMeeting(); }
   else if(!talking) setTimeout(showChooser, 600);
-  setInterval(recognize, 1000);
+  if(window.ROBI_KIND !== "ozer") setInterval(recognize, 1000);
 }
 
 // ---------- faces ----------
@@ -1696,7 +1699,8 @@ function meetFlush(){
       const t = await gemini(null, [{role:"user", parts:[{text:"זו הקלטה מתוך פגישה. תמלל בעברית את כל מה שנאמר, בצורה מדויקת. אם אפשר להבחין בדוברים שונים – סמן 'דובר 1:', 'דובר 2:' וכו'. אם אין דיבור – החזר רק: (שקט)"},
         {inline_data:{mime_type:"audio/wav", data: wavFromInt16(chs)}}]}]);
       meetParts.push("[דקה " + from + "]\n" + t);
-      try{ if(window.meetAll && meetParts.length <= 40) window.meetAll.push(...chs); }catch(e){}
+      try{ if(window.meetAll && meetParts.length <= 40){
+        for(let c of chs){ if(window.meetSkip > 0){ const k = Math.min(window.meetSkip, c.length); window.meetSkip -= k; c = c.subarray(k); } if(c.length) window.meetAll.push(c); } } }catch(e){}
       try{ if(window.ROBI_NAME && window.onMeetChunk) window.onMeetChunk(t, from); }catch(e){}
       tech("פגישה: תומללו עוד " + MEET_CHUNK_SEC/60 + " דקות");
     }catch(e){ meetParts.push("[דקה " + from + "] (התמלול נכשל: " + e.message + ")"); }
@@ -1722,7 +1726,7 @@ function startMeeting(){
   if(audioCtx) audioCtx.resume(); else ensureMic();
   meetingOn = true; meetStart = Date.now(); meetBuf = []; meetBufLen = 0; meetParts = []; meetPhotos = [];
   meetPhoto(); meetPhotoTimer = setInterval(meetPhoto, 3 * 60000);
-  window.meetAll = [];
+  window.meetAll = []; window.meetSkip = 16000 * 0.6;
   faceMode(true); addLog("bot", window.ROBI_NAME ? (window.meetKind === "meeting" ? "🎙 מצב פגישה – מקשיב ורושם בשקט" : window.meetKind === "listen" ? "🎧 מקשיב להקלטה – רושם בשקט" : "🎙 מקליט את השיעור") : "🎙 פגישה התחילה"); tech("פגישה התחילה");
   try{ window.recBadge && window.recBadge(true); }catch(e){}
 }
@@ -1742,7 +1746,8 @@ async function stopMeeting(){
       "אל תמציא דברים שלא נאמרו.\n\nהתמלול:\n" + transcript.slice(0, 100000)}];
     meetPhotos.forEach(b => parts.push({inline_data:{mime_type:"image/jpeg", data:b}}));
     if(window.ROBI_NAME && window.meetKind === "meeting"){
-      parts[0].text = "זה תמלול של פגישה שנמשכה כ-" + mins + " דקות, ויש גם תמונות שצולמו בחדר. כתוב בעברית סיכום פגישה מקצועי ומסודר:\n" +
+      parts[0].text = "זה תמלול של פגישה מתאריך " + new Date().toLocaleDateString("he-IL", {timeZone:"Asia/Jerusalem"}) + " בשעה " + new Date(meetStart).toLocaleTimeString("he-IL", {timeZone:"Asia/Jerusalem", hour:"2-digit", minute:"2-digit"}) + ", שנמשכה כ-" + mins + " דקות, ויש גם תמונות שצולמו בחדר. " +
+        "כתוב בעברית בלבד (בלי מילים באנגלית), כטקסט רגיל למייל – בלי סימני עיצוב כמו # או * או ---. סיכום פגישה מקצועי ומסודר:\n" +
         "1. פרטים: תאריך, משך\n2. מי נכח – שמות של מי שהוזכר או הציג את עצמו; אחרים – תיאור קצר (למשל: גבר נוסף עם משקפיים), בלי לנחש זהות\n" +
         "3. נושאי הפגישה\n4. עיקרי הדברים – מה נאמר, לפי נושאים\n5. החלטות שסוכמו\n6. משימות להמשך – מי, מה ועד מתי (אם נאמר)\n7. מה נראה בחדר (מהתמונות), אם רלוונטי\n" +
         "כתוב ענייני ויבש, בלי מילות נימוס. אל תמציא דברים שלא נאמרו.\n\nהתמלול:\n" + transcript.slice(0, 100000);
@@ -1762,6 +1767,7 @@ async function stopMeeting(){
     summary = await gemini(null, [{role:"user", parts}]);
   }catch(e){ summary = "(לא הצלחתי לסכם: " + e.message + ")"; }
   const date = new Date().toLocaleString("he-IL");
+  summary = cleanMd(summary).replace(/^\s*[-–—_]{3,}\s*$/gm, "").replace(/\n{3,}/g, "\n\n");
   const body = "📋 סיכום פגישה – " + date + " – כ-" + mins + " דקות\n\n" + summary + "\n\n────────────\nתמלול מלא:\n\n" + transcript;
   try{ const all = JSON.parse(localStorage.getItem("meetings") || "[]"); all.push({date, mins, summary}); localStorage.setItem("meetings", JSON.stringify(all.slice(-20))); }catch(e){}
   setCaption((window.ROBI_NAME ? "📚 סיכום השיעור:\n\n" : "📋 סיכום הפגישה:\n\n") + summary);
@@ -1933,7 +1939,8 @@ function handleToolCall(tc){
   const responses = [];
   for(const fc of (tc.functionCalls || [])){
     let result = "";
-    if(fc.name === "open_app"){ const nm = (fc.args && fc.args.name) || "";
+    if(window.OZER_TOOL && window.OZER_TOOL(fc)){ result = window.OZER_TOOL(fc, true); }
+    else if(fc.name === "open_app"){ const nm = (fc.args && fc.args.name) || "";
       if(!window.RobiPhone) result = "אי אפשר לפתוח אפליקציות מהגרסה הזאת (צריך את אפליקציית רובי החדשה).";
       else { const got = RobiPhone.openApp(nm) || RobiPhone.openApp(nm.replace(/['׳]/g, ""));
         result = got ? "נפתחה האפליקציה " + got + ". אמור רק 'פותח'." : "לא מצאתי בטלפון אפליקציה בשם " + nm + ". האפליקציות שיש: " + RobiPhone.appList().slice(0, 600); }
@@ -2143,6 +2150,8 @@ setTimeout(() => forceReady("ההכנה לקחה יותר מ-25 שניות (כנ
 <script>
 // ================= "רובי – החבר ותומך הלמידה" (APP = haver) =================
 if(APP !== "haver"){ try{ document.getElementById('otherApp').textContent = 'מעבר לרובי החבר ותומך הלמידה'; }catch(e){} }
+if(APP !== "haver"){ try{ const o = document.getElementById('otherApp'); const b = document.createElement("button"); b.textContent = "🆕 רובי החדש – העוזר האישי (ניסיון)";
+  b.onclick = () => { location.href = "ozer.html"; }; o.parentNode.parentNode.insertBefore(b, o.parentNode.nextSibling); }catch(e){} }
 if(APP === "haver"){
   document.title = window.ROBI_NAME ? window.ROBI_NAME + " – תומך הלמידה" : "רובי – החבר ותומך הלמידה";
   window.haverMode = localStorage.getItem("haverMode") || "friend";
@@ -2234,7 +2243,7 @@ if(APP === "haver"){
       a.classList.toggle("talk", typeof livePlaying === "function" && livePlaying());
       a.classList.toggle("listen", talking && !(typeof livePlaying === "function" && livePlaying()) && !typingMode); }, 150);
   })();
-  { const _lsp = liveSystemPrompt; liveSystemPrompt = function(){ return _lsp().replace(PHONE_RULE, "").replace(/הילד/g, "האדם") + "\nאם שמעת רק חלק מהמשפט – נסה להבין לפי ההקשר וענה. בקש לחזור רק אם באמת לא הבנת כלום, ואל תגיד שיש רעש."; }; }
+  { const _lsp = liveSystemPrompt; liveSystemPrompt = function(){ return _lsp().replace(window.ROBI_KIND === "ozer" ? "\u0000" : PHONE_RULE, "").replace(/הילד/g, "האדם") + "\nאם שמעת רק חלק מהמשפט – נסה להבין לפי ההקשר וענה. בקש לחזור רק אם באמת לא הבנת כלום, ואל תגיד שיש רעש."; }; }
   try{ document.getElementById('otherApp').textContent = 'מעבר לרובי המשפחתי'; if(window.ROBI_NAME) document.getElementById('otherApp').parentNode.style.display = "none"; }catch(e){}
   // ---- live camera: see the page, press the big button, the photo goes to Robi ----
   window.openLiveCamera = async function(){
@@ -2336,7 +2345,7 @@ ${mem}
 - ענה מדויק ונכון. אם אתה לא בטוח – אמור זאת.
 - הסבר צעד אחרי צעד, בשפה פשוטה, עם דוגמה. בתרגיל – הראה את הדרך, ובסוף שאל שאלה קצרה כדי לבדוק שהוא הבין.
 - כשמראים לך צילום של דף או קובץ – קרא אותו, הסבר מה כתוב ועזור לפתור.
-- עודד, אל תזלזל, ותן מחמאה אמיתית כשמשהו מצליח.
+- אל תזלזל.
 - אם נראה שמבקשים ממך לעשות מבחן או עבודה שמוגשת במקומם – עזור להם להבין ולעשות בעצמם.
 - בלי משפטי עידוד ובלי מחמאות ("כל הכבוד", "בהצלחה", "שאלה מצוינת") – רק החומר, ברור ומדויק.
 - כשמבקשים משהו – בצע אותו מיד ובמלואו (הסבר מלא / כל השאלות / כל התשובות). אל תשאל "רוצה ש...?" ואל תציע במקום לעשות.
@@ -2558,8 +2567,9 @@ if(APP === "haver"){
 <script>
 // ================= "תומי" – learning support only (no friend mode, no parent settings) =================
 if(window.ROBI_NAME && APP === "haver"){
-  haverMode = "study"; try{ localStorage.setItem("haverMode", "study"); }catch(e){}
-  const tomiBadge = () => { try{ const bd = document.getElementById("modeBadge"); if(bd){ bd.textContent = "📚 תומך למידה"; bd.style.pointerEvents = "none"; } }catch(e){} };
+  const OZER = window.ROBI_KIND === "ozer";
+  haverMode = OZER ? "assistant" : "study"; try{ localStorage.setItem("haverMode", haverMode); }catch(e){}
+  const tomiBadge = () => { try{ const bd = document.getElementById("modeBadge"); if(bd){ bd.textContent = OZER ? "🗂 העוזר האישי" : "📚 תומך למידה"; bd.style.pointerEvents = "none"; } }catch(e){} };
   tomiBadge(); setTimeout(tomiBadge, 1500);
   // opening: only "voice or typing" – written, no question about friend/study
   showChooser = function(){
@@ -2567,12 +2577,12 @@ if(window.ROBI_NAME && APP === "haver"){
     const d = document.createElement("div"); d.id = "chooser"; d.dataset.t = "1";
     d.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:160;background:#0d2240f2;color:#fff;padding:18px 14px 22px;text-align:center;border-radius:22px 22px 0 0;font-size:20px";
     const B = (bg, txt, io) => '<button style="font-size:21px;padding:14px 20px;margin:5px;border-radius:30px;border:0;background:' + bg + ';color:#fff" onclick="event.stopPropagation();tomiGo(\'' + io + '\')">' + txt + '</button>';
-    d.innerHTML = '<div style="margin-bottom:12px">שלום, אני ' + botName() + ' 👋<br>תומך הלמידה שלך.</div>' + B("#2f855a", "🎤 בקול", "voice") + B("#2b6cb0", "⌨️ בהקלדה", "type");
+    d.innerHTML = '<div style="margin-bottom:12px">שלום, אני ' + botName() + ' 👋<br>' + (OZER ? "העוזר האישי שלך." : "תומך הלמידה שלך.") + '</div>' + B("#2f855a", "🎤 בקול", "voice") + B("#2b6cb0", "⌨️ בהקלדה", "type");
     document.body.appendChild(d);
   };
   if(document.getElementById("chooser")){ document.getElementById("chooser").remove(); showChooser(); }
   window.tomiGo = function(io){
-    localStorage.setItem("hvIO", io); haverMode = "study"; tomiBadge();
+    localStorage.setItem("hvIO", io); haverMode = OZER ? "assistant" : "study"; tomiBadge();
     const d = document.getElementById("chooser"); if(d) d.remove();
     try{ greetSrc && greetSrc.stop(); }catch(e){}
     if(talking) liveClose(); talking = false;
@@ -2581,7 +2591,7 @@ if(window.ROBI_NAME && APP === "haver"){
   // menu: no parent settings / parents summary / switch
   document.querySelectorAll('button').forEach(b => { const t = b.textContent;
     if(/הגדרות הורים|סיכום להורים|מעבר לרובי|ספריית שירים|הוסף שירים|חזרה לרובוט|מסך פנים|התחל פגישה|הצג\/הסתר מצלמה/.test(t)) b.style.display = "none"; });
-  try{ const h1 = document.querySelector("h1"); if(h1) h1.textContent = h1.textContent.replace(/.*–/, "📚 תומי –"); }catch(e){}
+  try{ const h1 = document.querySelector("h1"); if(h1) h1.textContent = h1.textContent.replace(/.*–/, OZER ? "🗂 רובי – העוזר האישי –" : "📚 תומי –"); }catch(e){}
   // a simple "🔑 מפתחות" window
   const kb = document.createElement("div"); kb.id = "tomiKeys";
   kb.style.cssText = "display:none;position:fixed;inset:0;z-index:99990;background:#0008;align-items:center;justify-content:center";
@@ -2612,7 +2622,7 @@ if(window.ROBI_NAME && APP === "haver"){
 }
 </script>
 <script>
-// ================= תומי – גרסה 96: וידאו אונליין, הודעה קולית, האזנה, פגישה, שמורים, תרגום, בדיקה, קצב =================
+// ================= תומי – גרסה 97: וידאו אונליין, הודעה קולית, האזנה, פגישה, שמורים, תרגום, בדיקה, קצב =================
 if(window.ROBI_NAME && APP === "haver"){
   const TOMI = botName();
   // ---------- a full-screen panel with "→ חזרה לשיחה" on top ----------
@@ -2743,6 +2753,7 @@ if(window.ROBI_NAME && APP === "haver"){
   const getStars = () => { try{ return JSON.parse(localStorage.getItem("stars") || "[]"); }catch(e){ return []; } };
   const setStars = a => { try{ localStorage.setItem("stars", JSON.stringify(a.slice(-300))); }catch(e){} };
   window.starSel = txts => { const a = getStars(); txts.forEach(t => a.push({t, d: new Date().toLocaleString("he-IL")})); setStars(a); toast("⭐ נשמר (" + txts.length + ")"); };
+  window.__starsPanel = () => starsPanel();
   function starsPanel(){
     const p = panel("⭐ תשובות שמורות"), b = p.querySelector(".tBody");
     const draw = () => {
@@ -2839,6 +2850,141 @@ if(window.ROBI_NAME && APP === "haver"){
     try{ const ch = document.getElementById("chooser"); if(ch){ ch.remove(); } if(!typingMode) toggleTyping(); faceMode(true); }catch(e){}
     _osf(name, type, b64);
   };
+}
+</script>
+<script>
+// ================= רובי – העוזר האישי =================
+if(window.ROBI_KIND === "ozer" && APP === "haver"){
+  const NAME = () => localStorage.getItem("userName") || "";
+  const J = (k, d) => { try{ return JSON.parse(localStorage.getItem(k) || "null") ?? d; }catch(e){ return d; } };
+  const S = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
+  // ---------- what the assistant is told ----------
+  systemPrompt = function(){
+    const notes = J("oNotes", []).slice(-15).map(n => "- " + n.t).join("\n");
+    const lists = Object.entries(J("oLists", {})).map(([k, v]) => k + ": " + v.join(", ")).join("\n");
+    return `אתה ${botName()}, עוזר אישי חכם, יעיל ונעים${NAME() ? " של " + NAME() : ""}.
+${nowInfo()}
+דבר תמיד ורק בעברית ישראלית טבעית.
+התפקיד שלך: לעזור בניהול היום – תזכורות, שיחות והודעות, פתקים, רשימות (קניות / משימות), מיילים לעצמו, מידע עדכני (עם חיפוש בגוגל), סיכומים ועצות מעשיות.
+כללים:
+- תשובות קצרות, ענייניות וברורות. בלי מילות עידוד ובלי חנופה.
+- כשמבקשים לעשות משהו – עשה אותו מיד עם הכלי המתאים, בלי לשאול "רוצה ש...?".
+- "תרשום לי / תזכור ש..." = פתק (add_note). "מה רשמתי?" = show_notes.
+- "תוסיף ... לרשימת קניות/משימות" = list_add. "מה ברשימה?" = list_show. "קניתי / סיימתי ..." = list_remove.
+- "תשלח לי מייל עם..." = send_me_email (רק אחרי שהאדם אישר את התוכן).
+- שיחה / SMS / וואטסאפ – רק דרך הכלים, ורק אחרי אישור מפורש "כן".
+${notes ? "פתקים אחרונים:\n" + notes : ""}
+${lists ? "הרשימות:\n" + lists : ""}`;
+  };
+  // ---------- assistant tools ----------
+  window.OZER_TOOLS = [
+    { name:"add_note", description:"שומר פתק קצר. השתמש כשאומרים 'תרשום לי', 'תזכור ש', 'פתק'.", parameters:{ type:"OBJECT", properties:{ text:{ type:"STRING" } }, required:["text"] } },
+    { name:"show_notes", description:"מחזיר את הפתקים השמורים. השתמש כשאומרים 'מה רשמתי', 'מה הפתקים'.", parameters:{ type:"OBJECT", properties:{} } },
+    { name:"list_add", description:"מוסיף פריטים לרשימה (קניות / משימות / כל רשימה בשם).", parameters:{ type:"OBJECT", properties:{ list:{ type:"STRING", description:"שם הרשימה, למשל: קניות, משימות" }, items:{ type:"STRING", description:"פריטים מופרדים בפסיק" } }, required:["list","items"] } },
+    { name:"list_show", description:"מחזיר את הפריטים ברשימה.", parameters:{ type:"OBJECT", properties:{ list:{ type:"STRING" } }, required:["list"] } },
+    { name:"list_remove", description:"מוחק פריטים מרשימה (כשקנו / סיימו). items='הכול' מרוקן.", parameters:{ type:"OBJECT", properties:{ list:{ type:"STRING" }, items:{ type:"STRING" } }, required:["list","items"] } },
+    { name:"send_me_email", description:"שולח מייל לאדם עצמו (לכתובת שלו). רק אחרי שאישר את התוכן.", parameters:{ type:"OBJECT", properties:{ subject:{ type:"STRING" }, body:{ type:"STRING" } }, required:["subject","body"] } }
+  ];
+  const norm = l => (l || "משימות").replace(/^רשימת\s*/, "").trim() || "משימות";
+  window.OZER_TOOL = (fc, run) => {
+    const a = fc.args || {}, n = fc.name;
+    if(!["add_note","show_notes","list_add","list_show","list_remove","send_me_email"].includes(n)) return false;
+    if(!run) return true;
+    if(n === "add_note"){ const z = J("oNotes", []); z.push({t: a.text, d: new Date().toLocaleString("he-IL")}); S("oNotes", z.slice(-200)); addLog("bot", "📇 נרשם: " + a.text); return "נשמר. אמור רק 'רשמתי'."; }
+    if(n === "show_notes"){ const z = J("oNotes", []); return z.length ? "הפתקים: " + z.slice(-10).map(x => x.t).join(" | ") : "אין פתקים."; }
+    const L = J("oLists", {}), k = norm(a.list);
+    if(n === "list_add"){ L[k] = (L[k] || []).concat(String(a.items).split(/[,،]| ו(?=\S)/).map(x => x.trim()).filter(Boolean)); S("oLists", L); addLog("bot", "🧾 " + k + ": " + L[k].join(", ")); return "נוסף. ברשימת " + k + " יש עכשיו: " + L[k].join(", "); }
+    if(n === "list_show"){ return (L[k] && L[k].length) ? "ברשימת " + k + ": " + L[k].join(", ") : "רשימת " + k + " ריקה."; }
+    if(n === "list_remove"){ if(/הכול|הכל|את כולם/.test(a.items || "")) L[k] = []; else { const rm = String(a.items).split(/[,،]/).map(x => x.trim()); L[k] = (L[k] || []).filter(x => !rm.some(r => x.includes(r) || r.includes(x))); } S("oLists", L); return "עודכן. נשאר: " + ((L[k] || []).join(", ") || "כלום"); }
+    if(n === "send_me_email"){ postMail(a.subject || "מרובי", a.body || "").then(ok => addLog("bot", ok ? "📧 נשלח מייל: " + a.subject : "⚠️ לא נשלח – צריך להגדיר בתפריט: 📧 כתובת מייל למסמכים")); return localStorage.getItem("mailUrl") ? "נשלח. אמור 'שלחתי'." : "אין כתובת מייל מוגדרת. אמור שצריך להגדיר בתפריט."; }
+    return "";
+  };
+
+  // ---------- first time: what's your name ----------
+  function askName(){
+    if(NAME() || document.getElementById("oName")) return;
+    const o = document.createElement("div"); o.id = "oName";
+    o.style.cssText = "position:fixed;inset:0;z-index:99995;background:#0b141af0;display:flex;align-items:center;justify-content:center;direction:rtl";
+    o.innerHTML = '<div style="background:#fff;border-radius:18px;padding:20px;width:90%;max-width:420px;font-size:19px;box-sizing:border-box"><b style="font-size:22px">שלום! אני ' + botName() + ' 👋</b><p>העוזר האישי שלך. איך קוראים לך?</p>' +
+      '<input id="oNameIn" style="box-sizing:border-box;width:100%;font-size:19px;padding:12px;border-radius:12px;border:2px solid #ccc" placeholder="השם שלך"><button id="oNameOk" style="margin-top:12px;font-size:19px;padding:12px 24px;border-radius:24px;border:0;background:#008069;color:#fff">המשך</button></div>';
+    o.onclick = e => e.stopPropagation(); document.body.appendChild(o);
+    o.querySelector("#oNameOk").onclick = () => { const v = o.querySelector("#oNameIn").value.trim(); if(!v) return; localStorage.setItem("userName", v); o.remove(); };
+  }
+  setTimeout(askName, 800);
+
+  // ---------- panels: notes / lists ----------
+  const P = (t, f) => { // reuse the Tomi panel look
+    const p = document.createElement("div"); p.className = "tPanel";
+    p.innerHTML = '<div class="tTop"><button class="bk">→ חזרה לשיחה עם ' + botName() + '</button><span class="ttl"></span></div><div class="tBody"></div>';
+    p.querySelector(".ttl").textContent = t; p.onclick = e => e.stopPropagation();
+    p.querySelector(".bk").onclick = () => { p.remove(); faceMode(true); }; document.body.appendChild(p); f(p.querySelector(".tBody"), p); return p; };
+  function notesPanel(){ P("📇 פתקים", b => { const draw = () => { const z = J("oNotes", []);
+      b.innerHTML = '<div style="display:flex;gap:8px;margin-bottom:10px"><input id="nIn" style="flex:1;font-size:17px;padding:10px;border-radius:12px;border:2px solid #ccc" placeholder="פתק חדש..."><button class="tBtn" id="nAdd" style="background:#008069;color:#fff">➕</button></div>' +
+        (z.length ? "" : '<p>אין פתקים. אפשר גם להגיד: "תרשום לי ש..."</p>');
+      z.slice().reverse().forEach((x, ri) => { const i = z.length - 1 - ri, el = document.createElement("div"); el.className = "starIt"; el.textContent = x.t;
+        const r = document.createElement("div"); r.className = "row"; r.innerHTML = '<span style="color:#777;font-size:13px">' + x.d + '</span><button class="x">🗑 מחק</button>';
+        r.querySelector(".x").onclick = () => { const q = J("oNotes", []); q.splice(i, 1); S("oNotes", q); draw(); }; el.appendChild(r); b.appendChild(el); });
+      b.querySelector("#nAdd").onclick = () => { const v = b.querySelector("#nIn").value.trim(); if(!v) return; const q = J("oNotes", []); q.push({t: v, d: new Date().toLocaleString("he-IL")}); S("oNotes", q); draw(); };
+    }; draw(); }); }
+  function listsPanel(){ P("🧾 רשימות", b => { const draw = () => { const L = J("oLists", {}); if(!L["קניות"]) L["קניות"] = []; if(!L["משימות"]) L["משימות"] = [];
+      b.innerHTML = "";
+      Object.keys(L).forEach(k => { const box = document.createElement("div"); box.className = "starIt";
+        box.innerHTML = '<b style="font-size:19px"></b><div class="it"></div><div style="display:flex;gap:6px;margin-top:8px"><input style="flex:1;font-size:16px;padding:8px;border-radius:10px;border:1px solid #ccc" placeholder="פריט חדש..."><button class="tBtn" style="background:#008069;color:#fff;padding:8px 14px">➕</button></div>';
+        box.querySelector("b").textContent = (k === "קניות" ? "🛒 " : "✅ ") + k;
+        const it = box.querySelector(".it");
+        (L[k].length ? L[k] : []).forEach((x, i) => { const r = document.createElement("label"); r.style.cssText = "display:flex;gap:10px;align-items:center;font-size:18px;padding:6px 0";
+          r.innerHTML = '<input type="checkbox" style="width:22px;height:22px"><span></span>'; r.querySelector("span").textContent = x;
+          r.querySelector("input").onchange = () => { L[k].splice(i, 1); S("oLists", L); setTimeout(draw, 250); }; it.appendChild(r); });
+        if(!L[k].length) it.innerHTML = '<span style="color:#888">ריק</span>';
+        box.querySelector("button").onclick = () => { const v = box.querySelector("input:not([type])").value.trim(); if(!v) return; L[k].push(v); S("oLists", L); draw(); };
+        b.appendChild(box); });
+    }; draw(); }); }
+
+  // ---------- 📅 morning brief ----------
+  function brief(){
+    ensureLive && 0;
+    if(!talking) toggleTalk();
+    const rem = (window.RobiPhone && RobiPhone.listReminders) ? "" : "";
+    const L = J("oLists", {}), z = J("oNotes", []);
+    setTimeout(() => liveSendText("[הודעת מערכת – לא מהאדם] תן עכשיו סדר יום קצר לבוקר: ברכת בוקר במשפט אחד" + (NAME() ? " ל" + NAME() : "") +
+      ", התאריך והיום (וגם התאריך העברי), מזג האוויר להיום (חפש בגוגל, באזור רעננה אם לא ידוע אחר), התזכורות של היום (השתמש ב-list_reminders), " +
+      "המשימות הפתוחות" + ((L["משימות"] || []).length ? ": " + L["משימות"].join(", ") : " (אין)") + ", ופתק אחרון אם יש" + (z.length ? ": " + z[z.length - 1].t : "") + ". קצר וברור."), talking && liveReady ? 50 : 2500);
+  }
+
+  // ---------- 🚗 driving mode: one huge button, voice only ----------
+  function driveMode(){
+    if(typingMode) toggleTyping();
+    if(!talking) toggleTalk();
+    P("🚗 מצב נהיגה", (b, p) => {
+      b.style.cssText = "flex:1;background:#0b141a;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:20px;text-align:center";
+      b.innerHTML = '<div style="font-size:24px;line-height:1.4">מדברים רגיל – ' + botName() + ' שומע ועונה בקול.<br>שיחות והודעות – רק אחרי "כן".</div>' +
+        '<div class="dv" style="width:220px;height:220px;border-radius:50%;background:#008069;display:flex;align-items:center;justify-content:center;font-size:90px">🎤</div>' +
+        '<div class="ds" style="font-size:22px;min-height:60px"></div>';
+      const dv = b.querySelector(".dv"), ds = b.querySelector(".ds");
+      const t = setInterval(() => { if(!document.body.contains(p)){ clearInterval(t); return; }
+        const sp = typeof livePlaying === "function" && livePlaying(); dv.style.background = sp ? "#2b6cb0" : "#008069"; dv.textContent = sp ? "🔊" : "🎤";
+        ds.textContent = sp ? "מדבר..." : (talking && liveReady ? "מקשיב..." : "מתחבר..."); }, 300);
+      say0("מצב נהיגה: ענה קצר מאוד, משפט או שניים. אל תבקש ממני לקרוא או להקליד.");
+    });
+  }
+  const say0 = t => setTimeout(() => { try{ liveSendText("[הודעת מערכת – לא מהאדם] " + t); }catch(e){} }, 1500);
+
+  // ---------- ☰ menu in the chat ----------
+  window.openChatMenu = function(){
+    let m = document.getElementById("chatMenu"); if(m){ m.remove(); return; }
+    m = document.createElement("div"); m.id = "chatMenu"; m.style.maxHeight = "80vh"; m.style.overflow = "auto";
+    const items = [["menu","☰ תפריט"],["brief","📅 סדר יום"],["notes","📇 פתקים"],["lists","🧾 רשימות"],["drive","🚗 מצב נהיגה"],["photo","📸 צילום"],
+      ["sel","☑️ בחירת הודעות"],["stars","⭐ שמורים"],["exp","📤 ייצוא צ'אט"]];
+    m.innerHTML = items.map(([a, l]) => '<div data-a="' + a + '">' + l + '</div>').join("");
+    m.onclick = e => { e.stopPropagation(); const a = e.target.dataset.a; if(!a) return; m.remove();
+      if(a === "menu") faceMode(false); else if(a === "brief") brief(); else if(a === "notes") notesPanel(); else if(a === "lists") listsPanel();
+      else if(a === "drive") driveMode(); else if(a === "photo") openLiveCamera(); else if(a === "sel") startSelect();
+      else if(a === "stars") document.querySelector('#chatHead .mn') && window.__starsPanel && window.__starsPanel();
+      else if(a === "exp") exportChat(); };
+    document.body.appendChild(m);
+    setTimeout(() => document.addEventListener("click", function cl(){ const x = document.getElementById("chatMenu"); if(x) x.remove(); document.removeEventListener("click", cl, true); }, true), 50);
+  };
+  // the voice note in the assistant: answer it
 }
 </script>
 </body>
