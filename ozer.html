@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 109</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 110</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -3089,16 +3089,19 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
   // ---------- 🔑 keys status ----------
   async function testKey(k){
     let busy = false, quota = false;
-    for(const m of SMART_MODELS){
+    for(const m of SMART_MODELS.slice(0, 4)){
+      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 7000);
       try{
+        const cfg = /gemini-3/.test(m) ? {maxOutputTokens:5, thinkingConfig:{thinkingLevel:"low"}} : {maxOutputTokens:5, thinkingConfig:{thinkingBudget:0}};
         const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent?key=" + encodeURIComponent(k),
-          {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({contents:[{role:"user", parts:[{text:"hi"}]}], generationConfig:{maxOutputTokens:5}})});
+          {method:"POST", signal: ac.signal, headers:{"Content-Type":"application/json"}, body: JSON.stringify({contents:[{role:"user", parts:[{text:"hi"}]}], generationConfig: cfg})});
+        clearTimeout(tm);
         if(r.ok) return {st:"ok", m};
         const t = await r.text();
         if(r.status === 400 && /API key not valid|API_KEY_INVALID/i.test(t)) return {st:"bad"};
         if(r.status === 403) return {st:"bad"};
         if(r.status === 429) quota = true; else if(r.status === 503 || r.status === 500) busy = true;
-      }catch(e){ return {st:"net"}; }
+      }catch(e){ clearTimeout(tm); if(e.name === "AbortError"){ busy = true; continue; } return {st:"net"}; }
     }
     return {st: busy ? "busy" : quota ? "quota" : "none"};
   }
