@@ -113,7 +113,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 99</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 102</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -263,7 +263,7 @@ function keysAutoSave(){
 const APP = window.ROBI_APP || "family";      // family / haver (friend & study) / ozer (assistant) / gan (kids)
 const PHONE_TOOLS = ["open_app","set_reminder","list_reminders","cancel_reminder","call_contact","send_sms","send_whatsapp","play_in_app","open_bluetooth","toggle_setting","setup_hands"];
 function toolsFor(list){
-  if(APP === "haver" && window.ROBI_KIND === "ozer") return list.filter(t => !["play_song","play_youtube","play_in_app"].includes(t.name)).concat(window.OZER_TOOLS || []);
+  if(APP === "haver" && window.ROBI_KIND === "ozer") return list.filter(t => !["play_song","play_youtube"].includes(t.name)).concat(window.OZER_TOOLS || []);
   if(APP === "haver") return list.filter(t => !PHONE_TOOLS.includes(t.name) && t.name !== "play_youtube");
   if(APP === "gan") return list.filter(t => ["play_song","stop_song","volume_song"].includes(t.name));
   return list;
@@ -474,6 +474,12 @@ function phoneAction(kind, a){
 let pendingPhone = null;
 // called with everything the person says or types
 function checkPhoneConfirm(said){
+  if(window.pendingCal && said){
+    const tc = said.trim();
+    if(Date.now() - window.pendingCal.at > 120000) window.pendingCal = null;
+    else if(/^(לא|אל ת|בטל|עזוב|תבטל)/.test(tc)){ window.pendingCal = null; if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] בוטל. אמור 'בסדר, ביטלתי'."); return true; }
+    else if(/^(כן|נכון|יאללה|בטח|אישור|תכניס|תקבע|בסדר|אוקי|ok)/i.test(tc)){ const c = window.pendingCal; window.pendingCal = null; window.calDoAdd(c.a); return true; }
+  }
   if(!pendingPhone || !said) return false;
   if(Date.now() - pendingPhone.at > 90000){ pendingPhone = null; return false; }
   const t = said.trim();
@@ -540,7 +546,7 @@ function announceSms(){
 }
 function startAudio(stream){
   if(audioCtx && audioCtx.state !== "closed"){ tech("מיקרופון כבר פועל – לא מפעיל עוד אחד"); stream.getTracks().forEach(t => t.stop()); return; }
-  audioCtx = new AudioContext();
+  audioCtx = new AudioContext(); window.micStream = stream;
   const src = audioCtx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
   const proc = audioCtx.createScriptProcessor(4096, 1, 1);
   src.connect(proc); proc.connect(audioCtx.destination);
@@ -1025,7 +1031,10 @@ function liveConnect(greeting){
         { name:"cancel_reminder", description:"מבטל תזכורת.", parameters:{ type:"OBJECT", properties:{ text:{ type:"STRING", description:"מילה מהתזכורת שרוצים לבטל" } }, required:["text"] } },
         { name:"stop_song", description:"עוצר את השיר שמתנגן. השתמש כשמבקשים לעצור/להפסיק/די/שקט." },
         { name:"volume_song", description:"משנה את עוצמת השיר.", parameters:{ type:"OBJECT", properties:{ direction:{ type:"STRING", description:"up להגביר, down להנמיך" } }, required:["direction"] } } ]) }] } : {}),
-      ...(liveFastVad ? { realtimeInputConfig:{ automaticActivityDetection:{
+      ...(window.driveOn ? { realtimeInputConfig:{ automaticActivityDetection:{
+          startOfSpeechSensitivity:"START_SENSITIVITY_LOW", endOfSpeechSensitivity:"END_SENSITIVITY_LOW",
+          prefixPaddingMs:400, silenceDurationMs:1100 } } } :
+         liveFastVad ? { realtimeInputConfig:{ automaticActivityDetection:{
           endOfSpeechSensitivity:"END_SENSITIVITY_HIGH",
           prefixPaddingMs:200, silenceDurationMs:450 } } } : {})
     }}));
@@ -2081,7 +2090,9 @@ function danceFrame(now){
 
 // ---------- buttons ----------
 function addLog(cls, text, noSave){
-  text = cleanMd(text); const d = document.createElement("div"); d.className = cls; d.textContent = text;
+  text = cleanMd(text);
+  if(cls === "bot"){ text = String(text).replace(/\[?הודעת מערכת[^\]\n]*\]?/g, "").trim(); if(!text) return; }
+  const d = document.createElement("div"); d.className = cls; d.textContent = text;
   log.appendChild(d); log.scrollTop = log.scrollHeight;
   if(noSave) return;
   try{
@@ -2905,7 +2916,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     { name:"list_remove", description:"מוחק פריטים מרשימה (כשקנו / סיימו). items='הכול' מרוקן.", parameters:{ type:"OBJECT", properties:{ list:{ type:"STRING" }, items:{ type:"STRING" } }, required:["list","items"] } },
     { name:"send_me_email", description:"שולח מייל לאדם עצמו (לכתובת שלו). רק אחרי שאישר את התוכן.", parameters:{ type:"OBJECT", properties:{ subject:{ type:"STRING" }, body:{ type:"STRING" } }, required:["subject","body"] } },
     { name:"calendar_list", description:"קורא את יומן גוגל של האדם. השתמש כששואלים 'מה יש לי היום/מחר/ביום...', 'מה מתוכנן', 'מתי הפגישה'.", parameters:{ type:"OBJECT", properties:{ from:{ type:"STRING", description:"תאריך התחלה YYYY-MM-DD" }, to:{ type:"STRING", description:"תאריך סיום YYYY-MM-DD (כולל)" } }, required:["from","to"] } },
-    { name:"calendar_add", description:"מוסיף אירוע ליומן גוגל. קודם הקרא לאדם מה תכניס (כותרת, יום, שעה) – וקרא לכלי עם confirmed=true רק אחרי שאמר 'כן'.", parameters:{ type:"OBJECT", properties:{ title:{ type:"STRING" }, start:{ type:"STRING", description:"YYYY-MM-DDTHH:MM שעון ישראל" }, end:{ type:"STRING", description:"YYYY-MM-DDTHH:MM (לא חובה)" }, confirmed:{ type:"BOOLEAN" } }, required:["title","start","confirmed"] } },
+    { name:"calendar_add", description:"מוסיף אירוע ליומן גוגל. קרא לכלי מיד כשיש כותרת, יום ושעה – המערכת תשאל את האדם ותכניס רק אחרי 'כן'. אל תגיד 'הכנסתי' בלי הודעת מערכת.", parameters:{ type:"OBJECT", properties:{ title:{ type:"STRING" }, start:{ type:"STRING", description:"YYYY-MM-DDTHH:MM שעון ישראל" }, end:{ type:"STRING", description:"YYYY-MM-DDTHH:MM (לא חובה)" }, confirmed:{ type:"BOOLEAN" } }, required:["title","start"] } },
     { name:"mail_search", description:"מחפש מיילים בג'ימייל של האדם. השתמש כשמבקשים 'תחפש מייל מ...', 'יש לי מיילים חדשים?', 'מה כתבו לי על...'. q בסגנון חיפוש של ג'ימייל, למשל: from:אלוט, is:unread, subject:פגישה, newer_than:3d.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, max:{ type:"NUMBER" } }, required:["q"] } }
   ];
   // calendar & mail go through the same "דוור" (Google script), with the secret code kept only on this phone
@@ -2916,18 +2927,41 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     const r = await fetch(url, {method:"POST", headers:{"Content-Type":"text/plain"}, body: JSON.stringify(Object.assign({secret: sec}, payload))});
     const j = await r.json(); if(j.error) throw new Error(j.error === "no" ? "הקוד הסודי לא נכון" : j.error); return j;
   }
-  window.OZER_ASYNC_NAMES = ["calendar_list","calendar_add","mail_search"];
+  { const _lsp2 = liveSystemPrompt; liveSystemPrompt = function(){ return _lsp2() +
+      "\nמוזיקה: כשמבקשים שיר – קרא ל-play_in_app עם app='Pulsar' ושם השיר או הזמר ב-query. אם התשובה not-supported – פתח את Pulsar עם open_app ואמור שיבחר שם." +
+      (window.driveOn ? "\n\nמצב נהיגה עכשיו! האדם נוהג, מדבר מרחוק, ויש רעש ברקע (מנוע, רדיו, כביש). כללים:" +
+        "\n- ענה קצר מאוד: משפט אחד או שניים, בקול ברור. בלי רשימות ארוכות." +
+        "\n- התעלם מרעשים, מוזיקה ומדיבור של אחרים ברדיו. הגב רק כשמישהו פונה אליך בבירור." +
+        "\n- אם לא הבנת בוודאות – אל תנחש ואל תבצע. שאל קצר: 'לא שמעתי טוב, תחזור?'." +
+        "\n- לפני שיחה, הודעה או אירוע ביומן – חזור בקול על השם והתוכן המדויקים ושאל 'נכון?'." +
+        "\n- לעולם אל תבקש ממנו להסתכל על המסך, לקרוא או להקליד." : ""); }; }
+  window.OZER_TOOLS.push({ name:"navigate", description:"פותח ווייז ומתחיל ניווט לכתובת או למקום. השתמש כשאומרים 'תנווט ל...', 'קח אותי ל...'. אם הכתובת לא ברורה – שאל קודם.", parameters:{ type:"OBJECT", properties:{ place:{ type:"STRING", description:"הכתובת או המקום, כולל עיר, למשל 'אחוזה 100 רעננה'" } }, required:["place"] } });
+  window.OZER_ASYNC_NAMES = ["navigate","calendar_list","calendar_add","mail_search"];
+  window.calDoAdd = async a => {
+    const tell = m => { try{ if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] " + m); }catch(e){} };
+    try{
+      const st = a.start.length === 16 ? a.start : a.start.slice(0, 16);
+      let en = a.end ? a.end.slice(0, 16) : "";
+      await gas({action:"cal_add", title: a.title, start: st + ":00+02:00", end: en ? en + ":00+02:00" : ""});
+      addLog("bot", "📅 נכנס ליומן: " + a.title + " – " + st.replace("T", " ")); tell("האירוע נכנס ליומן. אמור רק 'הכנסתי ליומן'.");
+    }catch(e){ addLog("bot", "❌ לא הצלחתי להכניס ליומן: " + e.message); tell("ההכנסה ליומן לא הצליחה. אמור את זה בקצרה."); }
+  };
   window.OZER_ASYNC = async fc => {
     const a = fc.args || {};
     try{
+      if(fc.name === "navigate"){
+        if(!window.RobiPhone || !RobiPhone.navigate){ const r = RobiPhone && RobiPhone.openApp ? RobiPhone.openApp("Waze") : ""; return r ? "פתחתי את ווייז, אבל צריך את האפליקציה החדשה של אליעזר כדי להכניס כתובת לבד. אמור לו להקליד את הכתובת בווייז." : "צריך את האפליקציה החדשה של אליעזר כדי לנווט."; }
+        const r = RobiPhone.navigate(a.place || ""); addLog("bot", "🧭 ניווט ל: " + a.place);
+        return r === "ok" ? "ווייז נפתח ומנווט. אמור רק 'מנווט ל" + a.place + "'." : r === "ok-maps" ? "נפתח ניווט בגוגל מפות (ווייז לא נמצא). אמור את זה בקצרה." : "לא הצלחתי לפתוח ניווט: " + r;
+      }
       if(fc.name === "calendar_list"){
         const j = await gas({action:"cal_list", from: a.from + "T00:00:00+02:00", to: (a.to || a.from) + "T23:59:59+02:00"});
         return j.events.length ? "ביומן: " + j.events.map(e => e.start + (e.allDay ? " (כל היום)" : "–" + e.end) + " " + e.title + (e.where ? " @ " + e.where : "")).join(" | ") : "אין כלום ביומן בתאריכים האלה.";
       }
       if(fc.name === "calendar_add"){
-        if(!a.confirmed) return "עוד לא אושר. הקרא לאדם מה תכניס ליומן ושאל 'להכניס?'. רק אחרי 'כן' קרא שוב עם confirmed=true.";
-        await gas({action:"cal_add", title: a.title, start: a.start + ":00+02:00", end: a.end ? a.end + ":00+02:00" : ""});
-        addLog("bot", "📅 נכנס ליומן: " + a.title + " – " + a.start.replace("T", " ")); return "נכנס ליומן. אמור 'הכנסתי'.";
+        window.pendingCal = {a, at: Date.now()};
+        const when = a.start.replace("T", " בשעה ");
+        return "עוד לא בוצע. שאל את האדם רק: 'להכניס ליומן: " + a.title + ", " + when + "?' ושתוק. המערכת עצמה תכניס כשהאדם יגיד כן, ותודיע לך. אל תקרא שוב לכלי הזה.";
       }
       if(fc.name === "mail_search"){
         const j = await gas({action:"mail_search", q: a.q, max: a.max || 5});
@@ -3005,18 +3039,37 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
   // ---------- 🚗 driving mode: one huge button, voice only ----------
   function driveMode(){
     if(typingMode) toggleTyping();
-    if(!talking) toggleTalk();
+    window.driveOn = true;
+    const mt = window.micStream && window.micStream.getAudioTracks()[0];
+    try{ mt && mt.applyConstraints({autoGainControl:true, noiseSuppression:true, echoCancellation:true}); }catch(e){}
+    let wl = null; try{ navigator.wakeLock && navigator.wakeLock.request("screen").then(x => wl = x).catch(()=>{}); }catch(e){}
+    if(!talking) toggleTalk(); else { try{ if(ws && liveReady) ws.close(); }catch(e){} }   // reconnect with car-friendly listening
+    const tellD = t => { try{ if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] " + t); }catch(e){} };
     P("🚗 מצב נהיגה", (b, p) => {
-      b.style.cssText = "flex:1;background:#0b141a;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:20px;text-align:center";
-      b.innerHTML = '<div style="font-size:24px;line-height:1.4">מדברים רגיל – ' + botName() + ' שומע ועונה בקול.<br>שיחות והודעות – רק אחרי "כן".</div>' +
-        '<div class="dv" style="width:220px;height:220px;border-radius:50%;background:#008069;display:flex;align-items:center;justify-content:center;font-size:90px">🎤</div>' +
-        '<div class="ds" style="font-size:22px;min-height:60px"></div>';
+      b.style.cssText = "flex:1;background:#0b141a;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:14px;padding:14px;text-align:center";
+      const btn = (k, ic, tx) => '<button data-k="' + k + '" style="flex:1;min-height:86px;border:0;border-radius:18px;background:#1f2c34;color:#fff;font-size:22px;font-weight:bold">' + ic + '<br>' + tx + '</button>';
+      b.innerHTML = '<div style="font-size:20px;line-height:1.4">מדברים רגיל וברור – ' + botName() + ' שומע ועונה בקול.<br>שיחות והודעות – רק אחרי "כן".</div>' +
+        '<div class="dv" style="width:180px;height:180px;border-radius:50%;background:#008069;display:flex;align-items:center;justify-content:center;font-size:80px">🎤</div>' +
+        '<div class="ds" style="font-size:22px;min-height:34px"></div>' +
+        '<div style="display:flex;gap:10px;width:100%">' + btn("call","📞","התקשר") + btn("music","🎵","מוזיקה") + '</div>' +
+        '<div style="display:flex;gap:10px;width:100%">' + btn("news","📩","מה חדש") + btn("waze","🧭","ווייז") + '</div>' +
+        '<div style="display:flex;gap:10px;width:100%">' + btn("again","🔁","תחזור שוב") + btn("quiet","🤫","שקט") + '</div>';
       const dv = b.querySelector(".dv"), ds = b.querySelector(".ds");
-      const t = setInterval(() => { if(!document.body.contains(p)){ clearInterval(t); return; }
+      b.querySelectorAll("button[data-k]").forEach(x => x.onclick = () => { const k = x.dataset.k;
+        if(k === "call") tellD("האדם לחץ 'התקשר'. שאל אותו בקצרה: 'למי להתקשר?'");
+        else if(k === "music") tellD("האדם לחץ 'מוזיקה'. שאל בקצרה: 'איזה שיר לנגן?' ואז נגן עם play_in_app באפליקציה Pulsar.");
+        else if(k === "news") tellD("תן עדכון קצר מאוד בקול: מיילים חדשים שלא נקראו מהיום (mail_search עם is:unread newer_than:1d – רק ממי ונושא, עד 3) והפגישה הבאה ביומן להיום (calendar_list).");
+        else if(k === "waze") tellD("האדם לחץ 'ווייז'. שאל בקצרה: 'לאן לנווט?' ואז קרא ל-navigate.");
+        else if(k === "again") tellD("האדם לא שמע טוב. חזור על התשובה האחרונה שלך, לאט וברור, בקצרה.");
+        else if(k === "quiet") tellD("האדם ביקש שקט. אל תגיד כלום עד שהוא ידבר אליך."); });
+      const t = setInterval(() => { if(!document.body.contains(p)){ clearInterval(t); endDrive(); return; }
         const sp = typeof livePlaying === "function" && livePlaying(); dv.style.background = sp ? "#2b6cb0" : "#008069"; dv.textContent = sp ? "🔊" : "🎤";
         ds.textContent = sp ? "מדבר..." : (talking && liveReady ? "מקשיב..." : "מתחבר..."); }, 300);
-      say0("מצב נהיגה: ענה קצר מאוד, משפט או שניים. אל תבקש ממני לקרוא או להקליד.");
+      say0("נכנסנו למצב נהיגה. אמור רק: 'מצב נהיגה פועל, אני מקשיב'.");
     });
+    function endDrive(){ if(!window.driveOn) return; window.driveOn = false; try{ wl && wl.release(); }catch(e){}
+      try{ mt && mt.applyConstraints({autoGainControl:false, noiseSuppression:true, echoCancellation:false}); }catch(e){}
+      try{ if(ws && liveReady && talking) ws.close(); }catch(e){} }
   }
   const say0 = t => setTimeout(() => { try{ liveSendText("[הודעת מערכת – לא מהאדם] " + t); }catch(e){} }, 1500);
 
