@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 106</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 109</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -1963,6 +1963,16 @@ async function handleToolCall(tc){
     else if(fc.name === "play_in_app"){ const a = fc.args || {};
       if(!window.RobiPhone || !RobiPhone.playInApp) result = "צריך את אפליקציית רובי החדשה.";
       else { const r = RobiPhone.playInApp(a.app || "", a.query || ""); tech("נגינה באפליקציה " + a.app + ": " + r);
+        if(r === "ok" && window.ROBI_KIND === "ozer") setTimeout(() => { if(talking){ toggleTalk();
+          const old = document.getElementById("backTalk"); if(old) old.remove();
+          const bt = document.createElement("div"); bt.id = "backTalk";
+          bt.style.cssText = "position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:99999;display:flex;gap:10px";
+          const mk = (tx, f) => { const b = document.createElement("button"); b.textContent = tx;
+            b.style.cssText = "padding:14px 18px;font-size:19px;font-weight:bold;border:0;border-radius:30px;background:#008069;color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.3);white-space:nowrap";
+            b.onclick = () => { bt.remove(); f(); }; bt.appendChild(b); };
+          mk("🎤 חזרה בדיבור", () => { if(typingMode) toggleTyping(); if(!talking) toggleTalk("אמור רק 'חזרתי' ותקשיב."); });
+          mk("⌨️ חזרה בהקלדה", () => { if(!typingMode) toggleTyping(); setTimeout(() => { const x = document.querySelector("#typeBar input, #typeBar textarea, form input[type=text], textarea"); if(x) x.focus(); }, 300); });
+          document.body.appendChild(bt); } }, 4500);
         result = r === "ok" ? "ביקשתי מהאפליקציה לנגן. אמור 'הנה'." : r === "no-app" ? "האפליקציה " + a.app + " לא מותקנת בטלפון." :
                  r === "not-supported" ? playBySearch(a.app || "", a.query || "") : "לא הצליח: " + r; } }
     else if(fc.name === "toggle_setting" || (fc.name === "open_bluetooth" && window.RobiPhone && RobiPhone.setting)){
@@ -2124,7 +2134,7 @@ function toggleTalk(greeting){
   if(!talking && notReady("talk")) return;
   { const d = document.getElementById("chooser"); if(d) d.remove(); }
   if(!curKey()){ alert("קודם צריך להדביק מפתח וללחוץ 'שמור הגדרות'"); settingsBox.style.display = "block"; return; }
-  talking = !talking;
+  talking = !talking; if(talking){ const bt = document.getElementById("backTalk"); if(bt) bt.remove(); }
   talkBtn.textContent = talking ? "⏹ עצור שיחה" : "🎤 התחל שיחה";
   if(talking){
     if(audioCtx) audioCtx.resume(); else ensureMic(); calib = []; lastActivity = Date.now();
