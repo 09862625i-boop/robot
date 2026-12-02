@@ -2,7 +2,7 @@ name: get-mishna
 on:
   workflow_dispatch:
   push:
-    paths: ["mishna/request.txt", "tools/get_mishna.py", ".github/workflows/mishna.yml"]
+    paths: ["mishna-upload.zip", "mishna/request.txt", "tools/get_mishna.py", ".github/workflows/mishna.yml"]
 permissions:
   contents: write
 jobs:
@@ -11,6 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: "[ -f tools/get_mishna.py ] || unzip -o mishna-upload.zip"
       - run: python3 tools/get_mishna.py
       - run: |
           git config user.name "robi-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
