@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 110</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 111</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -1033,7 +1033,7 @@ function liveConnect(greeting){
         { name:"stop_song", description:"עוצר את השיר שמתנגן. השתמש כשמבקשים לעצור/להפסיק/די/שקט." },
         { name:"volume_song", description:"משנה את עוצמת השיר.", parameters:{ type:"OBJECT", properties:{ direction:{ type:"STRING", description:"up להגביר, down להנמיך" } }, required:["direction"] } } ]) }] } : {}),
       ...(window.driveOn ? { realtimeInputConfig:{ automaticActivityDetection:{
-          startOfSpeechSensitivity:"START_SENSITIVITY_LOW", endOfSpeechSensitivity:"END_SENSITIVITY_LOW",
+          startOfSpeechSensitivity:"START_SENSITIVITY_HIGH", endOfSpeechSensitivity:"END_SENSITIVITY_LOW",
           prefixPaddingMs:400, silenceDurationMs:1100 } } } :
          liveFastVad ? { realtimeInputConfig:{ automaticActivityDetection:{
           endOfSpeechSensitivity:"END_SENSITIVITY_HIGH",
@@ -1892,10 +1892,22 @@ function singerOf(sg){ const m = (sg.name || "").split(/\s[-–]\s|\s*[-–]\s+/
 const normHeb = t => (t || "").toLowerCase().replace(/["'`׳״]/g, "").replace(/[^a-z0-9\u0590-\u05ff ]/g, " ").replace(/\s+/g, " ").trim();
 const PHONE_RULE = "\nכשמבקשים להתקשר או לשלוח הודעה למישהו (למשל 'שלח לאשתי', 'תתקשר לאמא') – אל תשאל איך קוראים לו! קרא מיד לכלי עם המילה שהאדם אמר (אשתי / אמא), והמערכת תמצא לבד באנשי הקשר. שאל רק אם המערכת אמרה שלא מצאה.";
 function songsPrompt(){
+  if(window.ROBI_KIND === "ozer") return "";
   if(!songsCache.length) return "\nבטלפון הזה עדיין אין אף שיר בספריית השירים. אם מבקשים שיר – אמור בפשטות שעוד לא הכניסו לך שירים, ושאפשר להוסיף שירים דרך התפריט ☰ ← הוספת שירים. לעולם אל תמציא שמות של שירים ואל תציע שירים שאין לך.";
   const by = {}; songsCache.forEach(s => (by[singerOf(s)] = by[singerOf(s)] || []).push(s.name.replace(/^[^-–]*[-–]\s*/, "")));
   return "\nיש לך ספריית שירים של המשפחה (הרשימה למטה). איך לנגן:\n- אם ביקשו שיר מסוים (שם של שיר) – נגן אותו מיד עם play_song, וב-query כתוב את השם המדויק מהרשימה.\n- אם אמרו רק שם של זמר (\"יובל טייב\", \"שיר של אברהם פריד\") – אל תנגן עדיין! הצע 2-3 שירים שלו מהרשימה ושאל: \"יש לי של יובל טייב: נחמוני, מחרוזת חפלה ותודה על הכל. מה תרצה?\". אחרי שבחרו – נגן.\n- אם ביקשו סוג (\"שיר שמח\", \"שיר שקט\", \"שיר לשבת\") – בחר 3 שירים מהרשימה שמתאימים לפי השם שלהם, הצע אותם ושאל מה לנגן.\n- אם אמרו \"לא משנה\", \"תבחר אתה\" או \"סתם שיר\" – נגן מיד שיר אחד.\n- אם השיר או הזמר לא ברשימה – אמור שאין לך אותו, והצע משהו דומה מהרשימה.\nחשוב מאוד: הצע ונגן רק שירים שמופיעים ברשימה למטה, לעולם אל תמציא שמות של שירים. כשמנגנים – אמור משפט קצר ושתוק. אל תשיר בעצמך. הזמרים והשירים: " +
     Object.keys(by).map(c => c + ": " + by[c].slice(0, 40).join(", ")).join(" | ") + ".";
+}
+function phoneSongMatch(q){
+  const raw = RobiPhone.songList(); if(!raw || raw === "no-permission" || /^error/.test(raw)) return "";
+  const N = t => normHeb(String(t || "")).replace(/[^\u05D0-\u05EAa-z0-9 ]/gi, " ").replace(/\s+/g, " ").trim();
+  const words = N(q).split(" ").filter(w => w.length >= 2 && !["שיר","של","תנגן","תשים","לי","את","השיר"].includes(w));
+  if(!words.length) return "";
+  let best = "", bs = 0;
+  raw.split("\n").filter(Boolean).forEach(line => { const [t, ar] = line.split(" ~ "); const h = N(t + " " + (ar || ""));
+    let sc = 0; words.forEach(w => { if(h.includes(w)) sc += w.length; else if(w.length > 3 && h.includes(w.slice(0, -1))) sc += w.length - 1; });
+    if(sc > bs){ bs = sc; best = t; } });
+  return bs >= Math.min(4, words.join("").length) ? best : "";
 }
 function findSong(q){
   q = normHeb(q); if(!songsCache.length) return null;
@@ -1962,7 +1974,8 @@ async function handleToolCall(tc){
     else if(["call_contact","send_sms","send_whatsapp"].includes(fc.name)){ result = phoneAction(fc.name, fc.args || {}); }
     else if(fc.name === "play_in_app"){ const a = fc.args || {};
       if(!window.RobiPhone || !RobiPhone.playInApp) result = "צריך את אפליקציית רובי החדשה.";
-      else { const r = RobiPhone.playInApp(a.app || "", a.query || ""); tech("נגינה באפליקציה " + a.app + ": " + r);
+      else { if(window.ROBI_KIND === "ozer" && RobiPhone.songList){ try{ const best = phoneSongMatch(a.query || ""); if(best){ tech("שיר מהטלפון: " + best); a.query = best; } }catch(e){} }
+        const r = RobiPhone.playInApp(a.app || "", a.query || ""); tech("נגינה באפליקציה " + a.app + ": " + r);
         if(r === "ok" && window.ROBI_KIND === "ozer") setTimeout(() => { if(talking){ toggleTalk();
           const old = document.getElementById("backTalk"); if(old) old.remove();
           const bt = document.createElement("div"); bt.id = "backTalk";
@@ -2947,7 +2960,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     const j = await r.json(); if(j.error) throw new Error(j.error === "no" ? "הקוד הסודי לא נכון" : j.error); return j;
   }
   { const _lsp2 = liveSystemPrompt; liveSystemPrompt = function(){ return _lsp2() +
-      "\nמוזיקה: כשמבקשים שיר – קרא ל-play_in_app עם app='Pulsar' ושם השיר או הזמר ב-query. אם התשובה not-supported – פתח את Pulsar עם open_app ואמור שיבחר שם." +
+      "\nמוזיקה: כשמבקשים שיר או זמר – תמיד קרא מיד ל-play_in_app עם app='Pulsar' ושם השיר או הזמר ב-query (המערכת מוצאת לבד את השם המדויק בטלפון). לעולם אל תגיד 'אין לי את השיר' או 'צריך להכניס לספרייה' בלי לנסות קודם. אם התשובה not-supported – פתח את Pulsar עם open_app ואמור שיבחר שם." +
       (window.driveOn ? "\n\nמצב נהיגה עכשיו! האדם נוהג, מדבר מרחוק, ויש רעש ברקע (מנוע, רדיו, כביש). כללים:" +
         "\n- ענה קצר מאוד: משפט אחד או שניים, בקול ברור. בלי רשימות ארוכות." +
         "\n- התעלם מרעשים, מוזיקה ומדיבור של אחרים ברדיו. הגב רק כשמישהו פונה אליך בבירור." +
