@@ -113,7 +113,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 94</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 96</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -557,7 +557,7 @@ function startAudio(stream){
     }
     if(sleeping) return;
     if(isLive()){
-      if(talking && liveReady && !livePlaying() && !responding && !typingMode){
+      if(talking && liveReady && !livePlaying() && !responding && (!typingMode || window.videoOn)){
         // noise filter: quiet background sound is sent as silence, so only real speech reaches Gemini
         const nm = localStorage.getItem("noise") || "normal";
         if(rms < liveFloor * 1.5) liveFloor = Math.min(0.01, liveFloor * 0.98 + rms * 0.02);   // learn the room's background level (capped, so it never "learns" your voice as noise)
@@ -661,13 +661,14 @@ function nowInfo(){
 // a smarter (slower) brain for photos, files and recordings: thinks before answering
 // newest first; Google retires old models for new keys, so we keep several
 const SMART_MODELS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-flash-latest", "gemini-3.1-pro-preview", "gemini-2.5-flash"];
-const noThink = {};
+const noThink = {}, busyUntil = {};   // a brain that was "busy" is skipped for 10 minutes
 async function geminiSmart(system, contents){
   // Strongest brain first. "Busy" (503) is about the brain, not the key – so we move straight to the next brain
   // instead of trying every key. "Limit" (429) or "not available for this key" – we try the next key.
   const ks = getKeys(), order = ks.map((_, j) => (keyIdx() + j) % ks.length);
   const t0 = Date.now();
   for(const m of SMART_MODELS){
+    if((busyUntil[m] || 0) > Date.now()) continue;
     let modelBusy = false;
     for(const ki of order){
       if(modelBusy) break;
@@ -687,7 +688,7 @@ async function geminiSmart(system, contents){
           const c = data.error.code, msg = data.error.message || "";
           tech("מודל " + m + " מפתח " + (ki+1) + ": " + (msg || c).toString().slice(0, 60));
           if(c === 400 && /think/i.test(msg) && !noThink[m]){ noThink[m] = true; continue; }
-          if(c === 503 || c === 500 || /high demand|overloaded/i.test(msg)){ modelBusy = true; break; }   // busy brain – next brain
+          if(c === 503 || c === 500 || /high demand|overloaded/i.test(msg)){ modelBusy = true; busyUntil[m] = Date.now() + 10 * 60000; break; }   // busy brain – next brain
           break;                                                                                    // limit / not available – next key
         }catch(e){ break; }
       }
@@ -1130,7 +1131,7 @@ function stopAllVoice(){
   playingSrcs = []; playUntil = 0;
 }
 function livePlay(b64, mime){
-  if(typingMode) return;   // typing mode: the answer is shown in writing
+  if(typingMode && !window.videoOn) return;   // typing mode: the answer is shown in writing (video-online speaks too)
   if(songPlaying() && Date.now() > singUntil) return;   // during a song: no talking – only the short sing-along lines
   gotAudio++;
   if(waitStart){ const sec = ((Date.now() - waitStart)/1000).toFixed(1); addLog("bot", "⏱ ענה אחרי " + sec + " שניות"); tech("זמן תגובה " + sec + " שנ'"); waitStart = 0; }
@@ -1511,14 +1512,23 @@ let techLog = []; try{ techLog = JSON.parse(localStorage.getItem("techlog") || "
 function tech(msg){ techLog.push(new Date().toLocaleTimeString("he-IL", {timeZone:"Asia/Jerusalem"}) + " " + msg); if(techLog.length > 150) techLog.shift(); try{ localStorage.setItem("techlog", JSON.stringify(techLog)); }catch(e){} }
 window.addEventListener("error", e => tech("שגיאה: " + e.message + " (" + (e.lineno||"") + ")"));
 window.addEventListener("unhandledrejection", e => tech("שגיאה: " + (e.reason && e.reason.message || e.reason)));
+function compactTech(){       // newest first; the repeating "15 שנ'" lines – only the last 3
+  const out = []; let stats = 0;
+  for(const l of techLog.slice(-120).reverse()){
+    if(/ 15 שנ'/.test(l)){ if(++stats > 3) continue; out.push(l.replace(/מיקרופון פעיל.*$/, "").slice(0, 140)); }
+    else out.push(l.slice(0, 220));
+    if(out.length >= 40) break;
+  }
+  return out.join("\n");
+}
 async function copyReport(){
-  const conv = [...document.querySelectorAll("#log div")].slice(-60).map(d => d.textContent).join("\n");
+  const conv = [...document.querySelectorAll("#log div")].slice(-25).map(d => d.textContent.slice(0, 300)).join("\n");
   const txt = "=== דוח תקלה – " + document.querySelector("h1").textContent + " ===\n" +
     "מכשיר: " + navigator.userAgent + "\nמסך: " + innerWidth + "x" + innerHeight + "\n" +
     "הגדרות: מצב " + (localStorage.getItem("engine")||"live") + ", קול " + (localStorage.getItem("voice")||"") + ", סינון " + (localStorage.getItem("noise")||"normal") +
     ", הרשאות טלפון: " + (window.RobiPhone ? RobiPhone.perms() + (RobiPhone.handsOn ? (RobiPhone.handsOn() ? " ידיים✓" : " ידיים✗") : "") : "אפליקציה ישנה") + ", מיקרופון: " + (audioCtx ? audioCtx.state : "אין") + ", רמקול: " + (playCtx ? playCtx.state : "אין") + "\n" +
-    "מכיר: " + people.map(p => p.name + "(" + (personAge(p)||"?") + ")").join(", ") + "\n\n--- אירועים טכניים (האחרונים) ---\n" + techLog.slice(-45).join("\n") +
-    "\n\n--- השיחה ---\n" + conv;
+    "מכיר: " + people.map(p => p.name + "(" + (personAge(p)||"?") + ")").join(", ") + "\n\n--- אירועים טכניים (החדשים למעלה) ---\n" + compactTech() +
+    "\n\n--- השיחה (אחרונה) ---\n" + conv.slice(-2500);
   try{ await navigator.clipboard.writeText(txt); alert("✔ הדוח הועתק. עכשיו פתח את השיחה עם Claude, לחץ לחיצה ארוכה ובחר 'הדבק'."); }
   catch(e){
     const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select();
@@ -1589,8 +1599,8 @@ function sendTyped(){
   const t = typeIn.value.trim(); if(!t) return;
   typeIn.value = ""; addLog("me", (current ? current.name : "?") + " (הקלדה): " + t); lastActivity = Date.now();
   if(checkPhoneConfirm(t)) return;
-  if(lastFileObj && Date.now() - lastFileTime < 30 * 60000 && /תמלל|תמלול|סכם|סיכום|תרגם|תרגום|בקובץ|הקובץ|ההקלטה|בהקלטה|בתמונה|התמונה|בצילום|הצילום|בדף|השאלות|התרגיל/.test(t)){
-    typeIn.value = t; fileChosen({files:[lastFileObj], value:"", reuse:true}); return;
+  if(window.lastFiles && window.lastFiles.length && Date.now() - lastFileTime < 30 * 60000 && /כאן|כתוב|דף|שאל|תסביר|הסבר|תכתוב|תכין|הכן|תשוב|תמלל|תמלול|סכם|סיכום|תרגם|תרגום|קובץ|הקלטה|תמונה|צילום|תרגיל|משנה|פסוק|מילה|שורה|פירוש|למה|מה זה|תבדוק|בדוק/.test(t)){
+    fileChosen({files: window.lastFiles, value:"", reuse:true, q: t + "\n(בצע את הבקשה מיד ובמלואה, בלי לשאול שאלות חזרה ובלי משפטי עידוד.)"}); typeIn.value = ""; return;
   }
   setCaption("⏳ ...");
   if(talking && liveReady) liveSendText(t);
@@ -1613,9 +1623,10 @@ let lastFileAnswer = "";
 let lastFileObj = null, lastFileTime = 0;
 async function fileChosen(inp){
   const files = [...(inp.files || [])].slice(0, 8), f = files[0]; inp.value = ""; if(!f) return;
-  const reuse = !!inp.reuse; lastFileObj = f; lastFileTime = Date.now();
+  const reuse = !!inp.reuse; lastFileObj = files.length > 1 ? null : f; lastFileTime = Date.now(); window._nextQ = null;
+  window.lastFiles = files;
   if(files.reduce((a, x) => a + x.size, 0) > 18 * 1024 * 1024){ alert("הקובץ גדול מדי (עד 18MB ביחד)"); return; }
-  const q = typeIn.value.trim() || (/^audio|^video/.test(f.type) || /\.(mp3|m4a|wav|ogg|opus|aac|amr|3gp|mp4)$/i.test(f.name) ? "תמלל את ההקלטה במלואה, מילה במילה, בעברית (ואם מדברים בשפה אחרת – תמלל בשפה המקורית ותרגם לעברית). אחרי התמלול כתוב: \"סיכום:\" ובו 3–5 נקודות עיקריות." : null) || (window.haverMode === "study" ? "אם יש כאן תרגילים או שאלות – קרא קודם את כל הדף בעיון, כולל כל משפט וכל אפשרות. ענה על כל שאלה בנפרד, לפי הסדר, בדיוק במבנה הזה:\nבשאלה 1: (מה שואלים, בקצרה)\nתכתוב: (התשובה הנכונה – מלאה ומדויקת, בדיוק כפי שצריך לכתוב אותה בדף)\nלמה: (הסבר קצר ופשוט)\n\nבשאלה 2: ...\nוכן הלאה עד השאלה האחרונה, בלי לדלג על אף שאלה.\nכללים חשובים:\n• בשאלת בחירה – בדוק כל אפשרות מול המשפט המלא (שים לב למילים כמו despite / although / however שמראות ניגוד), ובחר את האפשרות שההסבר שלך תומך בה. ההסבר והתשובה חייבים להתאים.\n• בשאלה שמבקשת לכתוב או להמיר משפט – כתוב את כל המשפט עד הסוף. אסור לקצר, אסור לכתוב \"...\" או \"וכו'\" או \"[ההמשך]\".\n• לפני שאתה מסיים – בדוק שוב כל תשובה, ותקן אם מצאת טעות.\nבסוף כתוב משפט עידוד קצר. אם אין תרגילים – תאר בקצרה מה רואים." : "מה יש כאן? תסכם בקצרה, ותגיד מה אפשר לשפר אם זה רלוונטי.");
+  const q = inp.q || window._nextQ || typeIn.value.trim() || (/^audio|^video/.test(f.type) || /\.(mp3|m4a|wav|ogg|opus|aac|amr|3gp|mp4)$/i.test(f.name) ? "תמלל את ההקלטה במלואה, מילה במילה, בעברית (ואם מדברים בשפה אחרת – תמלל בשפה המקורית ותרגם לעברית). אחרי התמלול כתוב: \"סיכום:\" ובו 3–5 נקודות עיקריות." : null) || (window.haverMode === "study" ? "אם יש כאן תרגילים או שאלות – קרא קודם את כל הדף בעיון, כולל כל משפט וכל אפשרות. ענה על כל שאלה בנפרד, לפי הסדר, בדיוק במבנה הזה:\nבשאלה 1: (מה שואלים, בקצרה)\nתכתוב: (התשובה הנכונה – מלאה ומדויקת, בדיוק כפי שצריך לכתוב אותה בדף)\nלמה: (הסבר קצר ופשוט)\n\nבשאלה 2: ...\nוכן הלאה עד השאלה האחרונה, בלי לדלג על אף שאלה.\nכללים חשובים:\n• בשאלת בחירה – בדוק כל אפשרות מול המשפט המלא (שים לב למילים כמו despite / although / however שמראות ניגוד), ובחר את האפשרות שההסבר שלך תומך בה. ההסבר והתשובה חייבים להתאים.\n• בשאלה שמבקשת לכתוב או להמיר משפט – כתוב את כל המשפט עד הסוף. אסור לקצר, אסור לכתוב \"...\" או \"וכו'\" או \"[ההמשך]\".\n• לפני שאתה מסיים – בדוק שוב כל תשובה, ותקן אם מצאת טעות.\nבלי משפטי עידוד, בלי ברכות ובלי \"בהצלחה\" – רק החומר עצמו, ברור ומדויק. אם אין בדף שאלות – הסבר את התוכן עצמו בבהירות: מה כתוב, מה הוא אומר ומה המשמעות, לפי הסדר (לא תיאור של איך הדף נראה)." : "מה יש כאן? תסכם בקצרה, ותגיד מה אפשר לשפר אם זה רלוונטי.");
   typeIn.value = "";
   setCaption("⏳ קורא את " + f.name + "...");
   if(!reuse){
@@ -1684,6 +1695,8 @@ function meetFlush(){
       const t = await gemini(null, [{role:"user", parts:[{text:"זו הקלטה מתוך פגישה. תמלל בעברית את כל מה שנאמר, בצורה מדויקת. אם אפשר להבחין בדוברים שונים – סמן 'דובר 1:', 'דובר 2:' וכו'. אם אין דיבור – החזר רק: (שקט)"},
         {inline_data:{mime_type:"audio/wav", data: wavFromInt16(chs)}}]}]);
       meetParts.push("[דקה " + from + "]\n" + t);
+      try{ if(window.meetAll && meetParts.length <= 40) window.meetAll.push(...chs); }catch(e){}
+      try{ if(window.ROBI_NAME && window.onMeetChunk) window.onMeetChunk(t, from); }catch(e){}
       tech("פגישה: תומללו עוד " + MEET_CHUNK_SEC/60 + " דקות");
     }catch(e){ meetParts.push("[דקה " + from + "] (התמלול נכשל: " + e.message + ")"); }
   });
@@ -1700,18 +1713,22 @@ function meetPhoto(){
 function startMeeting(){
   if(meetingOn) return stopMeeting();
   if(notReady("meet")) return;
-  if(window.ROBI_NAME){ if(!confirm("להתחיל להקליט שיעור?\n" + botName() + " ישתוק ויקליט. בסוף תקבל סיכום מסודר ושאלות לחזרה.\n\nחשוב: לבקש רשות מהמרצה להקליט.")) return; }
+  if(window.ROBI_NAME && window.meetKind && window.meetKind !== "lesson"){ /* meeting / listen: no question, starts at once */ }
+  else if(window.ROBI_NAME){ if(!confirm("להתחיל להקליט שיעור?\n" + botName() + " ישתוק ויקליט. בסוף תקבל סיכום מסודר ושאלות לחזרה.\n\nחשוב: לבקש רשות מהמרצה להקליט.")) return; }
   else if(!confirm("להתחיל פגישה?\nהרובוט ישתוק, יקליט את השיחה, יצלם תמונה מדי פעם, ובסוף ישלח סיכום למייל.\n\nחשוב: לספר למשתתפים שהפגישה מוקלטת.")) return;
   if(talking) toggleTalk();
   if(sleeping){ sleeping = false; document.getElementById("sleep").classList.remove("on"); }
   if(audioCtx) audioCtx.resume(); else ensureMic();
   meetingOn = true; meetStart = Date.now(); meetBuf = []; meetBufLen = 0; meetParts = []; meetPhotos = [];
   meetPhoto(); meetPhotoTimer = setInterval(meetPhoto, 3 * 60000);
-  faceMode(true); addLog("bot", window.ROBI_NAME ? "🎙 מקליט את השיעור... (לסיום: ☰ ← ⏹ סיים הקלטה)" : "🎙 פגישה התחילה"); tech("פגישה התחילה");
+  window.meetAll = [];
+  faceMode(true); addLog("bot", window.ROBI_NAME ? (window.meetKind === "meeting" ? "🎙 מצב פגישה – מקשיב ורושם בשקט" : window.meetKind === "listen" ? "🎧 מקשיב להקלטה – רושם בשקט" : "🎙 מקליט את השיעור") : "🎙 פגישה התחילה"); tech("פגישה התחילה");
+  try{ window.recBadge && window.recBadge(true); }catch(e){}
 }
 async function stopMeeting(){
   if(!meetingOn) return;
   meetingOn = false; clearInterval(meetPhotoTimer); meetPhoto();
+  try{ window.recBadge && window.recBadge(false); }catch(e){}
   const mins = Math.max(1, Math.round((Date.now() - meetStart)/60000));
   setCaption("⏳ מסכם את " + (window.ROBI_NAME ? "השיעור" : "הפגישה") + " (" + mins + " דקות)... זה יכול לקחת דקה או שתיים"); try{ showTypingDots(); }catch(e){}
   await meetFlush();
@@ -1723,7 +1740,19 @@ async function stopMeeting(){
       "1. נושא הפגישה ומשתתפים (ככל שאפשר לדעת)\n2. עיקרי הדברים\n3. החלטות\n4. משימות להמשך – מי, מה ועד מתי (אם נאמר)\n5. מה נראה בתמונות (בקצרה, רק אם רלוונטי)\n" +
       "אל תמציא דברים שלא נאמרו.\n\nהתמלול:\n" + transcript.slice(0, 100000)}];
     meetPhotos.forEach(b => parts.push({inline_data:{mime_type:"image/jpeg", data:b}}));
-    if(window.ROBI_NAME){
+    if(window.ROBI_NAME && window.meetKind === "meeting"){
+      parts[0].text = "זה תמלול של פגישה שנמשכה כ-" + mins + " דקות, ויש גם תמונות שצולמו בחדר. כתוב בעברית סיכום פגישה מקצועי ומסודר:\n" +
+        "1. פרטים: תאריך, משך\n2. מי נכח – שמות של מי שהוזכר או הציג את עצמו; אחרים – תיאור קצר (למשל: גבר נוסף עם משקפיים), בלי לנחש זהות\n" +
+        "3. נושאי הפגישה\n4. עיקרי הדברים – מה נאמר, לפי נושאים\n5. החלטות שסוכמו\n6. משימות להמשך – מי, מה ועד מתי (אם נאמר)\n7. מה נראה בחדר (מהתמונות), אם רלוונטי\n" +
+        "כתוב ענייני ויבש, בלי מילות נימוס. אל תמציא דברים שלא נאמרו.\n\nהתמלול:\n" + transcript.slice(0, 100000);
+      summary = await geminiSmart(null, [{role:"user", parts}]);
+    } else if(window.ROBI_NAME && window.meetKind === "listen"){
+      parts.length = 1;
+      parts[0].text = "זה תמלול של הקלטה שהושמעה (למשל פודקאסט / שיעור / מבחן שמיעה), כ-" + mins + " דקות. כתוב בעברית:\n" +
+        "1. סיכום קצר של מה שנשמע\n2. אם היו שאלות בהקלטה – כל שאלה, והתשובה הנכונה (אם באנגלית: מה לכתוב באנגלית)\n3. מילים/מושגים חשובים עם תרגום\n" +
+        "בלי משפטי עידוד. אל תמציא.\n\nהתמלול:\n" + transcript.slice(0, 100000);
+      summary = await geminiSmart(null, [{role:"user", parts}]);
+    } else if(window.ROBI_NAME){
       parts[0].text = "זה תמלול של שיעור / הרצאה שנמשכה כ-" + mins + " דקות. כתוב בעברית, מסודר וברור:\n" +
         "1. נושא השיעור\n2. סיכום מסודר של החומר – לפי נושאים, עם הנקודות החשובות\n3. מושגים חשובים והסבר קצר לכל אחד\n4. 5–8 שאלות לחזרה (ובסוף – התשובות)\n" +
         "אם השיעור באנגלית – כתוב את הסיכום בעברית, והשאר מושגים חשובים גם באנגלית. אל תמציא דברים שלא נאמרו.\n\nהתמלול:\n" + transcript.slice(0, 100000);
@@ -1736,14 +1765,20 @@ async function stopMeeting(){
   try{ const all = JSON.parse(localStorage.getItem("meetings") || "[]"); all.push({date, mins, summary}); localStorage.setItem("meetings", JSON.stringify(all.slice(-20))); }catch(e){}
   setCaption((window.ROBI_NAME ? "📚 סיכום השיעור:\n\n" : "📋 סיכום הפגישה:\n\n") + summary);
   addLog("bot", (window.ROBI_NAME ? "📚 סיכום שיעור (" : "📋 סיכום פגישה (") + date + "):\n" + summary);
-  if(window.ROBI_NAME){ try{ hideTypingDots(true); }catch(e){} return; }
-  const ok = await postMail("סיכום פגישה – " + date, body);
-  addLog("bot", ok ? "📧 הסיכום נשלח למייל" : "⚠️ לא נשלח למייל (צריך להגדיר מייל בהגדרות הורים)");
+  let meetB64 = null;
+  try{ if(window.ROBI_NAME && window.meetAll && window.meetAll.length){ const b64 = wavFromInt16(window.meetAll); meetB64 = b64; const bin = atob(b64), u = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    window.chatAddFile && window.chatAddFile(new File([u], "הקלטה " + date.replace(/[\/:]/g, "-") + ".wav", {type:"audio/wav"})); window.meetAll = []; } }catch(e){}
+  if(window.ROBI_NAME && window.meetKind !== "meeting"){ try{ hideTypingDots(true); }catch(e){} window.meetKind = null; return; }
+  window.meetKind = null; try{ hideTypingDots(true); }catch(e){}
+  const ok = await postMail("סיכום פגישה – " + date, body, meetB64);
+  addLog("bot", ok ? "📧 הסיכום נשלח למייל" : (window.ROBI_NAME ? "⚠️ לא נשלח למייל – צריך להדביק את כתובת השליחה: תפריט ← 🔑 מפתחות ומייל" : "⚠️ לא נשלח למייל (צריך להגדיר מייל בהגדרות הורים)"));
 }
-async function postMail(subject, body){
-  const url = localStorage.getItem("mailUrl"), token = localStorage.getItem("mailToken") || "";
+async function postMail(subject, body, audio){
+  const url = localStorage.getItem("mailUrl"), token = localStorage.getItem("mailToken") || (window.ROBI_NAME ? "tomi-ac168c0df034" : "");
   if(!url) return false;
-  try{ await fetch(url, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain"}, body: JSON.stringify({token, subject, body})}); return true; }
+  const payload = {token, subject, body};
+  if(audio && audio.length < 20 * 1024 * 1024){ payload.audio = audio; payload.audioType = "audio/wav"; payload.audioName = "הקלטת פגישה.wav"; }
+  try{ await fetch(url, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain"}, body: JSON.stringify(payload)}); return true; }
   catch(e){ tech("שליחת מייל נכשלה: " + e.message); return false; }
 }
 
@@ -2302,6 +2337,8 @@ ${mem}
 - כשמראים לך צילום של דף או קובץ – קרא אותו, הסבר מה כתוב ועזור לפתור.
 - עודד, אל תזלזל, ותן מחמאה אמיתית כשמשהו מצליח.
 - אם נראה שמבקשים ממך לעשות מבחן או עבודה שמוגשת במקומם – עזור להם להבין ולעשות בעצמם.
+- בלי משפטי עידוד ובלי מחמאות ("כל הכבוד", "בהצלחה", "שאלה מצוינת") – רק החומר, ברור ומדויק.
+- כשמבקשים משהו – בצע אותו מיד ובמלואו (הסבר מלא / כל השאלות / כל התשובות). אל תשאל "רוצה ש...?" ואל תציע במקום לעשות.
 - תרגול: כשמבקשים "תרגל אותי" / "תן לי שאלות" – שאל באיזה נושא וברמה (אם לא נאמר), ואז תן שאלה אחת בכל פעם (ממוספרת). חכה לתשובה, אמור אם היא נכונה, הסבר את הטעות אם יש, ועבור לשאלה הבאה. אחרי כל 5 שאלות – תן ציון והמלצה מה לחזור עליו. התאם את הרמה: אם עונים נכון – קצת יותר קשה, אם טועים – קצת יותר קל.`;
     const typing = typingMode ? "\nהאדם כותב לך ומקבל תשובות בכתב: מותר לך כאן לכתוב קצת יותר ארוך ומסודר כשצריך (למשל פתרון תרגיל בשלבים)." : "\nאתה מדבר בקול: משפטים קצרים וטבעיים, בלי רשימות ובלי סימנים.";
     return base + (haverMode === "study" ? study : friend) + typing + `
@@ -2571,6 +2608,236 @@ if(window.ROBI_NAME && APP === "haver"){
     if(sb && sb.style.display === "block"){ sb.style.display = "none"; openTomiKeys(); }
     const c = document.getElementById("chooser"); if(c && !c.dataset.t){ c.remove(); showChooser(); }   // always Tomi's own opening
   }, 300);
+}
+</script>
+<script>
+// ================= תומי – גרסה 96: וידאו אונליין, הודעה קולית, האזנה, פגישה, שמורים, תרגום, בדיקה, קצב =================
+if(window.ROBI_NAME && APP === "haver"){
+  const TOMI = botName();
+  // ---------- a full-screen panel with "→ חזרה לשיחה" on top ----------
+  const st = document.createElement("style");
+  st.textContent = `.tPanel{position:fixed;inset:0;z-index:99500;background:#0b141a;color:#fff;display:flex;flex-direction:column;direction:rtl}
+    .tTop{display:flex;align-items:center;gap:8px;background:#008069;color:#fff;padding:10px 12px;min-height:58px;font-size:19px;flex:none}
+    .tTop button{background:none;border:0;color:#fff;font:600 19px inherit;padding:8px 6px;cursor:pointer}
+    .tTop .ttl{flex:1;font-weight:600}
+    .tBody{flex:1;overflow:auto;background:#efeae2;color:#111;padding:12px}
+    .tBtn{font-size:19px;padding:12px 18px;border-radius:26px;border:0;background:#fff;color:#111;margin:4px}
+    .starIt{background:#fff;border-radius:12px;padding:10px 12px;margin:0 0 10px;white-space:pre-wrap;font-size:17px;box-shadow:0 1px 2px #0002}
+    .starIt .row{display:flex;gap:8px;justify-content:flex-start;margin-top:8px}
+    .starIt .row button{font-size:15px;padding:6px 12px;border-radius:16px;border:1px solid #ccc;background:#f6f6f6}
+    #recPill{position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:150;background:#c53030;color:#fff;border-radius:20px;padding:6px 16px;font-size:16px;display:none;box-shadow:0 2px 8px #0004}
+    #recPill b{margin-right:10px;text-decoration:underline;cursor:pointer}
+    #typeBar{box-sizing:border-box;max-width:100vw} #typeBar form{min-width:0} #typeBar input{min-width:0;width:100%} #typeBar #vnBtn{font-size:26px;background:#008069!important;color:#fff!important;border:0;border-radius:50%;width:46px;height:46px;min-width:46px;padding:0;margin:0 4px;flex:none;cursor:pointer;opacity:1!important}
+    #typeBar #vnBtn.on{background:#e53e3e!important;animation:vnp 1s infinite}@keyframes vnp{50%{opacity:.35}}`;
+  document.head.appendChild(st);
+  function panel(title, onBack){
+    const p = document.createElement("div"); p.className = "tPanel";
+    p.innerHTML = '<div class="tTop"><button class="bk">→ חזרה לשיחה עם ' + TOMI + '</button><span class="ttl"></span></div><div class="tBody"></div>';
+    p.querySelector(".ttl").textContent = title;
+    p.onclick = e => e.stopPropagation();
+    p.querySelector(".bk").onclick = () => { try{ onBack && onBack(); }catch(e){} p.remove(); faceMode(true); };
+    document.body.appendChild(p); return p;
+  }
+  const say = t => { try{ liveSendText("[הודעת מערכת – לא מהאדם] " + t); }catch(e){} };
+  const ensureLive = () => { if(!talking) toggleTalk(); };
+
+  // ---------- recording pill (meeting / lesson / listening): tap ⏹ to finish ----------
+  const pill = document.createElement("div"); pill.id = "recPill"; document.body.appendChild(pill);
+  window.recBadge = on => {
+    pill.style.display = on ? "block" : "none";
+    if(on){ const k = window.meetKind; pill.innerHTML = (k === "meeting" ? "⏺ פגישה מוקלטת" : k === "listen" ? "🎧 מקשיב להקלטה" : "⏺ מקליט שיעור") + ' <b>⏹ סיים</b>';
+      pill.querySelector("b").onclick = e => { e.stopPropagation(); stopMeeting(); }; }
+  };
+  // every 2 minutes of meeting / listening: a short note in the chat
+  window.onMeetChunk = async (t, from) => {
+    if(!t || t.length < 20) return;
+    const k = window.meetKind || "lesson";
+    const ask = k === "listen"
+      ? "זה קטע מהקלטה שמושמעת. כתוב בעברית, קצר: מה נאמר (2–3 שורות). אם נשאלה בקטע שאלה – כתוב 'שאלה: ...' ו'תשובה: ...' (אם באנגלית – גם מה לכתוב באנגלית). בלי מילות עידוד.\n\n" + t
+      : "זה קטע מתמלול של " + (k === "meeting" ? "פגישה" : "שיעור") + ". כתוב בעברית 1–3 שורות קצרות: מה נאמר / מה הוחלט. בלי מילות נימוס.\n\n" + t;
+    try{ const r = await gemini(null, [{role:"user", parts:[{text: ask}]}]); if(r) addLog("bot", "📝 דקה " + from + ": " + cleanMd(r)); }catch(e){}
+  };
+
+  // ---------- 🎙 voice note button in the typing bar ----------
+  const tb = document.getElementById("typeBar");
+  if(tb){
+    const vb = document.createElement("button"); vb.id = "vnBtn"; vb.type = "button"; vb.title = "הקלטה"; vb.textContent = "🎙";
+    const sendBtn = [...tb.querySelectorAll("button")].find(b => /שלח/.test(b.textContent));
+    const frm = tb.querySelector("form"); if(frm) tb.insertBefore(vb, frm); else tb.appendChild(vb);
+    let rec = null, chunks = [], micS = null, t0 = 0;
+    vb.onclick = async e => {
+      e.stopPropagation();
+      if(rec && rec.state === "recording"){ rec.stop(); return; }
+      try{
+        micS = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}});
+        chunks = []; rec = new MediaRecorder(micS); t0 = Date.now();
+        rec.ondataavailable = ev => { if(ev.data.size) chunks.push(ev.data); };
+        rec.onstop = () => {
+          vb.classList.remove("on"); vb.textContent = "🎙"; try{ micS.getTracks().forEach(t => t.stop()); }catch(e){}
+          if(Date.now() - t0 < 700 || !chunks.length){ toast("ההקלטה קצרה מדי"); return; }
+          const type = rec.mimeType || "audio/webm";
+          const f = new File(chunks, "הודעה קולית." + (/ogg/.test(type) ? "ogg" : /mp4/.test(type) ? "m4a" : "webm"), {type});
+          fileChosen({files:[f], value:"", q: "זו הודעה קולית ממני. הבן מה אמרתי וענה לי ישירות (לא לתמלל – לענות), קצר וברור, בלי מילות עידוד."});
+        };
+        rec.start(); vb.classList.add("on"); vb.textContent = "⏹"; toast("מקליט... לחיצה נוספת = שליחה");
+      }catch(err){ toast("לא הצלחתי להקליט: " + err.message); }
+    };
+  }
+
+  // ---------- 📹 video online ----------
+  let vState = null;
+  async function videoOnline(){
+    ensureLive();
+    try{ if(video.srcObject){ video.srcObject.getTracks().forEach(t => t.stop()); video.srcObject = null; } }catch(e){}
+    let facing = "environment", stream = null;
+    const p = panel("📹 וידאו אונליין", stop);
+    const body = p.querySelector(".tBody"); body.style.cssText = "flex:1;position:relative;background:#000;padding:0;overflow:hidden";
+    body.innerHTML = '<video playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>' +
+      '<div class="vcap" style="position:absolute;left:0;right:0;bottom:72px;max-height:38%;overflow:auto;background:#000a;color:#fff;font-size:18px;line-height:1.45;padding:10px 12px;white-space:pre-wrap;display:none"></div>' +
+      '<div style="position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:12px;padding:10px;background:linear-gradient(transparent,#000c)">' +
+      '<button class="tBtn vflip">🔄 החלף מצלמה</button><button class="tBtn vnow">👁 מה רואים עכשיו?</button></div>';
+    const vid = body.querySelector("video"), cap = body.querySelector(".vcap");
+    async function cam(){
+      try{ stream && stream.getTracks().forEach(t => t.stop()); }catch(e){}
+      await new Promise(r => setTimeout(r, 250));
+      try{ stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing}, width:{ideal:1280}, height:{ideal:720}}, audio:false}); }
+      catch(e){ try{ stream = await navigator.mediaDevices.getUserMedia({video:true, audio:false}); }catch(e2){ toast("לא הצלחתי לפתוח מצלמה"); return; } }
+      vid.srcObject = stream; try{ await vid.play(); }catch(e){}
+    }
+    body.querySelector(".vflip").onclick = () => { facing = facing === "environment" ? "user" : "environment"; cam(); };
+    body.querySelector(".vnow").onclick = () => ask(true);
+    await cam();
+    window.videoOn = true;
+    const c = document.createElement("canvas"), g = document.createElement("canvas"); g.width = 32; g.height = 24;
+    let prev = null, moved = false, still = 0, lastAsk = 0;
+    function ask(force){
+      if(!talking || !liveReady) return;
+      if(!force && (responding || livePlaying())) return;
+      lastAsk = Date.now();
+      say("מצב וידאו אונליין. הסתכל בתמונה העדכנית מהמצלמה. כללים: דבר רק עברית. תאר בקצרה מה רואים (משפט אחד). " +
+        "אם יש שאלות – לכל שאלה: 'בשאלה א' – שואלים... התשובה: ...'. שורה באנגלית – הקרא אותה לאט, תרגם לעברית, ואם היא שאלה – אמור בעברית מה התשובה ומה לכתוב באנגלית. " +
+        "שאלה אמריקאית (בחירה) – אמור רק: 'בשאלה X התשובה היא ג'' (בלי להקריא את כל האפשרויות). בלי מילות עידוד ובלי שאלות חזרה." +
+        (force ? "" : " אם זה אותו דבר שכבר תיארת – אל תחזור, אמור רק 'אותו דבר'."));
+    }
+    vState = setInterval(() => {
+      if(!vid.videoWidth || !ws || ws.readyState !== 1) return;
+      const W = 640, H = Math.round(W * vid.videoHeight / vid.videoWidth); c.width = W; c.height = H;
+      c.getContext("2d").drawImage(vid, 0, 0, W, H);
+      try{ ws.send(JSON.stringify({realtimeInput:{video:{data: c.toDataURL("image/jpeg", 0.6).split(",")[1], mimeType:"image/jpeg"}}})); }catch(e){}
+      // did the picture change? ask again only when it changed and then stayed still for a moment
+      const x = g.getContext("2d"); x.drawImage(vid, 0, 0, 32, 24); const d = x.getImageData(0, 0, 32, 24).data;
+      let diff = 0; if(prev){ for(let i = 0; i < d.length; i += 4) diff += Math.abs(d[i] - prev[i]); diff /= 768; } prev = d;
+      if(diff > 14) { moved = true; still = 0; } else if(moved && ++still >= 2){ moved = false; still = 0; if(Date.now() - lastAsk > 4000) ask(false); }
+      if(outText){ cap.style.display = "block"; cap.textContent = cleanMd(outText).slice(-600); cap.scrollTop = cap.scrollHeight; }
+    }, 1000);
+    setTimeout(() => ask(true), 1800);
+    function stop(){
+      clearInterval(vState); vState = null; window.videoOn = false;
+      try{ stream && stream.getTracks().forEach(t => t.stop()); }catch(e){}
+      setTimeout(async () => { try{ video.srcObject = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user", width:{ideal:640}, height:{ideal:480}}}); await video.play(); }catch(e){} }, 400);
+    }
+  }
+
+  // ---------- ⭐ saved answers (never deleted by themselves) ----------
+  const getStars = () => { try{ return JSON.parse(localStorage.getItem("stars") || "[]"); }catch(e){ return []; } };
+  const setStars = a => { try{ localStorage.setItem("stars", JSON.stringify(a.slice(-300))); }catch(e){} };
+  window.starSel = txts => { const a = getStars(); txts.forEach(t => a.push({t, d: new Date().toLocaleString("he-IL")})); setStars(a); toast("⭐ נשמר (" + txts.length + ")"); };
+  function starsPanel(){
+    const p = panel("⭐ תשובות שמורות"), b = p.querySelector(".tBody");
+    const draw = () => {
+      const a = getStars(); b.innerHTML = a.length ? "" : '<p style="font-size:18px">אין עדיין. בשיחה: ☰ ← בחירת הודעות ← ⭐ שמור.</p>';
+      a.slice().reverse().forEach((it, ri) => { const i = a.length - 1 - ri;
+        const el = document.createElement("div"); el.className = "starIt"; el.textContent = it.t;
+        const row = document.createElement("div"); row.className = "row";
+        row.innerHTML = '<span style="color:#777;font-size:13px">' + it.d + '</span><button class="c">📋 העתק</button><button class="x">🗑 מחק</button>';
+        row.querySelector(".c").onclick = () => { copyText(it.t); toast("הועתק"); };
+        row.querySelector(".x").onclick = () => { const z = getStars(); z.splice(i, 1); setStars(z); draw(); };
+        el.appendChild(row); b.appendChild(el); });
+    };
+    draw();
+  }
+  // add ⭐ to the selection bar (WhatsApp-like) when it appears
+  new MutationObserver(() => {
+    const bar = document.getElementById("selBar"); if(!bar || bar.querySelector(".sst")) return;
+    const s = document.createElement("span"); s.className = "sst"; s.style.cssText = "padding:8px 10px"; s.innerHTML = '⭐ <span style="font-size:18px">שמור</span>';
+    s.onclick = e => { e.stopPropagation(); const t = [...document.querySelectorAll(".selB")].map(x => x.dataset.txt).filter(Boolean);
+      if(!t.length){ toast("קודם לוחצים על הודעה"); return; } starSel(t); document.querySelector("#selBar .sx")?.click(); };
+    bar.insertBefore(s, bar.querySelector(".sc"));
+  }).observe(document.body, {childList:true});
+
+  // ---------- 🔊 speaking speed ----------
+  const SPEEDS = {slow:"דבר לאט וברור, במיוחד כשאתה מקריא אנגלית.", normal:"", fast:"דבר בקצב מהיר וקצר."};
+  const _lsp = liveSystemPrompt;
+  liveSystemPrompt = function(){ return _lsp() + "\n" + (SPEEDS[localStorage.getItem("tSpeed") || "normal"] || ""); };
+  function speedPanel(){
+    const p = panel("🔊 קצב הדיבור של " + TOMI), b = p.querySelector(".tBody");
+    const cur = localStorage.getItem("tSpeed") || "normal";
+    b.innerHTML = [["slow","🐢 לאט"],["normal","🙂 רגיל"],["fast","🐇 מהר"]].map(([k, l]) =>
+      '<button class="tBtn" data-k="' + k + '" style="display:block;width:100%;margin:0 0 10px;' + (k === cur ? "background:#008069;color:#fff" : "") + '">' + l + '</button>').join("");
+    b.onclick = e => { const k = e.target.dataset.k; if(!k) return; localStorage.setItem("tSpeed", k);
+      say(k === "slow" ? "מעכשיו דבר לאט וברור." : k === "fast" ? "מעכשיו דבר מהר וקצר." : "מעכשיו דבר בקצב רגיל.");
+      toast("נשמר"); p.querySelector(".bk").click(); };
+  }
+
+  // ---------- photo modes: check work / quick translation ----------
+  const photoMode = q => { window._nextQ = q; openLiveCamera(); };
+  const Q_CHECK = "זו עבודה/מבחן שכבר נפתרו. בדוק כל תשובה. לכל שאלה: 'שאלה X: ✅ נכון' או 'שאלה X: ❌ שגוי – התשובה הנכונה: ... – למה: ...'. בסוף: 'נכונות: N מתוך M'. בלי מילות עידוד.";
+  const Q_TRANS = "תרגם לעברית את כל הטקסט שבתמונה, לפי הסדר, שורה מול שורה. רק תרגום – בלי הסברים ובלי מילות עידוד.";
+
+  // ---------- the ☰ menu in the chat ----------
+  window.openChatMenu = function(){
+    let m = document.getElementById("chatMenu"); if(m){ m.remove(); return; }
+    m = document.createElement("div"); m.id = "chatMenu"; m.style.maxHeight = "80vh"; m.style.overflow = "auto";
+    const items = [["menu","☰ תפריט"],["video","📹 וידאו אונליין"],["pages","📸 צילום כמה דפים"],["check","📝 בדיקת עבודה"],["trans","🔤 תרגום מהיר"],
+      ["listen", meetingOn && window.meetKind === "listen" ? "⏹ סיים האזנה" : "🎧 האזנה להקלטה"],
+      ["rec", meetingOn && window.meetKind === "lesson" ? "⏹ סיים הקלטת שיעור" : "🎙 הקלטת שיעור"],
+      ["prac","🎯 תרגול"],["sel","☑️ בחירת הודעות"],["stars","⭐ שמורים"],["speed","🔊 קצב דיבור"],["exp","📤 ייצוא צ'אט"]];
+    m.innerHTML = items.map(([a, l]) => '<div data-a="' + a + '">' + l + '</div>').join("");
+    m.onclick = e => { e.stopPropagation(); const a = e.target.dataset.a; if(!a) return; m.remove();
+      if(a === "menu") faceMode(false);
+      else if(a === "video") videoOnline();
+      else if(a === "pages"){ openLiveCamera(); setTimeout(() => toast('לכל דף לוחצים "📄+ עוד דף", ובסוף 📸'), 600); }
+      else if(a === "check"){ photoMode(Q_CHECK); setTimeout(() => toast("מצלמים את העבודה הפתורה"), 600); }
+      else if(a === "trans"){ photoMode(Q_TRANS); setTimeout(() => toast("מצלמים את הטקסט לתרגום"), 600); }
+      else if(a === "listen"){ if(meetingOn) stopMeeting(); else { window.meetKind = "listen"; startMeeting(); } }
+      else if(a === "rec"){ if(meetingOn) stopMeeting(); else { window.meetKind = "lesson"; startMeeting(); } }
+      else if(a === "prac"){ if(!typingMode) toggleTyping(); typeIn.value = "תרגל אותי ב"; typeIn.focus(); toast("כתוב נושא ורמה"); }
+      else if(a === "sel") startSelect();
+      else if(a === "stars") starsPanel();
+      else if(a === "speed") speedPanel();
+      else if(a === "exp") exportChat(); };
+    document.body.appendChild(m);
+    setTimeout(() => document.addEventListener("click", function cl(){ const x = document.getElementById("chatMenu"); if(x) x.remove(); document.removeEventListener("click", cl, true); }, true), 50);
+  };
+
+  // ---------- main menu: meeting mode + mail address ----------
+  const rep = [...document.querySelectorAll("button")].find(b => /דוח תקלה/.test(b.textContent));
+  const mb = document.createElement("button"); mb.textContent = "🎙 מצב פגישה";
+  mb.onclick = e => { e.stopPropagation(); if(meetingOn){ stopMeeting(); return; } window.meetKind = "meeting"; startMeeting(); };
+  if(rep) rep.parentNode.insertBefore(mb, rep);
+  // ---------- 📧 mail address for summaries (one line, kept) ----------
+  const mlb = document.createElement("button"); mlb.textContent = "📧 כתובת מייל למסמכים";
+  mlb.onclick = e => { e.stopPropagation();
+    const p = panel("📧 כתובת מייל למסמכים"), b = p.querySelector(".tBody");
+    b.innerHTML = '<p style="font-size:17px;margin:0 0 8px">מדביקים כאן את "כתובת ה-URL" של הדוור (מתחילה ב-https://script.google.com). נשמר לתמיד. הסיכומים יישלחו ל-09862625i@gmail.com.</p>' +
+      '<input id="tMailUrl" dir="ltr" style="width:100%;font-size:16px;padding:12px;border-radius:12px;border:2px solid #ccc" placeholder="https://script.google.com/macros/s/.../exec">' +
+      '<button class="tBtn" id="tMailTest" style="background:#008069;color:#fff;margin-top:12px">📨 שלח מייל בדיקה</button><p id="tMailMsg" style="font-size:16px"></p>';
+    const u = b.querySelector("#tMailUrl"); u.value = localStorage.getItem("mailUrl") || "";
+    u.oninput = () => { localStorage.setItem("mailUrl", u.value.trim()); if(!localStorage.getItem("mailToken")) localStorage.setItem("mailToken", "tomi-ac168c0df034"); };
+    b.querySelector("#tMailTest").onclick = async () => {
+      if(!/^https:\/\/script\.google\.com\//.test(u.value.trim())){ b.querySelector("#tMailMsg").textContent = "⚠️ הכתובת צריכה להתחיל ב-https://script.google.com"; return; }
+      const ok = await postMail("בדיקה מ" + TOMI, "זו בדיקה של שליחת מייל מ" + TOMI + ". אם המייל הגיע – הכול עובד ✅");
+      b.querySelector("#tMailMsg").textContent = ok ? "✅ נשלח. בדוק את המייל בעוד דקה (גם בספאם)." : "❌ לא נשלח";
+    };
+  };
+  if(rep) rep.parentNode.insertBefore(mlb, rep);
+
+  // ---------- a file shared from another app goes straight into the chat ----------
+  const _osf = window.onSharedFile;
+  window.onSharedFile = function(name, type, b64){
+    try{ const ch = document.getElementById("chooser"); if(ch){ ch.remove(); } if(!typingMode) toggleTyping(); faceMode(true); }catch(e){}
+    _osf(name, type, b64);
+  };
 }
 </script>
 </body>
