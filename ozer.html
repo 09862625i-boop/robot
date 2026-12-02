@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 118</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 120</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -581,7 +581,8 @@ function startAudio(stream){
     }
     if(sleeping) return;
     if(isLive()){
-      if(talking && liveReady && !livePlaying() && !responding && (!typingMode || window.videoOn)){
+      if(livePlaying()) window.__playEndAt = now;
+      if(talking && liveReady && !livePlaying() && now - (window.__playEndAt || 0) > 650 && !responding && (!typingMode || window.videoOn)){
         // noise filter: quiet background sound is sent as silence, so only real speech reaches Gemini
         const nm = localStorage.getItem("noise") || "normal";
         if(rms < liveFloor * 1.5) liveFloor = Math.min(0.01, liveFloor * 0.98 + rms * 0.02);   // learn the room's background level (capped, so it never "learns" your voice as noise)
@@ -2641,7 +2642,16 @@ if(window.ROBI_NAME && APP === "haver"){
   // opening: only "voice or typing" – written, no question about friend/study
   showChooser = function(){
     if(document.getElementById("chooser")) return;
-    if(OZER && !window.__autoTalked && localStorage.getItem("userName")){ window.__autoTalked = true; setTimeout(() => window.tomiGo("voice"), 50); return; }
+    if(OZER && !window.__autoTalked && localStorage.getItem("userName")){ window.__autoTalked = true;
+      const c = document.createElement("div"); c.id = "ozStart";
+      c.style.cssText = "position:fixed;inset:0;z-index:100500;background:#0b141a;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px;text-align:center";
+      const card = (ic, t, sub, bg) => '<button style="width:100%;max-width:420px;border:0;border-radius:22px;padding:22px 16px;background:' + bg + ';color:#fff;font-size:24px;font-weight:bold">' + ic + ' ' + t + '<div style="font-size:16px;font-weight:normal;opacity:.9;margin-top:6px">' + sub + '</div></button>';
+      c.innerHTML = '<div style="font-size:22px">שלום ' + (localStorage.getItem("userName") || "") + ', במה נתחיל?</div>' +
+        card("🧑‍💼", "עוזר אישי", "יומן, מיילים, דרייב, שיחות, מוזיקה, נהיגה", "#008069") + card("💙", "רגש פן", "מקום שקט לשיחה על מה שעל הלב", "#3b5bdb");
+      const [b1, b2] = c.querySelectorAll("button");
+      b1.onclick = () => { c.remove(); window.tomiGo("voice"); };
+      b2.onclick = () => { c.remove(); if(window.openRegesh) window.openRegesh(); };
+      document.body.appendChild(c); return; }
     const d = document.createElement("div"); d.id = "chooser"; d.dataset.t = "1";
     d.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:160;background:#0d2240f2;color:#fff;padding:18px 14px 22px;text-align:center;border-radius:22px 22px 0 0;font-size:20px";
     const B = (bg, txt, io) => '<button style="font-size:21px;padding:14px 20px;margin:5px;border-radius:30px;border:0;background:' + bg + ';color:#fff" onclick="event.stopPropagation();tomiGo(\'' + io + '\')">' + txt + '</button>';
@@ -2710,7 +2720,7 @@ if(window.ROBI_NAME && APP === "haver"){
     #typeBar form{gap:3px!important;flex:1 1 auto!important}
     #typeBar button{width:40px!important;height:40px!important;min-width:40px!important;font-size:20px!important;flex:none!important}
     #typeBar input{padding:10px 12px!important;font-size:18px!important;flex:1 1 auto!important;min-width:90px!important}
-    #typeBar.hasText > button:not([type=submit]), #typeBar.hasText #vnBtn{display:none!important}
+    #typeBar.hasText > button:not([type=submit]):not(#dicBtn), #typeBar.hasText #vnBtn{display:none!important}
     #typeBar:not(.hasText) button[type=submit]{display:none!important} #typeBar form{min-width:0} #typeBar input{min-width:0;width:100%} #typeBar #vnBtn{font-size:21px!important;background:#008069!important;color:#fff!important;border:0;border-radius:50%;width:40px;height:40px;min-width:40px;padding:0;margin:0 4px;flex:none;cursor:pointer;opacity:1!important}
     #typeBar #vnBtn.on{background:#e53e3e!important;animation:vnp 1s infinite}@keyframes vnp{50%{opacity:.35}}`;
   document.head.appendChild(st);
@@ -2751,6 +2761,32 @@ if(window.ROBI_NAME && APP === "haver"){
     const vb = document.createElement("button"); vb.id = "vnBtn"; vb.type = "button"; vb.title = "הקלטה"; vb.textContent = "🎙";
     const sendBtn = [...tb.querySelectorAll("button")].find(b => /שלח/.test(b.textContent));
     const frm = tb.querySelector("form"); if(frm) tb.insertBefore(vb, frm); else tb.appendChild(vb);
+    // ✍️ dictation: speak → the words are written in the box (like the keyboard's microphone)
+    const db = document.createElement("button"); db.id = "dicBtn"; db.type = "button"; db.title = "הכתבה"; db.textContent = "✍️";
+    db.style.cssText = "font-size:20px;border:0;border-radius:50%;width:40px;height:40px;min-width:40px;background:#ffffff22;color:#fff;margin:0 2px";
+    if(frm) tb.insertBefore(db, frm); else tb.appendChild(db);
+    let dRec = null, dCh = [], dS = null;
+    db.onclick = async e => {
+      e.stopPropagation();
+      if(dRec && dRec.state === "recording"){ dRec.stop(); return; }
+      try{
+        dS = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}});
+        dCh = []; dRec = new MediaRecorder(dS); const st = Date.now();
+        dRec.ondataavailable = ev => { if(ev.data.size) dCh.push(ev.data); };
+        dRec.onstop = async () => {
+          db.textContent = "⏳"; db.style.background = "#ffffff22"; try{ dS.getTracks().forEach(t => t.stop()); }catch(e){}
+          if(Date.now() - st < 600 || !dCh.length){ db.textContent = "✍️"; return; }
+          try{
+            const type = dRec.mimeType || "audio/webm", blob = new Blob(dCh, {type});
+            const b64 = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.readAsDataURL(blob); });
+            const txt = await geminiSmart("אתה מתמלל. החזר רק את המילים שנאמרו, בעברית, עם פיסוק נכון. בלי שום הסבר, בלי מרכאות.", [{role:"user", parts:[{inlineData:{mimeType: type.split(";")[0], data: b64}}, {text:"תמלל בדיוק את מה שנאמר."}]}]);
+            if(ti){ ti.value = (ti.value ? ti.value.trim() + " " : "") + (txt || "").trim(); ti.focus(); ti.dispatchEvent(new Event("input")); }
+          }catch(err){ toast("ההכתבה לא הצליחה: " + err.message); }
+          db.textContent = "✍️";
+        };
+        dRec.start(); db.textContent = "⏹"; db.style.background = "#e53e3e"; toast("מדבר... לחיצה נוספת = סיום, והטקסט ייכתב");
+      }catch(err){ toast("לא הצלחתי להקליט: " + err.message); }
+    };
     let rec = null, chunks = [], micS = null, t0 = 0;
     vb.onclick = async e => {
       e.stopPropagation();
@@ -2957,6 +2993,7 @@ ${nowInfo()}
 - יומן: "מה יש לי היום/מחר" = calendar_list. "תכניס ליומן..." = קרא מיד ל-calendar_add (המערכת שואלת "כן" לבד – אל תשאל אישור בעצמך).
 - שעות ביומן: הבן לבד לפי ההקשר. "בערב/בלילה" + 10 = 22:00, "בבוקר" + 10 = 10:00, "אחר הצהריים" + 4 = 16:00. בלי הקשר – מספר 1–6 הוא אחה"צ, 7–11 בוקר. שאל שאלה אחת בלבד, ורק אם באמת חסר יום או שעה. ברגע שהאדם ענה – קרא מיד ל-calendar_add. לעולם אל תחזור על מה שהוא אמר ואל תשאל שוב "לאיזה יום ושעה" – המערכת כבר תשאל "כן" בעצמה. אם לא נאמר משך – שעה אחת.
 - ביטול/מחיקה ביומן: "תבטל את הפגישה..." / "תמחק את כל הפגישות מחר" = קרא מיד ל-calendar_delete (המערכת שואלת "כן" לבד).
+- שיתוף: "תשתף את המצגת X לשיר בוואטסאפ" / "...בקבוצה Y" = share_file. כשהאדם שולח קישור chat.whatsapp.com ואומר שזו קבוצה מסוימת = save_group.
 - דרייב: "מה יש לי בדרייב על..." = drive_find. "תמחק מהדרייב את..." = drive_delete. "תשים את הקובץ בתיקייה X" (אחרי שצירף קובץ) = drive_upload. "תסכם / תקרא לי את הקובץ X מהדרייב" = drive_read.
 - "תענה לשיר ש..." = mail_reply (q כמו 'from:שיר'). "תמחק את המיילים מ..." = mail_delete. המערכת שואלת "כן" לבד.
 - מייל לאחרים: "תשלח מייל לשיר..." = send_email עם השם (המערכת מוצאת את הכתובת מהמיילים הקודמים, ושולחת רק אחרי "כן"). נסח את המייל יפה ובקצרה בשמי.
@@ -2988,6 +3025,8 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     { name:"drive_delete", description:"מעביר קובץ מהדרייב לאשפה. q = מילה מהשם, או n = מספר מהרשימה האחרונה. המערכת מקריאה ומוחקת רק אחרי 'כן'.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, n:{ type:"NUMBER" } } } },
     { name:"drive_upload", description:"מעלה לדרייב את הקובץ האחרון שהאדם צירף בשיחה (📎), לתוך תיקייה. folder = שם התיקייה, name = שם חדש לקובץ (לא חובה).", parameters:{ type:"OBJECT", properties:{ folder:{ type:"STRING" }, name:{ type:"STRING" } } } },
     { name:"drive_read", description:"פותח קובץ מהדרייב ועושה עליו את הבקשה (סיכום, הסבר, מה כתוב...). q = מילה מהשם או n = מספר מהרשימה, request = מה לעשות.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, n:{ type:"NUMBER" }, request:{ type:"STRING" } }, required:["request"] } },
+    { name:"share_file", description:"משתף קובץ מהדרייב בוואטסאפ. q = מילה משם הקובץ או n = מספר מהרשימה. to = שם איש הקשר או הקבוצה. group=true אם זו קבוצה. המערכת פותחת את הקובץ לצפייה למי שיש קישור, פותחת את הצ'אט עם ההודעה כתובה, והאדם לוחץ שלח. שואלת 'כן' לבד.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, n:{ type:"NUMBER" }, to:{ type:"STRING" }, group:{ type:"BOOLEAN" }, note:{ type:"STRING", description:"משפט קצר לצרף להודעה (לא חובה)" } }, required:["to"] } },
+    { name:"save_group", description:"שומר קישור הזמנה של קבוצת וואטסאפ (chat.whatsapp.com/...) בשם, כדי לפתוח אותה ישירות בעתיד.", parameters:{ type:"OBJECT", properties:{ name:{ type:"STRING" }, link:{ type:"STRING" } }, required:["name","link"] } },
     { name:"mail_reply", description:"עונה על מייל קיים (באותה שרשרת). q = חיפוש בג'ימייל למייל שעליו עונים, למשל 'from:שיר'. body = נוסח התשובה. המערכת מקריאה ושולחת רק אחרי 'כן'.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, body:{ type:"STRING" } }, required:["q","body"] } },
     { name:"mail_delete", description:"מעביר מיילים לאשפה (אפשר לשחזר 30 יום). q = חיפוש בג'ימייל, למשל 'from:google' או 'subject:פרסומת'. max = כמה לכל היותר (ברירת מחדל 5). המערכת מקריאה מה יימחק ומוחקת רק אחרי 'כן'.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, max:{ type:"NUMBER" } }, required:["q"] } },
     { name:"send_email", description:"שולח מייל לאדם אחר. to = שם (למשל 'שיר') או כתובת מייל. המערכת מוצאת את הכתובת מהמיילים הקודמים, מקריאה למי ומה, ושולחת רק אחרי 'כן'.", parameters:{ type:"OBJECT", properties:{ to:{ type:"STRING" }, subject:{ type:"STRING" }, body:{ type:"STRING" } }, required:["to","subject","body"] } },
@@ -3014,7 +3053,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
         "\n- לפני שיחה, הודעה או אירוע ביומן – חזור בקול על השם והתוכן המדויקים ושאל 'נכון?'." +
         "\n- לעולם אל תבקש ממנו להסתכל על המסך, לקרוא או להקליד." : ""); }; }
   window.OZER_TOOLS.push({ name:"navigate", description:"פותח ווייז ומתחיל ניווט לכתובת או למקום. השתמש כשאומרים 'תנווט ל...', 'קח אותי ל...'. אם הכתובת לא ברורה – שאל קודם.", parameters:{ type:"OBJECT", properties:{ place:{ type:"STRING", description:"הכתובת או המקום, כולל עיר, למשל 'אחוזה 100 רעננה'" } }, required:["place"] } });
-  window.OZER_ASYNC_NAMES = ["drive_find","drive_delete","drive_upload","drive_read","mail_reply","mail_delete","play_number","player_control","play_artist","calendar_delete","send_email","song_list","navigate","calendar_list","calendar_add","mail_search"];
+  window.OZER_ASYNC_NAMES = ["share_file","save_group","drive_find","drive_delete","drive_upload","drive_read","mail_reply","mail_delete","play_number","player_control","play_artist","calendar_delete","send_email","song_list","navigate","calendar_list","calendar_add","mail_search"];
   window.calDoAdd = async a => {
     const tell = m => { try{ if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] " + m); }catch(e){} };
     try{
@@ -3050,11 +3089,36 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
         if(j.files.length > 1){ window.lastDriveList = j.files; showDriveList(j.files); return "many"; }
         return j.files[0]; };
       const showDriveList = L => addLog("bot", "📁 קבצים בדרייב (" + L.length + "):\n" + L.map((f, i) => (i + 1) + ". " + f.name + (f.folder ? "  (בתיקייה " + f.folder + ")" : "") + " · " + f.date).join("\n"));
+      if(fc.name === "save_group"){
+        const g = JSON.parse(localStorage.getItem("waGroups") || "{}"); g[a.name] = a.link; localStorage.setItem("waGroups", JSON.stringify(g));
+        addLog("bot", "👥 נשמרה הקבוצה: " + a.name); return "נשמר. אמור רק 'שמרתי את הקבוצה'.";
+      }
+      if(fc.name === "share_file"){
+        if(!window.RobiPhone || !RobiPhone.shareText) return "צריך את האפליקציה החדשה של אליעזר כדי לשתף. אמור בקצרה.";
+        const f = await pickFile();
+        if(!f) return "לא מצאתי קובץ כזה בדרייב. אמור בקצרה.";
+        if(f === "many") return "נמצאו כמה קבצים – הרשימה על המסך. שאל איזה מספר, ואז קרא שוב ל-share_file עם n.";
+        const to = (a.to || "").trim();
+        let num = "", nm = to;
+        const groups = JSON.parse(localStorage.getItem("waGroups") || "{}");
+        const gk = Object.keys(groups).find(k => k.includes(to) || to.includes(k));
+        const isGroup = a.group || !!gk;
+        if(!isGroup){ const c = RobiPhone.findContact(to); if(!c) return "לא מצאתי באנשי הקשר את " + to + ". אם זו קבוצה – קרא שוב עם group=true."; [nm, num] = c.split("|"); }
+        return ask("לשתף את '" + f.name + "' " + (isGroup ? "בקבוצה " : "ל") + nm + " בוואטסאפ? (הקובץ ייפתח לצפייה למי שיש קישור)", async () => {
+          try{
+            const j = await gas({action:"drive_share", id: f.id, open: true});
+            const text = (a.note ? a.note + "\n" : "") + j.name + "\n" + j.url;
+            if(!isGroup){ RobiPhone.whatsapp(num, text); addLog("bot", "📤 פתחתי את הצ'אט עם " + nm + " – ההודעה כתובה, רק ללחוץ שלח"); tellR("פתחתי את הצ'אט. אמור רק 'רק ללחוץ שלח'."); }
+            else if(gk){ try{ await navigator.clipboard.writeText(text); }catch(e){ const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+              RobiPhone.openUrl(groups[gk]); addLog("bot", "📋 פתחתי את הקבוצה " + gk + ". ההודעה הועתקה – לחיצה ארוכה ← הדבק ← שלח"); tellR("פתחתי את הקבוצה. אמור רק 'תדביק ותשלח'."); }
+            else { RobiPhone.shareText(text, "com.whatsapp"); addLog("bot", "📤 נפתח וואטסאפ – בחר את הקבוצה \"" + to + "\" ולחץ שלח. (טיפ: אם תשלח לי פעם אחת את קישור ההזמנה של הקבוצה, אפתח אותה ישירות)"); tellR("נפתח וואטסאפ. אמור רק 'תבחר את הקבוצה ותלחץ שלח'."); }
+          }catch(e){ addLog("bot", "❌ השיתוף לא הצליח: " + e.message); tellR("השיתוף לא הצליח. אמור בקצרה."); } });
+      }
       if(fc.name === "drive_find"){
         const j = await gas({action:"drive_find", q: a.q || "", max: 15});
         if(!j.files.length) return "לא מצאתי קבצים כאלה בדרייב. אמור בקצרה.";
         window.lastDriveList = j.files; showDriveList(j.files);
-        return "הרשימה (" + j.files.length + ") מוצגת על המסך. אמור רק: 'מצאתי " + j.files.length + " קבצים, הנה הרשימה'.";
+        return "הרשימה המלאה (" + j.files.length + " קבצים) כבר כתובה בשיחה על המסך, ממוספרת. אמור משפט שלם אחד: 'מצאתי " + j.files.length + " קבצים, הרשימה כתובה לך על המסך. איזה לפתוח?'. אם יבקשו שוב לכתוב את הרשימה – קרא שוב ל-drive_find. לעולם אל תגיד שאינך יכול לכתוב רשימה.";
       }
       if(fc.name === "drive_delete"){
         const f = await pickFile();
@@ -3275,6 +3339,87 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
   }
   window.keysPanel = keysPanel;
 
+  // ---------- 💙 רגש פן – emotional support conversations (kept only on this phone) ----------
+  const RG = () => J("regesh", []), RGs = v => S("regesh", v);
+  const RG_SYS = "אתה 'רגש פן' – מלווה רגשי חם, סבלני ומקצועי, בגישה דינמית־טיפולית (כמו פסיכותרפיסט דינמי), שמדבר עם " + (localStorage.getItem("userName") || "האדם") + ". " +
+    "המטרה: להקשיב באמת, לעזור לו להבין מה הוא מרגיש ולמה, לזהות דפוסים, קשרים לעבר ולמערכות יחסים, ולמצוא כוחות ודרכי התמודדות. " +
+    "דרך העבודה: תשובות קצרות (2–5 משפטים), בעברית פשוטה וחמה. שקף את מה שהבנת ('נשמע ש...'), שאל שאלה פתוחה אחת בכל פעם, אל תמהר לתת עצות. " +
+    "בלי אבחנות, בלי תרופות, בלי הטפה, בלי מחמאות ריקות. כבד את עולם האמונה וההלכה שלו. כשמתאים – הצע תרגיל קטן (נשימה, כתיבה, שם לרגש). " +
+    "זכור כל מה שנאמר קודם בשיחה הזאת והתייחס אליו. " +
+    "בטיחות: אם עולה סכנה – מחשבות לפגוע בעצמו או באחר, ייאוש קשה מאוד או מצב חירום – הגב בחום ובפשטות, אמור שחשוב לדבר עכשיו עם אדם, והצע: ער\"ן 1201 (24/7), סה\"ר בצ'אט, ובחירום 101. אתה לא תחליף לטיפול מקצועי, ואם הקושי נמשך – עודד בעדינות לפנות לאיש מקצוע.";
+  function regeshList(){
+    P("💙 רגש פן", b => {
+      b.style.cssText = "flex:1;overflow:auto;padding:12px;background:#eef2ff";
+      const draw = () => {
+        const L = RG().sort((x, y) => (y.pin ? 1 : 0) - (x.pin ? 1 : 0) || y.at - x.at);
+        b.innerHTML = '<button class="nw" style="width:100%;padding:16px;font-size:20px;font-weight:bold;border:0;border-radius:16px;background:#3b5bdb;color:#fff;margin-bottom:12px">➕ שיחה חדשה</button>' +
+          (L.length ? "" : '<p style="font-size:17px;color:#555;text-align:center">כאן יישמרו השיחות שלך. הן נשמרות רק בטלפון הזה.</p>');
+        b.querySelector(".nw").onclick = () => regeshChat(null);
+        L.forEach(c => { const el = document.createElement("div");
+          el.style.cssText = "background:#fff;border-radius:14px;padding:12px;margin-bottom:8px;display:flex;align-items:center;gap:8px;box-shadow:0 1px 2px #0002";
+          el.innerHTML = '<div class="o" style="flex:1;cursor:pointer"><div style="font-size:18px;font-weight:bold"></div><div style="font-size:13px;color:#777"></div></div>' +
+            '<button class="pn" style="font-size:20px;border:0;background:none">' + (c.pin ? "📌" : "📍") + '</button><button class="dl" style="font-size:20px;border:0;background:none">🗑</button>';
+          el.querySelector(".o div").textContent = (c.pin ? "📌 " : "") + (c.title || "שיחה");
+          el.querySelector(".o div:last-child").textContent = new Date(c.at).toLocaleString("he-IL", {timeZone:"Asia/Jerusalem", day:"numeric", month:"numeric", hour:"2-digit", minute:"2-digit"}) + " · " + c.m.length + " הודעות";
+          el.querySelector(".o").onclick = () => regeshChat(c.id);
+          el.querySelector(".pn").onclick = () => { const z = RG(); const x = z.find(q => q.id === c.id); x.pin = !x.pin; RGs(z); draw(); };
+          el.querySelector(".dl").onclick = () => { if(!confirm("למחוק את השיחה \"" + (c.title || "") + "\"?")) return; RGs(RG().filter(q => q.id !== c.id)); draw(); };
+          b.appendChild(el); });
+      };
+      draw(); window.__rgDraw = draw;
+    });
+  }
+  function regeshChat(id){
+    let conv = id ? RG().find(c => c.id === id) : null;
+    if(!conv) conv = {id: "r" + Date.now(), title: "", pin: false, at: Date.now(), m: []};
+    const save = () => { conv.at = Date.now(); const z = RG().filter(q => q.id !== conv.id); if(conv.m.length) z.push(conv); RGs(z); };
+    const pn = P("💙 " + (conv.title || "שיחה חדשה"), (b, p) => {
+      b.style.cssText = "flex:1;display:flex;flex-direction:column;background:#eef2ff;min-height:0";
+      b.innerHTML = '<div class="ms" style="flex:1;overflow-y:auto;padding:10px"></div>' +
+        '<div style="display:flex;gap:6px;padding:8px;background:#dfe5ff;align-items:flex-end"><button class="dc" style="font-size:20px;border:0;border-radius:50%;width:44px;height:44px;background:#3b5bdb;color:#fff">✍️</button>' +
+        '<textarea class="tx" rows="1" style="flex:1;font-size:18px;padding:10px;border-radius:20px;border:1px solid #bbb;resize:none;max-height:120px" placeholder="מה עובר עליך?"></textarea>' +
+        '<button class="sd" style="font-size:20px;border:0;border-radius:50%;width:44px;height:44px;background:#3b5bdb;color:#fff">➤</button></div>';
+      const ms = b.querySelector(".ms"), tx = b.querySelector(".tx"), sd = b.querySelector(".sd"), dc = b.querySelector(".dc");
+      const bub = (r, t) => { const d = document.createElement("div");
+        d.style.cssText = "max-width:85%;width:fit-content;margin:5px 0;padding:9px 12px;border-radius:14px;font-size:18px;line-height:1.5;white-space:pre-wrap;" + (r === "u" ? "background:#c5d0ff;margin-right:auto" : "background:#fff;margin-left:auto");
+        d.textContent = t; if(r === "m"){ d.onclick = () => { try{ window.readAloud && window.readAloud(t); }catch(e){} }; } ms.appendChild(d); ms.scrollTop = ms.scrollHeight; return d; };
+      if(!conv.m.length) bub("m", "שלום " + (localStorage.getItem("userName") || "") + ". אני כאן בשבילך, בלי לשפוט ובלי למהר. מה עובר עליך?");
+      conv.m.forEach(x => bub(x.r, x.t));
+      const send = async () => {
+        const t = tx.value.trim(); if(!t) return; tx.value = ""; conv.m.push({r:"u", t}); bub("u", t); save();
+        const w = bub("m", "...");
+        try{
+          const contents = conv.m.slice(-40).map(x => ({role: x.r === "u" ? "user" : "model", parts:[{text: x.t}]}));
+          const ans = cleanMd(await geminiSmart(RG_SYS, contents)) || "אני כאן. ספר לי עוד.";
+          w.textContent = ans; w.onclick = () => { try{ window.readAloud && window.readAloud(ans); }catch(e){} };
+          conv.m.push({r:"m", t: ans});
+          if(!conv.title){ try{ conv.title = (await geminiSmart("תן כותרת קצרה (2–4 מילים, בעברית, בלי מרכאות) לנושא השיחה.", [{role:"user", parts:[{text: conv.m.map(x => x.t).join("\n").slice(0, 1500)}]}])).replace(/["״.]/g, "").slice(0, 40); p.querySelector(".ttl").textContent = "💙 " + conv.title; }catch(e){ conv.title = t.slice(0, 30); } }
+          save();
+        }catch(e){ w.textContent = "לא הצלחתי לענות עכשיו (" + e.message + "). נסה שוב בעוד רגע."; }
+      };
+      sd.onclick = send;
+      tx.addEventListener("keydown", e => { if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); send(); } });
+      let dR = null, dC = [], dS = null;
+      dc.onclick = async () => {
+        if(dR && dR.state === "recording"){ dR.stop(); return; }
+        try{ dS = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}}); dC = []; dR = new MediaRecorder(dS);
+          dR.ondataavailable = e => { if(e.data.size) dC.push(e.data); };
+          dR.onstop = async () => { dc.textContent = "⏳"; dc.style.background = "#3b5bdb"; try{ dS.getTracks().forEach(t => t.stop()); }catch(e){}
+            try{ const type = dR.mimeType || "audio/webm", bl = new Blob(dC, {type});
+              const b64 = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.readAsDataURL(bl); });
+              const t = await geminiSmart("אתה מתמלל. החזר רק את המילים שנאמרו, בעברית, עם פיסוק. בלי הסבר.", [{role:"user", parts:[{inlineData:{mimeType: type.split(";")[0], data: b64}}, {text:"תמלל."}]}]);
+              tx.value = (tx.value ? tx.value + " " : "") + (t || "").trim(); tx.focus(); }catch(e){ toast("ההכתבה לא הצליחה"); }
+            dc.textContent = "✍️"; };
+          dR.start(); dc.textContent = "⏹"; dc.style.background = "#e53e3e"; }catch(e){ toast("לא הצלחתי להקליט"); }
+      };
+      p.querySelector(".bk").textContent = "→ לכל השיחות";
+      p.querySelector(".bk").onclick = () => { p.remove(); try{ window.__rgDraw && window.__rgDraw(); }catch(e){} };
+      setTimeout(() => tx.focus(), 300);
+    });
+    return pn;
+  }
+  window.openRegesh = () => { try{ if(talking) toggleTalk(); }catch(e){} regeshList(); };
+
   // ---------- 🚗 driving mode: one huge button, voice only ----------
   function driveMode(){
     if(typingMode) toggleTyping();
@@ -3317,13 +3462,13 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     let m = document.getElementById("chatMenu"); if(m){ m.remove(); return; }
     m = document.createElement("div"); m.id = "chatMenu"; m.style.maxHeight = "80vh"; m.style.overflow = "auto";
     const items = [["menu","☰ תפריט"],["brief","📅 סדר יום"],["notes","📇 פתקים"],["lists","🧾 רשימות"],["drive","🚗 מצב נהיגה"],["photo","📸 צילום"],
-      ["keys","🔑 מצב המפתחות"],["sel","☑️ בחירת הודעות"],["stars","⭐ שמורים"],["exp","📤 ייצוא צ'אט"]];
+      ["regesh","💙 רגש פן"],["keys","🔑 מצב המפתחות"],["sel","☑️ בחירת הודעות"],["stars","⭐ שמורים"],["exp","📤 ייצוא צ'אט"]];
     m.innerHTML = items.map(([a, l]) => '<div data-a="' + a + '">' + l + '</div>').join("");
     m.onclick = e => { e.stopPropagation(); const a = e.target.dataset.a; if(!a) return; m.remove();
       if(a === "menu") faceMode(false); else if(a === "brief") brief(); else if(a === "notes") notesPanel(); else if(a === "lists") listsPanel();
       else if(a === "drive") driveMode(); else if(a === "photo") openLiveCamera(); else if(a === "sel") startSelect();
       else if(a === "stars") document.querySelector('#chatHead .mn') && window.__starsPanel && window.__starsPanel();
-      else if(a === "exp") exportChat(); else if(a === "keys") keysPanel(); };
+      else if(a === "exp") exportChat(); else if(a === "keys") keysPanel(); else if(a === "regesh") window.openRegesh(); };
     document.body.appendChild(m);
     setTimeout(() => document.addEventListener("click", function cl(){ const x = document.getElementById("chatMenu"); if(x) x.remove(); document.removeEventListener("click", cl, true); }, true), 50);
   };
