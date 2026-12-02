@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 102</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 104</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -478,8 +478,8 @@ function checkPhoneConfirm(said){
   if(window.pendingCal && said){
     const tc = said.trim();
     if(Date.now() - window.pendingCal.at > 120000) window.pendingCal = null;
-    else if(/^(לא|אל ת|בטל|עזוב|תבטל)/.test(tc)){ window.pendingCal = null; if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] בוטל. אמור 'בסדר, ביטלתי'."); return true; }
-    else if(/^(כן|נכון|יאללה|בטח|אישור|תכניס|תקבע|בסדר|אוקי|ok)/i.test(tc)){ const c = window.pendingCal; window.pendingCal = null; window.calDoAdd(c.a); return true; }
+    else if(/^(לא|אל ת|עזוב|תבטל את זה|אל תבטל|אל תמחק|אל תשלח)/.test(tc) || /^לא\b/.test(tc)){ window.pendingCal = null; if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] בוטל. אמור 'בסדר, ביטלתי'."); return true; }
+    else if(/^(כן|נכון|יאללה|בטח|אישור|תכניס|תקבע|תמחק|תשלח|שלח|מחק|בסדר|אוקי|ok)/i.test(tc)){ const c = window.pendingCal; window.pendingCal = null; if(c.run) c.run(); else window.calDoAdd(c.a); return true; }
   }
   if(!pendingPhone || !said) return false;
   if(Date.now() - pendingPhone.at > 90000){ pendingPhone = null; return false; }
@@ -2902,7 +2902,12 @@ ${nowInfo()}
 - "תרשום לי / תזכור ש..." = פתק (add_note). "מה רשמתי?" = show_notes.
 - "תוסיף ... לרשימת קניות/משימות" = list_add. "מה ברשימה?" = list_show. "קניתי / סיימתי ..." = list_remove.
 - "תשלח לי מייל עם..." = send_me_email (רק אחרי שהאדם אישר את התוכן).
-- יומן: "מה יש לי היום/מחר" = calendar_list. "תכניס ליומן..." = calendar_add (רק אחרי "כן").
+- יומן: "מה יש לי היום/מחר" = calendar_list. "תכניס ליומן..." = קרא מיד ל-calendar_add (המערכת שואלת "כן" לבד – אל תשאל אישור בעצמך).
+- שעות ביומן: הבן לבד לפי ההקשר. "בערב/בלילה" + 10 = 22:00, "בבוקר" + 10 = 10:00, "אחר הצהריים" + 4 = 16:00. בלי הקשר – מספר 1–6 הוא אחה"צ, 7–11 בוקר. שאל שאלה אחת בלבד, ורק אם באמת חסר יום או שעה. ברגע שהאדם ענה – קרא מיד ל-calendar_add. לעולם אל תחזור על מה שהוא אמר ואל תשאל שוב "לאיזה יום ושעה" – המערכת כבר תשאל "כן" בעצמה. אם לא נאמר משך – שעה אחת.
+- ביטול/מחיקה ביומן: "תבטל את הפגישה..." / "תמחק את כל הפגישות מחר" = קרא מיד ל-calendar_delete (המערכת שואלת "כן" לבד).
+- מייל לאחרים: "תשלח מייל לשיר..." = send_email עם השם (המערכת מוצאת את הכתובת מהמיילים הקודמים, ושולחת רק אחרי "כן"). נסח את המייל יפה ובקצרה בשמי.
+- שירים: "אילו שירים יש לי?" / "מה יש לך של אברהם פריד?" = song_list. ואז לנגן עם play_in_app.
+- את שמך: אתה אליעזר. לעולם אל תקרא לעצמך "רובי".
 - מיילים: "תחפש מייל..." / "יש מיילים חדשים?" = mail_search. ספר בקצרה: ממי, מה הנושא, ומה העיקר.
 - שיחה / SMS / וואטסאפ – רק דרך הכלים, ורק אחרי אישור מפורש "כן".
 ${notes ? "פתקים אחרונים:\n" + notes : ""}
@@ -2918,6 +2923,9 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     { name:"send_me_email", description:"שולח מייל לאדם עצמו (לכתובת שלו). רק אחרי שאישר את התוכן.", parameters:{ type:"OBJECT", properties:{ subject:{ type:"STRING" }, body:{ type:"STRING" } }, required:["subject","body"] } },
     { name:"calendar_list", description:"קורא את יומן גוגל של האדם. השתמש כששואלים 'מה יש לי היום/מחר/ביום...', 'מה מתוכנן', 'מתי הפגישה'.", parameters:{ type:"OBJECT", properties:{ from:{ type:"STRING", description:"תאריך התחלה YYYY-MM-DD" }, to:{ type:"STRING", description:"תאריך סיום YYYY-MM-DD (כולל)" } }, required:["from","to"] } },
     { name:"calendar_add", description:"מוסיף אירוע ליומן גוגל. קרא לכלי מיד כשיש כותרת, יום ושעה – המערכת תשאל את האדם ותכניס רק אחרי 'כן'. אל תגיד 'הכנסתי' בלי הודעת מערכת.", parameters:{ type:"OBJECT", properties:{ title:{ type:"STRING" }, start:{ type:"STRING", description:"YYYY-MM-DDTHH:MM שעון ישראל" }, end:{ type:"STRING", description:"YYYY-MM-DDTHH:MM (לא חובה)" }, confirmed:{ type:"BOOLEAN" } }, required:["title","start"] } },
+    { name:"calendar_delete", description:"מוחק/מבטל אירועים מיומן גוגל בטווח תאריכים (ואם נאמר – רק כאלה שבכותרת שלהם מופיעה מילה). קרא מיד – המערכת תקריא מה יימחק ותמחק רק אחרי 'כן'.", parameters:{ type:"OBJECT", properties:{ from:{ type:"STRING", description:"YYYY-MM-DD" }, to:{ type:"STRING", description:"YYYY-MM-DD (לא חובה)" }, title:{ type:"STRING", description:"מילה מהכותרת, למשל 'שיר' (לא חובה)" } }, required:["from"] } },
+    { name:"send_email", description:"שולח מייל לאדם אחר. to = שם (למשל 'שיר') או כתובת מייל. המערכת מוצאת את הכתובת מהמיילים הקודמים, מקריאה למי ומה, ושולחת רק אחרי 'כן'.", parameters:{ type:"OBJECT", properties:{ to:{ type:"STRING" }, subject:{ type:"STRING" }, body:{ type:"STRING" } }, required:["to","subject","body"] } },
+    { name:"song_list", description:"מחזיר את השירים שיש בטלפון (שם ~ זמר). query = מילה לסינון (שם שיר או זמר), לא חובה.", parameters:{ type:"OBJECT", properties:{ query:{ type:"STRING" } } } },
     { name:"mail_search", description:"מחפש מיילים בג'ימייל של האדם. השתמש כשמבקשים 'תחפש מייל מ...', 'יש לי מיילים חדשים?', 'מה כתבו לי על...'. q בסגנון חיפוש של ג'ימייל, למשל: from:אלוט, is:unread, subject:פגישה, newer_than:3d.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, max:{ type:"NUMBER" } }, required:["q"] } }
   ];
   // calendar & mail go through the same "דוור" (Google script), with the secret code kept only on this phone
@@ -2937,7 +2945,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
         "\n- לפני שיחה, הודעה או אירוע ביומן – חזור בקול על השם והתוכן המדויקים ושאל 'נכון?'." +
         "\n- לעולם אל תבקש ממנו להסתכל על המסך, לקרוא או להקליד." : ""); }; }
   window.OZER_TOOLS.push({ name:"navigate", description:"פותח ווייז ומתחיל ניווט לכתובת או למקום. השתמש כשאומרים 'תנווט ל...', 'קח אותי ל...'. אם הכתובת לא ברורה – שאל קודם.", parameters:{ type:"OBJECT", properties:{ place:{ type:"STRING", description:"הכתובת או המקום, כולל עיר, למשל 'אחוזה 100 רעננה'" } }, required:["place"] } });
-  window.OZER_ASYNC_NAMES = ["navigate","calendar_list","calendar_add","mail_search"];
+  window.OZER_ASYNC_NAMES = ["calendar_delete","send_email","song_list","navigate","calendar_list","calendar_add","mail_search"];
   window.calDoAdd = async a => {
     const tell = m => { try{ if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] " + m); }catch(e){} };
     try{
@@ -2954,6 +2962,37 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
         if(!window.RobiPhone || !RobiPhone.navigate){ const r = RobiPhone && RobiPhone.openApp ? RobiPhone.openApp("Waze") : ""; return r ? "פתחתי את ווייז, אבל צריך את האפליקציה החדשה של אליעזר כדי להכניס כתובת לבד. אמור לו להקליד את הכתובת בווייז." : "צריך את האפליקציה החדשה של אליעזר כדי לנווט."; }
         const r = RobiPhone.navigate(a.place || ""); addLog("bot", "🧭 ניווט ל: " + a.place);
         return r === "ok" ? "ווייז נפתח ומנווט. אמור רק 'מנווט ל" + a.place + "'." : r === "ok-maps" ? "נפתח ניווט בגוגל מפות (ווייז לא נמצא). אמור את זה בקצרה." : "לא הצלחתי לפתוח ניווט: " + r;
+      }
+      const ask = (q, run) => { window.pendingCal = {run, at: Date.now()}; return "עוד לא בוצע. שאל את האדם רק: '" + q + "' ושתוק. המערכת עצמה תבצע כשהאדם יגיד כן, ותודיע לך. אל תקרא שוב לכלי."; };
+      const tellR = m => { try{ if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] " + m); }catch(e){} };
+      if(fc.name === "calendar_delete"){
+        const rng = {from: a.from + "T00:00:00+02:00", to: (a.to || a.from) + "T23:59:59+02:00", title: a.title || ""};
+        const j = await gas(Object.assign({action:"cal_find"}, rng));
+        if(!j.events.length) return "לא מצאתי אירועים כאלה ביומן. אמור את זה בקצרה.";
+        const what = j.events.map(e => e.title + " (" + e.start.slice(5).replace(" ", " ב־") + ")").join(", ");
+        return ask("למחוק מהיומן " + (j.events.length > 1 ? j.events.length + " אירועים: " : "את: ") + what + "?", async () => {
+          try{ const k = await gas(Object.assign({action:"cal_del"}, rng)); addLog("bot", "🗑 נמחק מהיומן: " + k.events.map(e => e.title).join(", ")); tellR("נמחק מהיומן. אמור רק 'מחקתי'."); }
+          catch(e){ addLog("bot", "❌ לא הצלחתי למחוק: " + e.message); tellR("המחיקה לא הצליחה. אמור בקצרה."); } });
+      }
+      if(fc.name === "send_email"){
+        let to = (a.to || "").trim(), who = to;
+        if(!/@/.test(to)){
+          const j = await gas({action:"contact_find", name: to});
+          if(!j.contacts.length) return "לא מצאתי כתובת מייל של '" + to + "' במיילים הקודמים. בקש מהאדם את כתובת המייל.";
+          if(j.contacts.length > 1 && j.contacts[0].n < j.contacts[1].n * 3) return "נמצאו כמה כתובות: " + j.contacts.map(c => (c.name || "") + " " + c.email).join(" | ") + ". שאל את האדם לאיזו מהן, ואז קרא שוב ל-send_email עם הכתובת המלאה.";
+          to = j.contacts[0].email; who = (j.contacts[0].name || to) + " (" + to + ")";
+        }
+        return ask("לשלוח מייל ל" + who + ", בנושא '" + a.subject + "': " + a.body + "?", async () => {
+          try{ await gas({action:"mail_send", to, subject: a.subject, body: a.body}); addLog("bot", "📧 נשלח מייל ל" + to + ": " + a.subject); tellR("המייל נשלח. אמור רק 'שלחתי'."); }
+          catch(e){ addLog("bot", "❌ המייל לא נשלח: " + e.message); tellR("המייל לא נשלח. אמור בקצרה."); } });
+      }
+      if(fc.name === "song_list"){
+        if(!window.RobiPhone || !RobiPhone.songList) return "צריך את האפליקציה החדשה של אליעזר כדי לראות את השירים.";
+        const r = RobiPhone.songList();
+        if(r === "no-permission") return "אין הרשאה לקרוא את השירים. אמור לאדם לסגור ולפתוח את אליעזר ולאשר 'מוזיקה ואודיו'.";
+        let L = r.split("\n").filter(Boolean); const q = (a.query || "").trim();
+        if(q) L = L.filter(x => x.includes(q));
+        return L.length ? "יש " + L.length + " שירים" + (q ? " עם '" + q + "'" : "") + ": " + L.slice(0, 60).join(" | ") + (L.length > 60 ? " ועוד..." : "") + ". ספר בקצרה (עד 6 שמות) ושאל מה לנגן." : "לא מצאתי שירים כאלה בטלפון.";
       }
       if(fc.name === "calendar_list"){
         const j = await gas({action:"cal_list", from: a.from + "T00:00:00+02:00", to: (a.to || a.from) + "T23:59:59+02:00"});
