@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 97</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 98</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -269,7 +269,7 @@ function toolsFor(list){
   if(APP === "gan") return list.filter(t => ["play_song","stop_song","volume_song"].includes(t.name));
   return list;
 }
-const botName = () => localStorage.getItem("botname") || window.ROBI_NAME || "רובי";
+const botName = () => window.ROBI_NAME || localStorage.getItem("botname") || "רובי";
 
 // ---------- settings ----------
 function loadSettings(){
@@ -2150,7 +2150,7 @@ setTimeout(() => forceReady("ההכנה לקחה יותר מ-25 שניות (כנ
 <script>
 // ================= "רובי – החבר ותומך הלמידה" (APP = haver) =================
 if(APP !== "haver"){ try{ document.getElementById('otherApp').textContent = 'מעבר לרובי החבר ותומך הלמידה'; }catch(e){} }
-if(APP !== "haver"){ try{ const o = document.getElementById('otherApp'); const b = document.createElement("button"); b.textContent = "🆕 רובי החדש – העוזר האישי (ניסיון)";
+if(APP !== "haver"){ try{ const o = document.getElementById('otherApp'); const b = document.createElement("button"); b.textContent = "🆕 אליעזר – העוזר האישי (ניסיון)";
   b.onclick = () => { location.href = "ozer.html"; }; o.parentNode.parentNode.insertBefore(b, o.parentNode.nextSibling); }catch(e){} }
 if(APP === "haver"){
   document.title = window.ROBI_NAME ? window.ROBI_NAME + " – תומך הלמידה" : "רובי – החבר ותומך הלמידה";
@@ -2294,7 +2294,7 @@ if(APP === "haver"){
     document.getElementById("camShot").onclick = () => grab(f => { close(); if(f) pages.push(f); if(pages.length) fileChosen({files: pages, value:""}); });
     start();
   };
-  function showBadge(){ const b = document.getElementById("modeBadge"); if(b) b.textContent = haverMode === "study" ? "📚 תומך למידה" : "💬 חבר"; }
+  function showBadge(){ const b = document.getElementById("modeBadge"); if(b) b.textContent = haverMode === "study" ? "📚 תומך למידה" : haverMode === "assistant" ? "🗂 העוזר האישי" : "💬 חבר"; }
 
   // the chooser: friend or study, and voice or typing
   showChooser = function(){
@@ -2511,7 +2511,7 @@ ${mem}
     if(cv){ cv.classList.toggle("on", typingMode);
       const ch = document.getElementById("chatHead"); ch.classList.toggle("on", typingMode);
       document.getElementById("chImg").src = document.getElementById("avatar").src;
-      ch.querySelector(".nm").textContent = botName() + " · " + (haverMode === "study" ? "📚 תומך למידה" : "💬 חבר");
+      ch.querySelector(".nm").textContent = botName() + " · " + (haverMode === "study" ? "📚 תומך למידה" : haverMode === "assistant" ? "העוזר האישי" : "💬 חבר");
       cv.scrollTop = cv.scrollHeight; }
   };
   // in the chat screen the answer is a bubble, not a caption
@@ -2591,7 +2591,7 @@ if(window.ROBI_NAME && APP === "haver"){
   // menu: no parent settings / parents summary / switch
   document.querySelectorAll('button').forEach(b => { const t = b.textContent;
     if(/הגדרות הורים|סיכום להורים|מעבר לרובי|ספריית שירים|הוסף שירים|חזרה לרובוט|מסך פנים|התחל פגישה|הצג\/הסתר מצלמה/.test(t)) b.style.display = "none"; });
-  try{ const h1 = document.querySelector("h1"); if(h1) h1.textContent = h1.textContent.replace(/.*–/, OZER ? "🗂 רובי – העוזר האישי –" : "📚 תומי –"); }catch(e){}
+  try{ const h1 = document.querySelector("h1"); if(h1) h1.textContent = h1.textContent.replace(/.*–/, OZER ? "🗂 אליעזר – העוזר האישי –" : "📚 תומי –"); }catch(e){}
   // a simple "🔑 מפתחות" window
   const kb = document.createElement("div"); kb.id = "tomiKeys";
   kb.style.cssText = "display:none;position:fixed;inset:0;z-index:99990;background:#0008;align-items:center;justify-content:center";
@@ -2622,7 +2622,7 @@ if(window.ROBI_NAME && APP === "haver"){
 }
 </script>
 <script>
-// ================= תומי – גרסה 97: וידאו אונליין, הודעה קולית, האזנה, פגישה, שמורים, תרגום, בדיקה, קצב =================
+// ================= תומי – גרסה 98: וידאו אונליין, הודעה קולית, האזנה, פגישה, שמורים, תרגום, בדיקה, קצב =================
 if(window.ROBI_NAME && APP === "haver"){
   const TOMI = botName();
   // ---------- a full-screen panel with "→ חזרה לשיחה" on top ----------
@@ -2638,7 +2638,12 @@ if(window.ROBI_NAME && APP === "haver"){
     .starIt .row button{font-size:15px;padding:6px 12px;border-radius:16px;border:1px solid #ccc;background:#f6f6f6}
     #recPill{position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:150;background:#c53030;color:#fff;border-radius:20px;padding:6px 16px;font-size:16px;display:none;box-shadow:0 2px 8px #0004}
     #recPill b{margin-right:10px;text-decoration:underline;cursor:pointer}
-    #typeBar{box-sizing:border-box;max-width:100vw} #typeBar form{min-width:0} #typeBar input{min-width:0;width:100%} #typeBar #vnBtn{font-size:26px;background:#008069!important;color:#fff!important;border:0;border-radius:50%;width:46px;height:46px;min-width:46px;padding:0;margin:0 4px;flex:none;cursor:pointer;opacity:1!important}
+    #typeBar{box-sizing:border-box;max-width:100vw;gap:3px!important;padding:6px!important}
+    #typeBar form{gap:3px!important;flex:1 1 auto!important}
+    #typeBar button{width:40px!important;height:40px!important;min-width:40px!important;font-size:20px!important;flex:none!important}
+    #typeBar input{padding:10px 12px!important;font-size:18px!important;flex:1 1 auto!important;min-width:90px!important}
+    #typeBar.hasText > button:not([type=submit]), #typeBar.hasText #vnBtn{display:none!important}
+    #typeBar:not(.hasText) button[type=submit]{display:none!important} #typeBar form{min-width:0} #typeBar input{min-width:0;width:100%} #typeBar #vnBtn{font-size:21px!important;background:#008069!important;color:#fff!important;border:0;border-radius:50%;width:40px;height:40px;min-width:40px;padding:0;margin:0 4px;flex:none;cursor:pointer;opacity:1!important}
     #typeBar #vnBtn.on{background:#e53e3e!important;animation:vnp 1s infinite}@keyframes vnp{50%{opacity:.35}}`;
   document.head.appendChild(st);
   function panel(title, onBack){
@@ -2672,6 +2677,9 @@ if(window.ROBI_NAME && APP === "haver"){
   // ---------- 🎙 voice note button in the typing bar ----------
   const tb = document.getElementById("typeBar");
   if(tb){
+    const ti = document.getElementById("typeIn");
+    const upd = () => tb.classList.toggle("hasText", !!(ti && ti.value.trim()));
+    if(ti){ ti.addEventListener("input", upd); setInterval(upd, 500); }
     const vb = document.createElement("button"); vb.id = "vnBtn"; vb.type = "button"; vb.title = "הקלטה"; vb.textContent = "🎙";
     const sendBtn = [...tb.querySelectorAll("button")].find(b => /שלח/.test(b.textContent));
     const frm = tb.querySelector("form"); if(frm) tb.insertBefore(vb, frm); else tb.appendChild(vb);
