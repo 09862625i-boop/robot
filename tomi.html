@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 130</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 131</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -2976,7 +2976,7 @@ if(window.ROBI_NAME && APP === "haver"){
     const items = [["menu","☰ תפריט"],["video","📹 וידאו אונליין"],["pages","📸 צילום כמה דפים"],["check","📝 בדיקת עבודה"],["trans","🔤 תרגום מהיר"],
       ["listen", meetingOn && window.meetKind === "listen" ? "⏹ סיים האזנה" : "🎧 האזנה להקלטה"],
       ["rec", meetingOn && window.meetKind === "lesson" ? "⏹ סיים הקלטת שיעור" : "🎙 הקלטת שיעור"],
-      ["prac","🎯 תרגול"],["tconvs","💬 השיחות שלי"],["tclr","🧹 ניקוי צ'אט"],["tdel","🗑 מחיקת צ'אט"],["sel","☑️ בחירת הודעות"],["stars","⭐ שמורים"],["speed","🔊 קצב דיבור"],["exp","📤 ייצוא צ'אט"]];
+      ["prac","🎯 תרגול"],["tconvs","💬 השיחות שלי"],["tkeys","🔑 מצב המפתחות"],["tclr","🧹 ניקוי צ'אט"],["tdel","🗑 מחיקת צ'אט"],["sel","☑️ בחירת הודעות"],["stars","⭐ שמורים"],["speed","🔊 קצב דיבור"],["exp","📤 ייצוא צ'אט"]];
     m.innerHTML = items.map(([a, l]) => '<div data-a="' + a + '">' + l + '</div>').join("");
     m.onclick = e => { e.stopPropagation(); const a = e.target.dataset.a; if(!a) return; m.remove();
       if(a === "menu") faceMode(false);
@@ -2990,7 +2990,7 @@ if(window.ROBI_NAME && APP === "haver"){
       else if(a === "sel") startSelect();
       else if(a === "stars") starsPanel();
       else if(a === "speed") speedPanel();
-      else if(a === "exp") exportChat(); else if(a === "tconvs") window.convsPanel && window.convsPanel(); else if(a === "tclr") window.ozClearChat && window.ozClearChat(); else if(a === "tdel") window.ozDeleteChat && window.ozDeleteChat(); };
+      else if(a === "exp") exportChat(); else if(a === "tconvs") window.convsPanel && window.convsPanel(); else if(a === "tkeys") window.keysPanel && window.keysPanel(); else if(a === "tclr") window.ozClearChat && window.ozClearChat(); else if(a === "tdel") window.ozDeleteChat && window.ozDeleteChat(); };
     document.body.appendChild(m);
     setTimeout(() => document.addEventListener("click", function cl(){ const x = document.getElementById("chatMenu"); if(x) x.remove(); document.removeEventListener("click", cl, true); }, true), 50);
   };
@@ -3520,66 +3520,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
   window.backupPanel = backupPanel;
   window.restoreFrom = restoreFrom;
 
-  // ---------- 🔑 keys status ----------
-  async function testKey(k){
-    let busy = false, quota = false;
-    for(const m of SMART_MODELS.slice(0, 4)){
-      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 7000);
-      try{
-        const cfg = /gemini-3/.test(m) ? {maxOutputTokens:5, thinkingConfig:{thinkingLevel:"low"}} : {maxOutputTokens:5, thinkingConfig:{thinkingBudget:0}};
-        const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent?key=" + encodeURIComponent(k),
-          {method:"POST", signal: ac.signal, headers:{"Content-Type":"application/json"}, body: JSON.stringify({contents:[{role:"user", parts:[{text:"hi"}]}], generationConfig: cfg})});
-        clearTimeout(tm);
-        if(r.ok) return {st:"ok", m};
-        const t = await r.text();
-        if(r.status === 400 && /API key not valid|API_KEY_INVALID/i.test(t)) return {st:"bad"};
-        if(r.status === 403) return {st:"bad"};
-        if(r.status === 429) quota = true; else if(r.status === 503 || r.status === 500) busy = true;
-      }catch(e){ clearTimeout(tm); if(e.name === "AbortError"){ busy = true; continue; } return {st:"net"}; }
-    }
-    return {st: busy ? "busy" : quota ? "quota" : "none"};
-  }
-  // 🗣 voice-conversation (Live) quota: open a session and see if Google accepts it
-  function testLiveOne(k, m){ return new Promise(res => {
-    let done = false; const fin = v => { if(done) return; done = true; try{ w.close(); }catch(e){} res(v); };
-    let w; try{ w = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(k)); }catch(e){ return res("net"); }
-    const tm = setTimeout(() => fin("busy"), 8000);
-    w.onopen = () => w.send(JSON.stringify({setup:{model:"models/" + m, generationConfig:{responseModalities:["AUDIO"]}}}));
-    w.onmessage = async ev => { let t = ev.data; if(t instanceof Blob) t = await t.text(); if(/setupComplete/.test(t)){ clearTimeout(tm); fin("ok"); } };
-    w.onclose = ev => { clearTimeout(tm); const r = ev.reason || ""; fin(/quota|exhaust|429|limit/i.test(r) ? "quota" : /not found|not supported|404/i.test(r) ? "nomodel" : /API key|invalid/i.test(r) ? "bad" : "busy"); };
-    w.onerror = () => {};
-  }); }
-  async function testLive(k){ let q = false;
-    for(const m of LIVE_MODELS){ const r = await testLiveOne(k, m); if(r === "ok") return {st:"ok", m}; if(r === "bad") return {st:"bad"}; if(r === "quota") q = true; }
-    return {st: q ? "quota" : "busy"}; }
-  function keysPanel(){
-    P("🔑 מצב המפתחות", b => {
-      b.style.cssText = "flex:1;overflow:auto;padding:14px;background:#efeae2";
-      const ks = getKeys();
-      b.innerHTML = '<div style="font-size:15px;color:#555;margin-bottom:10px">לכל מפתח שתי מכסות: 🗣 שיחה (דיבור והקלדה עם אליעזר) ו־🧠 מוח חכם (חיפוש, קבצים, סדר יום). כל מפתח נבדק בשאלה קטנטנה לגוגל. "נגמר" מתחדש בדרך כלל ב־10 בבוקר (חצות בארה"ב).</div>' +
-        '<button class="go" style="width:100%;padding:14px;font-size:19px;border:0;border-radius:12px;background:#008069;color:#fff;font-weight:bold">🔄 בדוק עכשיו</button>' +
-        '<div class="sum" style="font-size:18px;font-weight:bold;margin:12px 0"></div><div class="rows"></div>';
-      const rows = b.querySelector(".rows"), sum = b.querySelector(".sum");
-      const LBL = {ok:["🟢","עובד"], busy:["🟡","עמוס כרגע – יחזור לבד"], quota:["🔴","נגמרה המכסה להיום"], bad:["⚫","מפתח לא תקין"], net:["⚪","אין אינטרנט"], none:["🔴","לא עובד"], wait:["⏳","בודק..."]};
-      const lv = [];
-      const draw = res => { rows.innerHTML = ks.map((k, i) => { const r = res[i] || {st:"wait"}, L = LBL[r.st], v = lv[i] || {st:"wait"}, V = LBL[v.st];
-          return '<div style="background:#fff;border-radius:12px;padding:12px;margin-bottom:8px;display:flex;align-items:center;gap:10px;font-size:18px">' +
-            '<span style="font-size:26px">' + L[0] + '</span><div><b>מפתח ' + (i + 1) + '</b> <span style="color:#888;font-size:14px" dir="ltr">…' + k.slice(-4) + '</span>' +
-            (i === keyIdx() ? ' <span style="color:#008069;font-size:14px">(בשימוש עכשיו)</span>' : '') +
-            '<div style="font-size:16px">🗣 שיחה: ' + V[0] + ' ' + V[1] + '</div><div style="font-size:16px">🧠 מוח חכם: ' + L[0] + ' ' + L[1] + '</div></div></div>'; }).join("");
-        const done = res.filter(Boolean).length + lv.filter(Boolean).length, ok = res.filter(r => r && r.st === "ok").length, okv = lv.filter(r => r && r.st === "ok").length;
-        sum.textContent = done < ks.length * 2 ? "בודק..." : "🗣 שיחה: " + okv + " מתוך " + ks.length + " · 🧠 מוח חכם: " + ok + " מתוך " + ks.length; };
-      const run = async () => { const res = []; draw(res);
-        localStorage.setItem("keysLast", "");
-        lv.length = 0;
-        await Promise.all(ks.map(async (k, i) => { res[i] = await testKey(k); draw(res); lv[i] = await testLive(k); draw(res); }));
-        try{ localStorage.setItem("keysLast", JSON.stringify({at: Date.now(), res})); }catch(e){} };
-      b.querySelector(".go").onclick = run;
-      if(!ks.length){ sum.textContent = "אין מפתחות שמורים."; return; }
-      run();
-    });
-  }
-  window.keysPanel = keysPanel;
+
 
   // ---------- 🌐 real web search with links (Google Search grounding) ----------
   async function webAnswer(q){
@@ -3779,7 +3720,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
       if(a === "menu") faceMode(false); else if(a === "brief") agendaPanel(); else if(a === "notes") notesPanel(); else if(a === "lists") listsPanel();
       else if(a === "drive") driveMode(); else if(a === "photo") openLiveCamera(); else if(a === "sel") startSelect();
       else if(a === "stars") document.querySelector('#chatHead .mn') && window.__starsPanel && window.__starsPanel();
-      else if(a === "exp") exportChat(); else if(a === "keys") keysPanel(); else if(a === "backup") backupPanel(); else if(a === "regesh") window.openRegesh(); else if(a === "convs") window.convsPanel(); else if(a === "clr") window.ozClearChat(); else if(a === "del") window.ozDeleteChat(); };
+      else if(a === "exp") exportChat(); else if(a === "keys") window.keysPanel(); else if(a === "backup") backupPanel(); else if(a === "regesh") window.openRegesh(); else if(a === "convs") window.convsPanel(); else if(a === "clr") window.ozClearChat(); else if(a === "del") window.ozDeleteChat(); };
     document.body.appendChild(m);
     setTimeout(() => document.addEventListener("click", function cl(){ const x = document.getElementById("chatMenu"); if(x) x.remove(); document.removeEventListener("click", cl, true); }, true), 50);
   };
@@ -3852,6 +3793,70 @@ if(window.ROBI_NAME && APP === "haver"){
     });
   }
   window.convsPanel = convsPanel;
+  // ---------- 🔑 keys status ----------
+  async function testKey(k){
+    let busy = false, quota = false;
+    for(const m of SMART_MODELS.slice(0, 4)){
+      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 7000);
+      try{
+        const cfg = /gemini-3/.test(m) ? {maxOutputTokens:5, thinkingConfig:{thinkingLevel:"low"}} : {maxOutputTokens:5, thinkingConfig:{thinkingBudget:0}};
+        const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent?key=" + encodeURIComponent(k),
+          {method:"POST", signal: ac.signal, headers:{"Content-Type":"application/json"}, body: JSON.stringify({contents:[{role:"user", parts:[{text:"hi"}]}], generationConfig: cfg})});
+        clearTimeout(tm);
+        if(r.ok) return {st:"ok", m};
+        const t = await r.text();
+        if(r.status === 400 && /API key not valid|API_KEY_INVALID/i.test(t)) return {st:"bad"};
+        if(r.status === 403) return {st:"bad"};
+        if(r.status === 429) quota = true; else if(r.status === 503 || r.status === 500) busy = true;
+      }catch(e){ clearTimeout(tm); if(e.name === "AbortError"){ busy = true; continue; } return {st:"net"}; }
+    }
+    return {st: busy ? "busy" : quota ? "quota" : "none"};
+  }
+  // 🗣 voice-conversation (Live) quota: open a session and see if Google accepts it
+  function testLiveOne(k, m){ return new Promise(res => {
+    let done = false; const fin = v => { if(done) return; done = true; try{ w.close(); }catch(e){} res(v); };
+    let w; try{ w = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(k)); }catch(e){ return res("net"); }
+    const tm = setTimeout(() => fin("busy"), 8000);
+    w.onopen = () => w.send(JSON.stringify({setup:{model:"models/" + m, generationConfig:{responseModalities:["AUDIO"]}}}));
+    w.onmessage = async ev => { let t = ev.data; if(t instanceof Blob) t = await t.text(); if(/setupComplete/.test(t)){ clearTimeout(tm); fin("ok"); } };
+    w.onclose = ev => { clearTimeout(tm); const r = ev.reason || ""; fin(/quota|exhaust|429|limit/i.test(r) ? "quota" : /not found|not supported|404/i.test(r) ? "nomodel" : /API key|invalid/i.test(r) ? "bad" : "busy"); };
+    w.onerror = () => {};
+  }); }
+  async function testLive(k){ let q = false;
+    for(const m of LIVE_MODELS){ const r = await testLiveOne(k, m); if(r === "ok") return {st:"ok", m}; if(r === "bad") return {st:"bad"}; if(r === "quota") q = true; }
+    return {st: q ? "quota" : "busy"}; }
+  function keysPanel(){
+    P("🔑 מצב המפתחות", b => {
+      b.style.cssText = "flex:1;overflow:auto;padding:14px;background:#efeae2";
+      const ks = getKeys();
+      b.innerHTML = '<div style="font-size:15px;color:#555;margin-bottom:10px">לכל מפתח שתי מכסות: 🗣 שיחה (דיבור והקלדה עם אליעזר) ו־🧠 מוח חכם (חיפוש, קבצים, סדר יום). כל מפתח נבדק בשאלה קטנטנה לגוגל. "נגמר" מתחדש בדרך כלל ב־10 בבוקר (חצות בארה"ב).</div>' +
+        '<button class="go" style="width:100%;padding:14px;font-size:19px;border:0;border-radius:12px;background:#008069;color:#fff;font-weight:bold">🔄 בדוק עכשיו</button>' +
+        '<div class="sum" style="font-size:18px;font-weight:bold;margin:12px 0"></div><div class="rows"></div>';
+      const rows = b.querySelector(".rows"), sum = b.querySelector(".sum");
+      const LBL = {ok:["🟢","עובד"], busy:["🟡","עמוס כרגע – יחזור לבד"], quota:["🔴","נגמרה המכסה להיום"], bad:["⚫","מפתח לא תקין"], net:["⚪","אין אינטרנט"], none:["🔴","לא עובד"], wait:["⏳","בודק..."]};
+      const lv = [];
+      const draw = res => { rows.innerHTML = ks.map((k, i) => { const r = res[i] || {st:"wait"}, L = LBL[r.st], v = lv[i] || {st:"wait"}, V = LBL[v.st];
+          return '<div style="background:#fff;border-radius:12px;padding:12px;margin-bottom:8px;display:flex;align-items:center;gap:10px;font-size:18px">' +
+            '<span style="font-size:26px">' + L[0] + '</span><div><b>מפתח ' + (i + 1) + '</b> <span style="color:#888;font-size:14px" dir="ltr">…' + k.slice(-4) + '</span>' +
+            (i === keyIdx() ? ' <span style="color:#008069;font-size:14px">(בשימוש עכשיו)</span>' : '') +
+            '<div style="font-size:16px">🗣 שיחה: ' + V[0] + ' ' + V[1] + '</div><div style="font-size:16px">🧠 מוח חכם: ' + L[0] + ' ' + L[1] + '</div></div></div>'; }).join("");
+        const done = res.filter(Boolean).length + lv.filter(Boolean).length, ok = res.filter(r => r && r.st === "ok").length, okv = lv.filter(r => r && r.st === "ok").length;
+        sum.textContent = done < ks.length * 2 ? "בודק..." : "🗣 שיחה: " + okv + " מתוך " + ks.length + " · 🧠 מוח חכם: " + ok + " מתוך " + ks.length; };
+      const run = async () => { const res = []; draw(res);
+        localStorage.setItem("keysLast", "");
+        lv.length = 0;
+        await Promise.all(ks.map(async (k, i) => { res[i] = await testKey(k); draw(res); lv[i] = await testLive(k); draw(res); }));
+        try{ localStorage.setItem("keysLast", JSON.stringify({at: Date.now(), res})); }catch(e){} };
+      b.querySelector(".go").onclick = run;
+      if(!ks.length){ sum.textContent = "אין מפתחות שמורים."; return; }
+      run();
+    });
+  }
+  window.keysPanel = keysPanel;
+  // buttons in the main menu too (next to "דוח תקלה")
+  setTimeout(() => { const rep = [...document.querySelectorAll("button")].find(b => /דוח תקלה/.test(b.textContent)); if(!rep || document.getElementById("mmConvs")) return;
+    [["mmConvs","💬 השיחות שלי", () => convsPanel()], ["mmKeys","🔑 מצב המפתחות", () => keysPanel()]].forEach(([id, t, f]) => {
+      const b = document.createElement("button"); b.id = id; b.textContent = t; b.onclick = e => { e.stopPropagation(); f(); }; rep.parentNode.insertBefore(b, rep); }); }, 2500);
 }
 </script>
 </body>
