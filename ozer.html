@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 126</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 128</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -2703,7 +2703,7 @@ if(window.ROBI_NAME && APP === "haver"){
   const rep = [...document.querySelectorAll("button")].find(b => /דוח תקלה/.test(b.textContent));
   if(rep) rep.parentNode.insertBefore(kbtn, rep); else document.body.appendChild(kbtn);
   // history and fault report are deleted by themselves every 10 minutes
-  try{ localStorage.setItem("autoDel", OZER ? "0" : "0.1667"); if(!localStorage.getItem("lastPurge")) localStorage.setItem("lastPurge", String(Date.now())); }catch(e){}
+  try{ localStorage.setItem("autoDel", "0"); if(!localStorage.getItem("lastPurge")) localStorage.setItem("lastPurge", String(Date.now())); }catch(e){}
   setInterval(autoPurge, 60000);
   // whenever the old settings box would open (e.g. no key yet) – open the keys window instead
   setInterval(() => {
@@ -2842,12 +2842,43 @@ if(window.ROBI_NAME && APP === "haver"){
     }
     body.querySelector(".vflip").onclick = () => { facing = facing === "environment" ? "user" : "environment"; cam(); };
     body.querySelector(".vnow").onclick = () => ask(true);
-    body.querySelector(".vchk").onclick = () => { if(talking && liveReady) say("האדם כתב עכשיו תשובה ורוצה לדעת אם היא נכונה. הסתכל בתמונה העדכנית, קרא את מה שכתב בכתב יד, ואמור מיד: '✅ נכון' או '❌ לא מדויק – ...' עם הסבר של משפט אחד ומה התשובה הנכונה. אם לא רואים ברור – אמור 'תקרב קצת את הטלפון'."); };
+    body.querySelector(".vchk").onclick = () => smartLook("check");
+    const _chkOld = () => { if(talking && liveReady) say("האדם כתב עכשיו תשובה ורוצה לדעת אם היא נכונה. הסתכל בתמונה העדכנית, קרא את מה שכתב בכתב יד, ואמור מיד: '✅ נכון' או '❌ לא מדויק – ...' עם הסבר של משפט אחד ומה התשובה הנכונה. אם לא רואים ברור – אמור 'תקרב קצת את הטלפון'."); };
     await cam();
     window.videoOn = true;
     const c = document.createElement("canvas"), g = document.createElement("canvas"); g.width = 32; g.height = 24;
-    let prev = null, moved = false, still = 0, lastAsk = 0;
-    function ask(force){
+    let prev = null, moved = false, still = 0, lastAsk = 0, lastSeen = "", looking = false;
+    // the "smart brain" reads the picture and solves (accurate); the voice only reads its answer aloud
+    async function smartLook(kind){
+      if(looking || !vid.videoWidth) return; looking = true; lastAsk = Date.now();
+      cap.style.display = "block"; cap.textContent = "🔎 מסתכל...";
+      try{
+        const W = 1280, H = Math.round(W * vid.videoHeight / vid.videoWidth), k = document.createElement("canvas"); k.width = W; k.height = H;
+        k.getContext("2d").drawImage(vid, 0, 0, W, H); const img = k.toDataURL("image/jpeg", 0.85).split(",")[1];
+        const sys = "אתה מסתכל בתמונה ממצלמה. ענה בעברית בלבד, קצר, בלי הקדמות ובלי מילות עידוד. לעולם אל תמציא טקסט שלא רואים בבירור בתמונה. " +
+          (kind === "check" ? "האדם כתב בכתב יד תשובה. קרא בדיוק מה כתב, פתור בעצמך בזהירות, ואמור: '✅ נכון' או '❌ לא נכון – כתבת ..., התשובה הנכונה: ... כי ...'. אם לא רואים ברור – 'לא רואה ברור, תקרב'." :
+          "אם יש בתמונה תרגילים או שאלות: לכל אחד, לפי הסדר: 'תרגיל [מספר כפי שכתוב]: [השאלה בקצרה]. התשובה: [...] – כי [חצי משפט]'. פתור בזהירות ובדוק את עצמך לפני שאתה עונה. בשאלה אמריקאית – 'התשובה: [האות] – [התשובה]'. " +
+          "אם אין תרגילים – תאר במשפט אחד מה רואים. אם התמונה מטושטשת או לא קריאה – אמור רק 'לא רואה ברור, תקרב או תדליק אור'.");
+        const ks = getKeys(); let out = "", err = "";
+        for(const m of SMART_MODELS.slice(0, 5)){ for(let j = 0; j < ks.length && !out; j++){
+          const key = ks[(keyIdx() + j) % ks.length];
+          try{ const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", {method:"POST", headers:{"content-type":"application/json", "x-goog-api-key": key},
+              body: JSON.stringify({systemInstruction:{parts:[{text: sys}]}, contents:[{role:"user", parts:[{inlineData:{mimeType:"image/jpeg", data: img}}, {text: kind === "check" ? "בדוק את מה שכתבתי." : "מה יש כאן? פתור."}]}],
+                generationConfig: /gemini-3/.test(m) ? {thinkingConfig:{thinkingLevel:"medium"}} : {thinkingConfig:{thinkingBudget:2048}}})});
+            const d = await r.json(); if(d.error){ err = d.error.message; if(d.error.code === 503 || d.error.code === 404) break; continue; }
+            out = ((d.candidates && d.candidates[0].content && d.candidates[0].content.parts) || []).filter(x => !x.thought).map(x => x.text || "").join("").trim();
+          }catch(e){ err = e.message; } }
+          if(out) break; }
+        if(!out){ cap.textContent = "לא הצלחתי לקרוא (" + (err || "שגיאה") + ")"; return; }
+        out = cleanMd(out);
+        const sig = out.replace(/\s+/g, " ").slice(0, 90);
+        if(kind === "auto" && sig === lastSeen){ cap.textContent = out; return; }   // same page – stay quiet
+        lastSeen = sig; cap.textContent = out; addLog("bot", "👁 " + out);
+        if(talking && liveReady) say("הקרא בקול, לאט וברור, בדיוק את הטקסט הבא, בלי להוסיף ובלי לשנות מילה (זו התשובה הנכונה, שנבדקה): " + out);
+      } finally { looking = false; }
+    }
+    function ask(force){ smartLook(force ? "force" : "auto"); }
+    function askOld(force){
       if(!talking || !liveReady) return;
       if(!force && (responding || livePlaying())) return;
       lastAsk = Date.now();
@@ -2868,8 +2899,8 @@ if(window.ROBI_NAME && APP === "haver"){
       // did the picture change? ask again only when it changed and then stayed still for a moment
       const x = g.getContext("2d"); x.drawImage(vid, 0, 0, 32, 24); const d = x.getImageData(0, 0, 32, 24).data;
       let diff = 0; if(prev){ for(let i = 0; i < d.length; i += 4) diff += Math.abs(d[i] - prev[i]); diff /= 768; } prev = d;
-      if(diff > 14) { moved = true; still = 0; } else if(moved && ++still >= 3){ moved = false; still = 0; if(Date.now() - lastAsk > 4000) ask(false); }
-      if(outText){ cap.style.display = "block"; cap.textContent = cleanMd(outText).slice(-600); cap.scrollTop = cap.scrollHeight; }
+      if(diff > 14) { moved = true; still = 0; } else if(moved && ++still >= 3){ moved = false; still = 0; if(Date.now() - lastAsk > 3000) ask(false); }
+      if(outText && !looking && !/^🔎/.test(cap.textContent)){ cap.style.display = "block"; }
     }, 500);
     setTimeout(() => ask(true), 1500);
     function stop(){
@@ -2933,7 +2964,7 @@ if(window.ROBI_NAME && APP === "haver"){
     const items = [["menu","☰ תפריט"],["video","📹 וידאו אונליין"],["pages","📸 צילום כמה דפים"],["check","📝 בדיקת עבודה"],["trans","🔤 תרגום מהיר"],
       ["listen", meetingOn && window.meetKind === "listen" ? "⏹ סיים האזנה" : "🎧 האזנה להקלטה"],
       ["rec", meetingOn && window.meetKind === "lesson" ? "⏹ סיים הקלטת שיעור" : "🎙 הקלטת שיעור"],
-      ["prac","🎯 תרגול"],["sel","☑️ בחירת הודעות"],["stars","⭐ שמורים"],["speed","🔊 קצב דיבור"],["exp","📤 ייצוא צ'אט"]];
+      ["prac","🎯 תרגול"],["tconvs","💬 השיחות שלי"],["tclr","🧹 ניקוי צ'אט"],["tdel","🗑 מחיקת צ'אט"],["sel","☑️ בחירת הודעות"],["stars","⭐ שמורים"],["speed","🔊 קצב דיבור"],["exp","📤 ייצוא צ'אט"]];
     m.innerHTML = items.map(([a, l]) => '<div data-a="' + a + '">' + l + '</div>').join("");
     m.onclick = e => { e.stopPropagation(); const a = e.target.dataset.a; if(!a) return; m.remove();
       if(a === "menu") faceMode(false);
@@ -2947,7 +2978,7 @@ if(window.ROBI_NAME && APP === "haver"){
       else if(a === "sel") startSelect();
       else if(a === "stars") starsPanel();
       else if(a === "speed") speedPanel();
-      else if(a === "exp") exportChat(); };
+      else if(a === "exp") exportChat(); else if(a === "tconvs") window.convsPanel && window.convsPanel(); else if(a === "tclr") window.ozClearChat && window.ozClearChat(); else if(a === "tdel") window.ozDeleteChat && window.ozDeleteChat(); };
     document.body.appendChild(m);
     setTimeout(() => document.addEventListener("click", function cl(){ const x = document.getElementById("chatMenu"); if(x) x.remove(); document.removeEventListener("click", cl, true); }, true), 50);
   };
@@ -2991,7 +3022,6 @@ if(window.ROBI_NAME && APP === "haver"){
 <script>
 // ================= רובי – העוזר האישי =================
 if(window.ROBI_KIND === "ozer" && APP === "haver"){
-  try{ localStorage.removeItem("convlog"); }catch(e){}   // every opening starts a fresh chat; old chats live in "💬 השיחות שלי"
   const NAME = () => localStorage.getItem("userName") || "";
   const J = (k, d) => { try{ return JSON.parse(localStorage.getItem(k) || "null") ?? d; }catch(e){ return d; } };
   const S = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
@@ -3640,63 +3670,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     });
     return pn;
   }
-  // ---------- 💬 saved assistant conversations (like Claude: pin, rename, delete, continue) ----------
-  const OC = () => J("ozConvs", []), OCs = v => S("ozConvs", v);
-  let curConv = null;   // a new conversation every time the app opens; created on the first message
-  const _addLogOz = addLog;
-  addLog = function(cls, text, noSave){
-    _addLogOz(cls, text, noSave);
-    if(noSave || window.__ozRender || !text || !/^(me|bot)$/.test(cls) || /^[⏱]/.test(text) || /דיבור שלא נקלט/.test(text)) return;
-    try{
-      const z = OC(); let c = curConv && z.find(x => x.id === curConv);
-      if(!c){ c = {id: "c" + Date.now(), title: "", pin: false, at: Date.now(), m: []}; z.push(c); curConv = c.id; }
-      const x = String(text).replace(/^[^:]{0,14}:\s*/, "");
-      c.m.push({c: cls, x, t: Date.now()}); c.at = Date.now(); if(c.m.length > 400) c.m = c.m.slice(-400);
-      if(!c.title && cls === "me" && x.length > 2) c.title = x.slice(0, 32);
-      OCs(z.slice(-150));
-    }catch(e){}
-  };
-  function clearScreen(){
-    try{ log.innerHTML = ""; const cv = document.getElementById("chatView"); if(cv) cv.querySelectorAll(".b").forEach(x => x.remove());
-      const vc = document.getElementById("voiceChat"); if(vc) vc.innerHTML = ""; localStorage.removeItem("convlog"); }catch(e){}
-  }
-  function openConv(id){
-    const c = OC().find(x => x.id === id); if(!c) return;
-    clearScreen(); curConv = id; window.__ozRender = true;
-    try{ c.m.forEach(m => addLog(m.c, (m.c === "me" ? "אני: " : "") + m.x)); }finally{ window.__ozRender = false; }
-    const ctx = c.m.slice(-24).map(m => (m.c === "me" ? "האדם: " : "אתה: ") + m.x).join("\n").slice(-5000);
-    try{ if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] חזרנו לשיחה קודמת בשם '" + (c.title || "") + "'. זה מה שנאמר בה עד עכשיו:\n" + ctx + "\nאל תגיב על זה בכלל ואל תגיד כלום. רק זכור את זה והמשך משם כשהאדם ידבר."); }catch(e){}
-    toast("💬 " + (c.title || "שיחה"));
-  }
-  function newConv(){ clearScreen(); curConv = null;
-    try{ if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] התחלנו שיחה חדשה. שכח את נושא השיחה הקודמת. אל תגיד כלום."); }catch(e){}
-    toast("💬 שיחה חדשה"); }
-  window.ozClearChat = () => { if(!confirm("לנקות את כל ההודעות מהשיחה הזאת?")) return; const z = OC(); const c = z.find(x => x.id === curConv); if(c){ c.m = []; OCs(z); } clearScreen(); };
-  window.ozDeleteChat = () => { if(!confirm("למחוק את השיחה הזאת לגמרי?")) return; OCs(OC().filter(x => x.id !== curConv)); newConv(); };
-  function convsPanel(){
-    P("💬 השיחות שלי", b => {
-      b.style.cssText = "flex:1;overflow:auto;padding:12px;background:#efeae2";
-      const draw = () => {
-        const L = OC().filter(c => c.m.length).sort((x, y) => (y.pin ? 1 : 0) - (x.pin ? 1 : 0) || y.at - x.at);
-        b.innerHTML = '<button class="nw" style="width:100%;padding:15px;font-size:20px;font-weight:bold;border:0;border-radius:16px;background:#008069;color:#fff;margin-bottom:12px">➕ שיחה חדשה</button>' +
-          (L.length ? "" : '<p style="text-align:center;color:#666;font-size:17px">עדיין אין שיחות שמורות.</p>');
-        b.querySelector(".nw").onclick = () => { document.querySelectorAll(".tPanel").forEach(p => p.remove()); faceMode(true); newConv(); };
-        L.forEach(c => { const el = document.createElement("div");
-          el.style.cssText = "background:#fff;border-radius:14px;padding:12px;margin-bottom:8px;display:flex;align-items:center;gap:6px;box-shadow:0 1px 2px #0002" + (c.id === curConv ? ";outline:2px solid #008069" : "");
-          el.innerHTML = '<div class="o" style="flex:1;cursor:pointer;min-width:0"><div class="tt" style="font-size:18px;font-weight:bold;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div><div class="dd" style="font-size:13px;color:#777"></div></div>' +
-            '<button class="pn" style="font-size:20px;border:0;background:none">' + (c.pin ? "📌" : "📍") + '</button><button class="rn" style="font-size:20px;border:0;background:none">✏️</button><button class="dl" style="font-size:20px;border:0;background:none">🗑</button>';
-          el.querySelector(".tt").textContent = (c.pin ? "📌 " : "") + (c.title || "שיחה");
-          el.querySelector(".dd").textContent = new Date(c.at).toLocaleString("he-IL", {timeZone:"Asia/Jerusalem", day:"numeric", month:"numeric", hour:"2-digit", minute:"2-digit"}) + " · " + c.m.length + " הודעות";
-          el.querySelector(".o").onclick = () => { document.querySelectorAll(".tPanel").forEach(p => p.remove()); faceMode(true); openConv(c.id); };
-          el.querySelector(".pn").onclick = () => { const z = OC(); z.find(q => q.id === c.id).pin = !c.pin; OCs(z); draw(); };
-          el.querySelector(".rn").onclick = () => { const v = prompt("שם חדש לשיחה:", c.title || ""); if(v === null) return; const z = OC(); z.find(q => q.id === c.id).title = v.trim().slice(0, 40); OCs(z); draw(); };
-          el.querySelector(".dl").onclick = () => { if(!confirm("למחוק את השיחה \"" + (c.title || "") + "\"?")) return; OCs(OC().filter(q => q.id !== c.id)); if(c.id === curConv) newConv(); draw(); };
-          b.appendChild(el); });
-      };
-      draw();
-    });
-  }
-  window.convsPanel = convsPanel;
+
   // 🔒 4-digit lock (forgot? a one-time code is sent to the Gmail)
   const sha = async t => { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("mb|" + t)); return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, "0")).join(""); };
   let rgOpenAt = 0;
@@ -3793,11 +3767,79 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
       if(a === "menu") faceMode(false); else if(a === "brief") agendaPanel(); else if(a === "notes") notesPanel(); else if(a === "lists") listsPanel();
       else if(a === "drive") driveMode(); else if(a === "photo") openLiveCamera(); else if(a === "sel") startSelect();
       else if(a === "stars") document.querySelector('#chatHead .mn') && window.__starsPanel && window.__starsPanel();
-      else if(a === "exp") exportChat(); else if(a === "keys") keysPanel(); else if(a === "backup") backupPanel(); else if(a === "regesh") window.openRegesh(); else if(a === "convs") convsPanel(); else if(a === "clr") window.ozClearChat(); else if(a === "del") window.ozDeleteChat(); };
+      else if(a === "exp") exportChat(); else if(a === "keys") keysPanel(); else if(a === "backup") backupPanel(); else if(a === "regesh") window.openRegesh(); else if(a === "convs") window.convsPanel(); else if(a === "clr") window.ozClearChat(); else if(a === "del") window.ozDeleteChat(); };
     document.body.appendChild(m);
     setTimeout(() => document.addEventListener("click", function cl(){ const x = document.getElementById("chatMenu"); if(x) x.remove(); document.removeEventListener("click", cl, true); }, true), 50);
   };
   // the voice note in the assistant: answer it
+}
+
+// ---------- 💬 saved conversations for Tomi and Eliezer (like Claude: pin, rename, delete, continue) ----------
+if(window.ROBI_NAME && APP === "haver"){
+  try{ localStorage.removeItem("convlog"); }catch(e){}
+  const J = (k, d) => { try{ return JSON.parse(localStorage.getItem(k) || "null") ?? d; }catch(e){ return d; } };
+  const S = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
+  const P = (t, f) => { const p = document.createElement("div"); p.className = "tPanel";
+    p.innerHTML = '<div class="tTop"><button class="bk">→ חזרה לשיחה עם ' + botName() + '</button><span class="ttl"></span></div><div class="tBody"></div>';
+    p.querySelector(".ttl").textContent = t; p.onclick = e => e.stopPropagation();
+    p.querySelector(".bk").onclick = () => { p.remove(); faceMode(true); }; document.body.appendChild(p); f(p.querySelector(".tBody"), p); return p; };
+  // ---------- 💬 saved assistant conversations (like Claude: pin, rename, delete, continue) ----------
+  const OC = () => J(window.ROBI_KIND === "ozer" ? "ozConvs" : "tomiConvs", []), OCs = v => S(window.ROBI_KIND === "ozer" ? "ozConvs" : "tomiConvs", v);
+  let curConv = null;   // a new conversation every time the app opens; created on the first message
+  const _addLogOz = addLog;
+  addLog = function(cls, text, noSave){
+    _addLogOz(cls, text, noSave);
+    if(noSave || window.__ozRender || !text || !/^(me|bot)$/.test(cls) || /^[⏱]/.test(text) || /דיבור שלא נקלט/.test(text)) return;
+    try{
+      const z = OC(); let c = curConv && z.find(x => x.id === curConv);
+      if(!c){ c = {id: "c" + Date.now(), title: "", pin: false, at: Date.now(), m: []}; z.push(c); curConv = c.id; }
+      const x = String(text).replace(/^[^:]{0,14}:\s*/, "");
+      c.m.push({c: cls, x, t: Date.now()}); c.at = Date.now(); if(c.m.length > 400) c.m = c.m.slice(-400);
+      if(!c.title && cls === "me" && x.length > 2) c.title = x.slice(0, 32);
+      OCs(z.slice(-150));
+    }catch(e){}
+  };
+  function clearScreen(){
+    try{ log.innerHTML = ""; const cv = document.getElementById("chatView"); if(cv) cv.querySelectorAll(".b").forEach(x => x.remove());
+      const vc = document.getElementById("voiceChat"); if(vc) vc.innerHTML = ""; localStorage.removeItem("convlog"); }catch(e){}
+  }
+  function openConv(id){
+    const c = OC().find(x => x.id === id); if(!c) return;
+    clearScreen(); curConv = id; window.__ozRender = true;
+    try{ c.m.forEach(m => addLog(m.c, (m.c === "me" ? "אני: " : "") + m.x)); }finally{ window.__ozRender = false; }
+    const ctx = c.m.slice(-24).map(m => (m.c === "me" ? "האדם: " : "אתה: ") + m.x).join("\n").slice(-5000);
+    try{ if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] חזרנו לשיחה קודמת בשם '" + (c.title || "") + "'. זה מה שנאמר בה עד עכשיו:\n" + ctx + "\nאל תגיב על זה בכלל ואל תגיד כלום. רק זכור את זה והמשך משם כשהאדם ידבר."); }catch(e){}
+    toast("💬 " + (c.title || "שיחה"));
+  }
+  function newConv(){ clearScreen(); curConv = null;
+    try{ if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] התחלנו שיחה חדשה. שכח את נושא השיחה הקודמת. אל תגיד כלום."); }catch(e){}
+    toast("💬 שיחה חדשה"); }
+  window.ozClearChat = () => { if(!confirm("לנקות את כל ההודעות מהשיחה הזאת?")) return; const z = OC(); const c = z.find(x => x.id === curConv); if(c){ c.m = []; OCs(z); } clearScreen(); };
+  window.ozDeleteChat = () => { if(!confirm("למחוק את השיחה הזאת לגמרי?")) return; OCs(OC().filter(x => x.id !== curConv)); newConv(); };
+  function convsPanel(){
+    P("💬 השיחות שלי", b => {
+      b.style.cssText = "flex:1;overflow:auto;padding:12px;background:#efeae2";
+      const draw = () => {
+        const L = OC().filter(c => c.m.length).sort((x, y) => (y.pin ? 1 : 0) - (x.pin ? 1 : 0) || y.at - x.at);
+        b.innerHTML = '<button class="nw" style="width:100%;padding:15px;font-size:20px;font-weight:bold;border:0;border-radius:16px;background:#008069;color:#fff;margin-bottom:12px">➕ שיחה חדשה</button>' +
+          (L.length ? "" : '<p style="text-align:center;color:#666;font-size:17px">עדיין אין שיחות שמורות.</p>');
+        b.querySelector(".nw").onclick = () => { document.querySelectorAll(".tPanel").forEach(p => p.remove()); faceMode(true); newConv(); };
+        L.forEach(c => { const el = document.createElement("div");
+          el.style.cssText = "background:#fff;border-radius:14px;padding:12px;margin-bottom:8px;display:flex;align-items:center;gap:6px;box-shadow:0 1px 2px #0002" + (c.id === curConv ? ";outline:2px solid #008069" : "");
+          el.innerHTML = '<div class="o" style="flex:1;cursor:pointer;min-width:0"><div class="tt" style="font-size:18px;font-weight:bold;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div><div class="dd" style="font-size:13px;color:#777"></div></div>' +
+            '<button class="pn" style="font-size:20px;border:0;background:none">' + (c.pin ? "📌" : "📍") + '</button><button class="rn" style="font-size:20px;border:0;background:none">✏️</button><button class="dl" style="font-size:20px;border:0;background:none">🗑</button>';
+          el.querySelector(".tt").textContent = (c.pin ? "📌 " : "") + (c.title || "שיחה");
+          el.querySelector(".dd").textContent = new Date(c.at).toLocaleString("he-IL", {timeZone:"Asia/Jerusalem", day:"numeric", month:"numeric", hour:"2-digit", minute:"2-digit"}) + " · " + c.m.length + " הודעות";
+          el.querySelector(".o").onclick = () => { document.querySelectorAll(".tPanel").forEach(p => p.remove()); faceMode(true); openConv(c.id); };
+          el.querySelector(".pn").onclick = () => { const z = OC(); z.find(q => q.id === c.id).pin = !c.pin; OCs(z); draw(); };
+          el.querySelector(".rn").onclick = () => { const v = prompt("שם חדש לשיחה:", c.title || ""); if(v === null) return; const z = OC(); z.find(q => q.id === c.id).title = v.trim().slice(0, 40); OCs(z); draw(); };
+          el.querySelector(".dl").onclick = () => { if(!confirm("למחוק את השיחה \"" + (c.title || "") + "\"?")) return; OCs(OC().filter(q => q.id !== c.id)); if(c.id === curConv) newConv(); draw(); };
+          b.appendChild(el); });
+      };
+      draw();
+    });
+  }
+  window.convsPanel = convsPanel;
 }
 </script>
 </body>
