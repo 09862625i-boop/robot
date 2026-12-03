@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 122</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 125</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -3410,7 +3410,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
       b.querySelector(".rf").onclick = async () => { b.querySelector(".ib .c").textContent = "בודק מיילים והודעות..."; await scanSources(true); drawInbox(); };
       b.querySelector(".rd").onclick = () => { document.querySelectorAll(".tPanel").forEach(p => p.remove()); faceMode(true); brief(); };
       const na = b.querySelector(".na");
-      if(window.RobiPhone && RobiPhone.notifAccessOn && !RobiPhone.notifAccessOn()){
+      if(false){
         na.innerHTML = '💡 כדי שאזהה דברים גם מהודעות וואטסאפ שנכנסות – צריך לאשר "גישה להתראות". <button style="font-size:15px;padding:6px 12px;border:0;border-radius:14px;background:#008069;color:#fff">לאישור</button>';
         na.querySelector("button").onclick = () => { const r = RobiPhone.openNotifAccess(); if(r !== "ok") toast("הסינון חוסם את המסך הזה 😕"); else toast("בחר 'אליעזר' והפעל"); };
       }
@@ -3423,7 +3423,8 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     try{ if(!window.RobiPhone || !RobiPhone.setNotice) return;
       const [hh, mm] = (localStorage.getItem("ozMorning") || "06:55").split(":").map(Number);
       const t = new Date(); t.setHours(hh, mm, 0, 0); if(t <= new Date()) t.setDate(t.getDate() + 1);
-      RobiPhone.setNotice(t.getTime(), "☀️ בוקר טוב" + (NAME() ? " " + NAME() : "") + ", יש לך עדכון בוקר – לחץ לפתיחה", 777001);
+      for(let d = 0; d < 7; d++){ const w = new Date(t.getTime() + d * 86400000);   // a week ahead, so it comes even if Eliezer isn't opened for a few days
+        RobiPhone.setNotice(w.getTime(), "☀️ בוקר טוב" + (NAME() ? " " + NAME() : "") + ", יש לך עדכון בוקר – לחץ לפתיחה", 777001 + d); }
     }catch(e){} }
   scheduleMorning();
   { const _onRem = window.onReminder; window.onReminder = t => { if(/^☀️/.test(String(t))){ scheduleMorning(); setTimeout(agendaPanel, 600); return; } return _onRem && _onRem(t); }; }
@@ -3491,24 +3492,40 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     }
     return {st: busy ? "busy" : quota ? "quota" : "none"};
   }
+  // 🗣 voice-conversation (Live) quota: open a session and see if Google accepts it
+  function testLiveOne(k, m){ return new Promise(res => {
+    let done = false; const fin = v => { if(done) return; done = true; try{ w.close(); }catch(e){} res(v); };
+    let w; try{ w = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(k)); }catch(e){ return res("net"); }
+    const tm = setTimeout(() => fin("busy"), 8000);
+    w.onopen = () => w.send(JSON.stringify({setup:{model:"models/" + m, generationConfig:{responseModalities:["AUDIO"]}}}));
+    w.onmessage = async ev => { let t = ev.data; if(t instanceof Blob) t = await t.text(); if(/setupComplete/.test(t)){ clearTimeout(tm); fin("ok"); } };
+    w.onclose = ev => { clearTimeout(tm); const r = ev.reason || ""; fin(/quota|exhaust|429|limit/i.test(r) ? "quota" : /not found|not supported|404/i.test(r) ? "nomodel" : /API key|invalid/i.test(r) ? "bad" : "busy"); };
+    w.onerror = () => {};
+  }); }
+  async function testLive(k){ let q = false;
+    for(const m of LIVE_MODELS){ const r = await testLiveOne(k, m); if(r === "ok") return {st:"ok", m}; if(r === "bad") return {st:"bad"}; if(r === "quota") q = true; }
+    return {st: q ? "quota" : "busy"}; }
   function keysPanel(){
     P("🔑 מצב המפתחות", b => {
       b.style.cssText = "flex:1;overflow:auto;padding:14px;background:#efeae2";
       const ks = getKeys();
-      b.innerHTML = '<div style="font-size:15px;color:#555;margin-bottom:10px">כל מפתח נבדק בשאלה קטנטנה לגוגל. "נגמר" מתחדש בדרך כלל ב־10 בבוקר (חצות בארה"ב).</div>' +
+      b.innerHTML = '<div style="font-size:15px;color:#555;margin-bottom:10px">לכל מפתח שתי מכסות: 🗣 שיחה (דיבור והקלדה עם אליעזר) ו־🧠 מוח חכם (חיפוש, קבצים, סדר יום). כל מפתח נבדק בשאלה קטנטנה לגוגל. "נגמר" מתחדש בדרך כלל ב־10 בבוקר (חצות בארה"ב).</div>' +
         '<button class="go" style="width:100%;padding:14px;font-size:19px;border:0;border-radius:12px;background:#008069;color:#fff;font-weight:bold">🔄 בדוק עכשיו</button>' +
         '<div class="sum" style="font-size:18px;font-weight:bold;margin:12px 0"></div><div class="rows"></div>';
       const rows = b.querySelector(".rows"), sum = b.querySelector(".sum");
       const LBL = {ok:["🟢","עובד"], busy:["🟡","עמוס כרגע – יחזור לבד"], quota:["🔴","נגמרה המכסה להיום"], bad:["⚫","מפתח לא תקין"], net:["⚪","אין אינטרנט"], none:["🔴","לא עובד"], wait:["⏳","בודק..."]};
-      const draw = res => { rows.innerHTML = ks.map((k, i) => { const r = res[i] || {st:"wait"}, L = LBL[r.st];
+      const lv = [];
+      const draw = res => { rows.innerHTML = ks.map((k, i) => { const r = res[i] || {st:"wait"}, L = LBL[r.st], v = lv[i] || {st:"wait"}, V = LBL[v.st];
           return '<div style="background:#fff;border-radius:12px;padding:12px;margin-bottom:8px;display:flex;align-items:center;gap:10px;font-size:18px">' +
             '<span style="font-size:26px">' + L[0] + '</span><div><b>מפתח ' + (i + 1) + '</b> <span style="color:#888;font-size:14px" dir="ltr">…' + k.slice(-4) + '</span>' +
-            (i === keyIdx() ? ' <span style="color:#008069;font-size:14px">(בשימוש עכשיו)</span>' : '') + '<br>' + L[1] + (r.m ? ' <span style="color:#888;font-size:13px" dir="ltr">' + r.m + '</span>' : '') + '</div></div>'; }).join("");
-        const done = res.filter(Boolean), ok = done.filter(r => r.st === "ok").length;
-        sum.textContent = done.length < ks.length ? "בודק " + done.length + " מתוך " + ks.length + "..." : "✅ " + ok + " עובדים מתוך " + ks.length + (ok ? "" : " – כדאי לחכות או להוסיף מפתח"); };
+            (i === keyIdx() ? ' <span style="color:#008069;font-size:14px">(בשימוש עכשיו)</span>' : '') +
+            '<div style="font-size:16px">🗣 שיחה: ' + V[0] + ' ' + V[1] + '</div><div style="font-size:16px">🧠 מוח חכם: ' + L[0] + ' ' + L[1] + '</div></div></div>'; }).join("");
+        const done = res.filter(Boolean).length + lv.filter(Boolean).length, ok = res.filter(r => r && r.st === "ok").length, okv = lv.filter(r => r && r.st === "ok").length;
+        sum.textContent = done < ks.length * 2 ? "בודק..." : "🗣 שיחה: " + okv + " מתוך " + ks.length + " · 🧠 מוח חכם: " + ok + " מתוך " + ks.length; };
       const run = async () => { const res = []; draw(res);
         localStorage.setItem("keysLast", "");
-        await Promise.all(ks.map(async (k, i) => { res[i] = await testKey(k); draw(res); }));
+        lv.length = 0;
+        await Promise.all(ks.map(async (k, i) => { res[i] = await testKey(k); draw(res); lv[i] = await testLive(k); draw(res); }));
         try{ localStorage.setItem("keysLast", JSON.stringify({at: Date.now(), res})); }catch(e){} };
       b.querySelector(".go").onclick = run;
       if(!ks.length){ sum.textContent = "אין מפתחות שמורים."; return; }
@@ -3680,16 +3697,16 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
   let rgOpenAt = 0;
   function pinScreen(mode, done){   // mode: "set" | "check"
     const o = document.createElement("div"); o.id = "pinScr";
-    o.style.cssText = "position:fixed;inset:0;z-index:100600;background:#1e2a5a;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:inherit";
+    o.style.cssText = "position:fixed;inset:0;z-index:100600;background:#1e2a5a;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding:6px 0;overflow-y:auto;font-family:inherit";
     let code = "", first = "";
     const title = mode === "set" ? "בחר קוד של 4 ספרות ל'מקום בטוח'" : "🕊 מקום בטוח – הקלד קוד";
-    o.innerHTML = '<div class="tl" style="font-size:21px;text-align:center;padding:0 16px"></div><div class="dots" style="font-size:34px;letter-spacing:12px;height:44px">○○○○</div><div class="er" style="color:#ffb3b3;min-height:22px;font-size:16px"></div>' +
-      '<div class="kp" style="display:grid;grid-template-columns:repeat(3,76px);gap:12px"></div>' +
-      '<div style="display:flex;gap:18px;margin-top:6px"><button class="cx" style="background:none;border:0;color:#cdd5ff;font-size:17px">ביטול</button>' + (mode === "check" ? '<button class="fg" style="background:none;border:0;color:#cdd5ff;font-size:17px;text-decoration:underline">שכחתי את הקוד</button>' : '') + '</div>';
+    o.innerHTML = '<div class="tl" style="font-size:16px;text-align:center;padding:0 10px"></div><div class="dots" style="font-size:22px;letter-spacing:8px;line-height:26px">○○○○</div><div class="er" style="color:#ffb3b3;min-height:16px;font-size:13px"></div>' +
+      '<div class="kp" style="display:grid;grid-template-columns:repeat(3,min(54px,13vh));gap:6px"></div>' +
+      '<div style="display:flex;gap:16px;margin-top:2px"><button class="cx" style="background:none;border:0;color:#cdd5ff;font-size:15px">ביטול</button>' + (mode === "check" ? '<button class="fg" style="background:none;border:0;color:#ffe08a;font-size:15px;text-decoration:underline">שכחתי את הקוד</button>' : '') + '</div>';
     o.querySelector(".tl").textContent = title;
     const kp = o.querySelector(".kp"), dots = o.querySelector(".dots"), er = o.querySelector(".er");
     ["1","2","3","4","5","6","7","8","9","","0","⌫"].forEach(k => { const b = document.createElement("button"); b.textContent = k;
-      b.style.cssText = "height:76px;border-radius:50%;border:0;font-size:28px;background:" + (k ? "#ffffff22" : "transparent") + ";color:#fff"; if(!k) b.disabled = true;
+      b.style.cssText = "height:min(54px,13vh);border-radius:50%;border:0;font-size:20px;padding:0;background:" + (k ? "#ffffff22" : "transparent") + ";color:#fff"; if(!k) b.disabled = true;
       b.onclick = async () => { er.textContent = "";
         if(k === "⌫") code = code.slice(0, -1); else if(code.length < 4) code += k;
         dots.textContent = "●".repeat(code.length) + "○".repeat(4 - code.length);
