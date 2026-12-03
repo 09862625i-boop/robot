@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 128</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 130</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -264,8 +264,8 @@ function keysAutoSave(){
 const APP = window.ROBI_APP || "family";      // family / haver (friend & study) / ozer (assistant) / gan (kids)
 const PHONE_TOOLS = ["open_app","set_reminder","list_reminders","cancel_reminder","call_contact","send_sms","send_whatsapp","play_in_app","open_bluetooth","toggle_setting","setup_hands"];
 function toolsFor(list){
-  if(APP === "haver" && window.ROBI_KIND === "ozer") return list.filter(t => !["play_song","play_youtube"].includes(t.name)).concat(window.OZER_TOOLS || []);
-  if(APP === "haver") return list.filter(t => !PHONE_TOOLS.includes(t.name) && t.name !== "play_youtube");
+  if(APP === "haver" && window.ROBI_KIND === "ozer") return list.filter(t => !["play_song","play_youtube"].includes(t.name)).concat(window.OZER_TOOLS || [], [{ name:"look_now", description:"מסתכל עכשיו במצלמה (מצב וידאו) עם המוח החכם ועונה בדיוק: פותר תרגילים, בודק מה האדם כתב, סופר דברים, מתאר, נותן רעיונות לפי מה שרואים. קרא לזה על כל שאלה שקשורה למה שרואים במצלמה.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING", description:"השאלה של האדם, במילים שלו" } }, required:["q"] } }]);
+  if(APP === "haver") return list.filter(t => !PHONE_TOOLS.includes(t.name) && t.name !== "play_youtube").concat(window.ROBI_NAME ? [{ name:"look_now", description:"מסתכל עכשיו במצלמה (מצב וידאו) עם המוח החכם ועונה בדיוק: פותר תרגילים, בודק מה האדם כתב, סופר דברים, מתאר, נותן רעיונות לפי מה שרואים. קרא לזה על כל שאלה שקשורה למה שרואים במצלמה.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING", description:"השאלה של האדם, במילים שלו" } }, required:["q"] } }] : []);
   if(APP === "gan") return list.filter(t => ["play_song","stop_song","volume_song"].includes(t.name));
   return list;
 }
@@ -1989,6 +1989,11 @@ async function handleToolCall(tc, noSend){
   const responses = [];
   for(const fc of (tc.functionCalls || [])){
     let result = "";
+    if(fc.name === "look_now"){
+      result = window.videoOn && window.__smartLook ? await window.__smartLook("ask", (fc.args || {}).q || "") : "המצלמה לא פתוחה. אמור לאדם לפתוח ☰ ← וידאו אונליין.";
+      responses.push({id: fc.id, name: fc.name, response: {result: "התשובה הבדוקה (הקרא אותה בדיוק, בלי לשנות ובלי להוסיף): " + result}});
+      tech("כלי: look_now → " + String(result).slice(0, 120)); continue;
+    }
     if(window.OZER_ASYNC_NAMES && window.OZER_ASYNC_NAMES.includes(fc.name)){
       result = await window.OZER_ASYNC(fc);
       responses.push({id: fc.id, name: fc.name, response: {result: result + " — ענה בעברית, קצר וברור."}});
@@ -2849,34 +2854,40 @@ if(window.ROBI_NAME && APP === "haver"){
     const c = document.createElement("canvas"), g = document.createElement("canvas"); g.width = 32; g.height = 24;
     let prev = null, moved = false, still = 0, lastAsk = 0, lastSeen = "", looking = false;
     // the "smart brain" reads the picture and solves (accurate); the voice only reads its answer aloud
-    async function smartLook(kind){
-      if(looking || !vid.videoWidth) return; looking = true; lastAsk = Date.now();
+    async function smartLook(kind, question){
+      for(let w = 0; w < 20 && !vid.videoWidth; w++) await new Promise(r => setTimeout(r, 250));
+      if(looking){ for(let w = 0; w < 40 && looking; w++) await new Promise(r => setTimeout(r, 250)); }
+      if(!vid.videoWidth) return "המצלמה עוד לא מוכנה.";
+      looking = true; lastAsk = Date.now();
       cap.style.display = "block"; cap.textContent = "🔎 מסתכל...";
       try{
         const W = 1280, H = Math.round(W * vid.videoHeight / vid.videoWidth), k = document.createElement("canvas"); k.width = W; k.height = H;
         k.getContext("2d").drawImage(vid, 0, 0, W, H); const img = k.toDataURL("image/jpeg", 0.85).split(",")[1];
         const sys = "אתה מסתכל בתמונה ממצלמה. ענה בעברית בלבד, קצר, בלי הקדמות ובלי מילות עידוד. לעולם אל תמציא טקסט שלא רואים בבירור בתמונה. " +
-          (kind === "check" ? "האדם כתב בכתב יד תשובה. קרא בדיוק מה כתב, פתור בעצמך בזהירות, ואמור: '✅ נכון' או '❌ לא נכון – כתבת ..., התשובה הנכונה: ... כי ...'. אם לא רואים ברור – 'לא רואה ברור, תקרב'." :
-          "אם יש בתמונה תרגילים או שאלות: לכל אחד, לפי הסדר: 'תרגיל [מספר כפי שכתוב]: [השאלה בקצרה]. התשובה: [...] – כי [חצי משפט]'. פתור בזהירות ובדוק את עצמך לפני שאתה עונה. בשאלה אמריקאית – 'התשובה: [האות] – [התשובה]'. " +
+          (kind === "check" ? "האדם כתב בכתב יד תשובה. קרא בדיוק מה כתב, פתור בעצמך בזהירות, ואמור רק: '✅ נכון' או '❌ לא נכון, התשובה היא ...'. בלי הסבר. אם לא רואים ברור – 'לא רואה ברור, תקרב'." :
+          "אם יש בתמונה תרגילים או שאלות: לכל אחד, לפי הסדר, שורה אחת בלבד בדיוק בצורה הזו: 'בתרגיל [המספר או האות כפי שכתוב] התשובה היא [...]'. בלי להקריא את השאלה, בלי הסבר, בלי 'כי', בלי שלבי פתרון, בלי הצעות ובלי שאלות. פתור בזהירות ובדוק את עצמך בשקט לפני שאתה עונה. בשאלה אמריקאית: 'בשאלה [מספר] התשובה היא [האות] – [התשובה]'. " +
           "אם אין תרגילים – תאר במשפט אחד מה רואים. אם התמונה מטושטשת או לא קריאה – אמור רק 'לא רואה ברור, תקרב או תדליק אור'.");
         const ks = getKeys(); let out = "", err = "";
         for(const m of SMART_MODELS.slice(0, 5)){ for(let j = 0; j < ks.length && !out; j++){
           const key = ks[(keyIdx() + j) % ks.length];
           try{ const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", {method:"POST", headers:{"content-type":"application/json", "x-goog-api-key": key},
-              body: JSON.stringify({systemInstruction:{parts:[{text: sys}]}, contents:[{role:"user", parts:[{inlineData:{mimeType:"image/jpeg", data: img}}, {text: kind === "check" ? "בדוק את מה שכתבתי." : "מה יש כאן? פתור."}]}],
+              body: JSON.stringify({systemInstruction:{parts:[{text: sys}]}, contents:[{role:"user", parts:[{inlineData:{mimeType:"image/jpeg", data: img}}, {text: kind === "check" ? "בדוק את מה שכתבתי." : kind === "ask" ? "השאלה שלי על מה שרואים: " + question + "\nענה בדיוק על השאלה הזו (ספירה – מספר מדויק; רעיונות – 2–3 שמתאימים למה שרואים; תרגיל – פתור בזהירות)." : "מה יש כאן? פתור."}]}],
                 generationConfig: /gemini-3/.test(m) ? {thinkingConfig:{thinkingLevel:"medium"}} : {thinkingConfig:{thinkingBudget:2048}}})});
             const d = await r.json(); if(d.error){ err = d.error.message; if(d.error.code === 503 || d.error.code === 404) break; continue; }
             out = ((d.candidates && d.candidates[0].content && d.candidates[0].content.parts) || []).filter(x => !x.thought).map(x => x.text || "").join("").trim();
           }catch(e){ err = e.message; } }
           if(out) break; }
-        if(!out){ cap.textContent = "לא הצלחתי לקרוא (" + (err || "שגיאה") + ")"; return; }
+        if(!out){ const em = "😕 לא הצלחתי לקרוא את התמונה (" + (/quota|exhaust|429/i.test(err) ? "המכסה של המוח החכם נגמרה להיום" : (err || "שגיאה")) + ")"; cap.textContent = em; addLog("bot", em); tech("smartLook: " + err); return em; }
         out = cleanMd(out);
         const sig = out.replace(/\s+/g, " ").slice(0, 90);
-        if(kind === "auto" && sig === lastSeen){ cap.textContent = out; return; }   // same page – stay quiet
+        if(kind === "auto" && sig === lastSeen){ cap.textContent = out; return out; }   // same page – stay quiet
         lastSeen = sig; cap.textContent = out; addLog("bot", "👁 " + out);
+        if(kind === "ask") return out;   // the voice reads it as the tool's answer
         if(talking && liveReady) say("הקרא בקול, לאט וברור, בדיוק את הטקסט הבא, בלי להוסיף ובלי לשנות מילה (זו התשובה הנכונה, שנבדקה): " + out);
+        return out;
       } finally { looking = false; }
     }
+    window.__smartLook = smartLook;
     function ask(force){ smartLook(force ? "force" : "auto"); }
     function askOld(force){
       if(!talking || !liveReady) return;
@@ -2902,6 +2913,7 @@ if(window.ROBI_NAME && APP === "haver"){
       if(diff > 14) { moved = true; still = 0; } else if(moved && ++still >= 3){ moved = false; still = 0; if(Date.now() - lastAsk > 3000) ask(false); }
       if(outText && !looking && !/^🔎/.test(cap.textContent)){ cap.style.display = "block"; }
     }, 500);
+    setTimeout(() => { if(talking && liveReady) say("מצב וידאו אונליין פתוח. אל תציע לפתור, אל תציע לחפש, אל תסביר ואל תשאל שאלות – רק תקריא תשובות. חוק: על כל שאלה של האדם שקשורה למה שרואים במצלמה (תרגיל, 'זה נכון?', 'כמה יש', 'מה יש כאן', רעיון לפי מה שרואים) – קרא מיד לכלי look_now עם השאלה, והקרא את התשובה שחוזרת. לעולם אל תפתור, תספור או תנחש בעצמך, ואל תשאל את האדם שאלות חזרה כמו מורה. אל תגיד כלום עכשיו."); }, 900);
     setTimeout(() => ask(true), 1500);
     function stop(){
       clearInterval(vState); vState = null; window.videoOn = false;
