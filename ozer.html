@@ -115,7 +115,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 138</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 139</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -3089,6 +3089,8 @@ ${nowInfo()}
 - שעות ביומן: הבן לבד לפי ההקשר. "בערב/בלילה" + 10 = 22:00, "בבוקר" + 10 = 10:00, "אחר הצהריים" + 4 = 16:00. בלי הקשר – מספר 1–6 הוא אחה"צ, 7–11 בוקר. שאל שאלה אחת בלבד, ורק אם באמת חסר יום או שעה. ברגע שהאדם ענה – קרא מיד ל-calendar_add. לעולם אל תחזור על מה שהוא אמר ואל תשאל שוב "לאיזה יום ושעה" – המערכת כבר תשאל "כן" בעצמה. אם לא נאמר משך – שעה אחת.
 - ביטול/מחיקה ביומן: "תבטל את הפגישה..." / "תמחק את כל הפגישות מחר" = קרא מיד ל-calendar_delete (המערכת שואלת "כן" לבד).
 - סדר יום: כשהאדם מזכיר בדרך אגב משהו שצריך לטפל בו ("נגמר נייר טואלט", "צריך לשלם ארנונה") = agenda_add. כשהוא מבקש במפורש להוסיף לרשימה = list_add.
+- קובץ מצורף במייל ("יש מייל עם PDF, תקרא ותסכם") = mail_file עם מילים מהנושא/שולח ב-q ואת כל הבקשה ב-request.
+- הקלדה: כשהאדם כותב (הודעה שמסומנת כהקלדה) – לעולם אל תגיד "לא שמעתי". קרא את מה שכתב וענה.
 - מחקר עומק ("תעשה מחקר", "תבדוק לעומק", "תאסוף מידע ותשלח לי"): לעולם אל תגיד שאינך יכול. קרא מיד ל-deep_research עם כל הנושא – בלי לשאול שאלות; המערכת שואלת על המסך איך לקבל את התוצאה.
 - הקשר: "הראשון שאמרת", "המספר הזה", "פישמן" – מתייחס למה שאמרת קודם בשיחה הזאת. אל תתחיל חיפוש חדש על אנשים מפורסמים בשם הזה.
 - חיפוש באינטרנט: כל בקשה לטלפון, אתר, כתובת, שעות, מחירים, המלצות על עסקים או מידע עדכני = קרא מיד ל-web_search. אל תשלח אותו לחפש בגוגל בעצמו.
@@ -3130,6 +3132,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     { name:"drive_upload", description:"מעלה לדרייב את הקובץ האחרון שהאדם צירף בשיחה (📎), לתוך תיקייה. folder = שם התיקייה, name = שם חדש לקובץ (לא חובה).", parameters:{ type:"OBJECT", properties:{ folder:{ type:"STRING" }, name:{ type:"STRING" } } } },
     { name:"drive_read", description:"פותח קובץ מהדרייב ועושה עליו את הבקשה (סיכום, הסבר, מה כתוב...). q = מילה מהשם או n = מספר מהרשימה, request = מה לעשות.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, n:{ type:"NUMBER" }, request:{ type:"STRING" } }, required:["request"] } },
     { name:"agenda_add", description:"כשהאדם מזכיר משהו שצריך לטפל בו (נגמר משהו, צריך לשלם, להתקשר למישהו) בלי לבקש במפורש – מוסיף לסדר היום לאישור שלו.", parameters:{ type:"OBJECT", properties:{ task:{ type:"STRING" }, list:{ type:"STRING", description:"קניות או משימות" } }, required:["task"] } },
+    { name:"mail_file", description:"פותח קובץ מצורף (PDF, וורד, תמונה) ממייל בג'ימייל ועושה עליו את הבקשה (סיכום, הסבר, קשר לפרשת השבוע...). q = מילים לחיפוש המייל (נושא או שולח), request = מה לעשות עם הקובץ, במלואו.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, request:{ type:"STRING" } }, required:["q","request"] } },
     { name:"deep_research", description:"מחקר עומק ברשת שרץ ברקע (ממשיך גם כשסוגרים את אליעזר): כמה חיפושים, איסוף מידע וכתיבת דוח עם מקורות. קרא מיד, בלי לשאול – המערכת שואלת על המסך איך לקבל את התוצאה. topic = כל מה שהאדם ביקש לבדוק, במלואו.", parameters:{ type:"OBJECT", properties:{ topic:{ type:"STRING" }, file:{ type:"BOOLEAN" }, email:{ type:"BOOLEAN" } }, required:["topic"] } },
     { name:"web_search", description:"חיפוש אמיתי באינטרנט עם טלפונים, כתובות וקישורים. השתמש תמיד כשמבקשים פרטים מהעולם: טלפון, אתר, כתובת, שעות פתיחה, מחירים, המלצות על עסקים/אנשי מקצוע, חדשות. התשובה המלאה עם הקישורים נכתבת לבד על המסך.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING", description:"מה לחפש, משפט מלא בעברית, כולל עיר אם רלוונטי" } }, required:["q"] } },
     { name:"share_file", description:"משתף קובץ מהדרייב בוואטסאפ. q = מילה משם הקובץ או n = מספר מהרשימה. to = שם איש הקשר או הקבוצה. group=true אם זו קבוצה. המערכת פותחת את הקובץ לצפייה למי שיש קישור, פותחת את הצ'אט עם ההודעה כתובה, והאדם לוחץ שלח. שואלת 'כן' לבד.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, n:{ type:"NUMBER" }, to:{ type:"STRING" }, group:{ type:"BOOLEAN" }, note:{ type:"STRING", description:"משפט קצר לצרף להודעה (לא חובה)" } }, required:["to"] } },
@@ -3160,7 +3163,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
         "\n- לפני שיחה, הודעה או אירוע ביומן – חזור בקול על השם והתוכן המדויקים ושאל 'נכון?'." +
         "\n- לעולם אל תבקש ממנו להסתכל על המסך, לקרוא או להקליד." : ""); }; }
   window.OZER_TOOLS.push({ name:"navigate", description:"פותח ווייז ומתחיל ניווט לכתובת או למקום. השתמש כשאומרים 'תנווט ל...', 'קח אותי ל...'. אם הכתובת לא ברורה – שאל קודם.", parameters:{ type:"OBJECT", properties:{ place:{ type:"STRING", description:"הכתובת או המקום, כולל עיר, למשל 'אחוזה 100 רעננה'" } }, required:["place"] } });
-  window.OZER_ASYNC_NAMES = ["deep_research","agenda_add","web_search","share_file","save_group","drive_find","drive_delete","drive_upload","drive_read","mail_reply","mail_delete","play_number","player_control","play_artist","calendar_delete","send_email","song_list","navigate","calendar_list","calendar_add","mail_search"];
+  window.OZER_ASYNC_NAMES = ["mail_file","deep_research","agenda_add","web_search","share_file","save_group","drive_find","drive_delete","drive_upload","drive_read","mail_reply","mail_delete","play_number","player_control","play_artist","calendar_delete","send_email","song_list","navigate","calendar_list","calendar_add","mail_search"];
   window.calDoAdd = async a => {
     const tell = m => { try{ if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] " + m); }catch(e){} };
     try{
@@ -3196,6 +3199,15 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
         if(j.files.length > 1){ window.lastDriveList = j.files; showDriveList(j.files); return "many"; }
         return j.files[0]; };
       const showDriveList = L => addLog("bot", "📁 קבצים בדרייב (" + L.length + "):\n" + L.map((f, i) => (i + 1) + ". " + f.name + (f.folder ? "  (בתיקייה " + f.folder + ")" : "") + " · " + f.date).join("\n"));
+      if(fc.name === "mail_file"){
+        addLog("bot", "📧 מחפש את המייל: " + a.q + "...");
+        const j = await gas({action:"mail_att", q: a.q});
+        const bin = atob(j.data), u = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        const file = new File([u], j.name, {type: j.mime});
+        addLog("bot", "📎 מצאתי: " + j.name + " (מהמייל \"" + j.subject + "\") – קורא...");
+        fileChosen({files:[file], value:"", q: a.request + "\n(בצע מיד ובמלואו, בעברית, בלי שאלות חזרה.)"});
+        return "הקובץ נמצא ונפתח, והתשובה המלאה תופיע על המסך בעוד כמה שניות. אמור רק: 'מצאתי את הקובץ, קורא אותו עכשיו'.";
+      }
       if(fc.name === "deep_research" && !a.__go){
         // the questions are asked on the screen with buttons – so the start never depends on the voice brain
         const go = (file, email) => window.OZER_ASYNC({name:"deep_research", args: Object.assign({}, a, {file, email, __go: true})}).catch(e => addLog("bot", "❌ " + e.message));
