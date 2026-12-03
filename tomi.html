@@ -51,7 +51,8 @@ if(!window.speechSynthesis){
   #kbBtn{position:fixed;bottom:26px;left:12px;z-index:91;font-size:22px;padding:12px 14px;border-radius:30px;background:#ffffff33}
   #typeBar{display:none;position:fixed;left:8px;right:8px;bottom:96px;z-index:150;gap:6px;background:#0b1626cc;padding:8px;border-radius:14px}
   #typeBar.on{display:flex}
-  #typeBar input{flex:1;min-width:0;font-size:18px;padding:10px;border-radius:10px;border:0;background:#fff;color:#000;-webkit-user-select:text;user-select:text}
+  #typeBar textarea{resize:none;overflow-y:auto;line-height:1.35;max-height:160px;font-family:inherit}
+  #typeBar input, #typeBar textarea{flex:1;min-width:0;font-size:18px;padding:10px;border-radius:10px;border:0;background:#fff;color:#000;-webkit-user-select:text;user-select:text}
   #typeBar button{margin:0;padding:10px 14px;font-size:18px}
   #caption{display:none;position:fixed;left:12px;right:12px;top:56px;max-height:40vh;overflow-y:auto;z-index:91;
     color:#fff;background:#00000066;border-radius:14px;padding:12px;font-size:19px;line-height:1.5;white-space:pre-wrap}
@@ -96,7 +97,7 @@ if(!window.speechSynthesis){
   <div id="typeBar" onclick="event.stopPropagation()">
     <button onclick="pickFile()" title="צרף קובץ או תמונה">📎</button>
     <form style="display:flex;flex:1;gap:6px;margin:0" onsubmit="event.preventDefault();sendTyped();return false;">
-      <input id="typeIn" placeholder="כתוב כאן..." autocomplete="off" enterkeyhint="send" oninput="lastActivity=Date.now()" onfocus="lastActivity=Date.now()">
+      <textarea id="typeIn" rows="1" placeholder="כתוב כאן..." autocomplete="off" oninput="lastActivity=Date.now();this.style.height='auto';this.style.height=Math.min(this.scrollHeight,160)+'px';window.fitChat&&fitChat()" onfocus="lastActivity=Date.now()"></textarea>
       <button type="submit">שלח</button>
     </form>
   </div>
@@ -114,7 +115,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 135</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 138</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -1606,6 +1607,11 @@ function toggleTyping(){
   status(typingMode ? "⌨️ מצב הקלדה – כתוב ואני אענה בכתב" : "🎤 מצב קול");
   if(!typingMode && !talking) toggleTalk();
 }
+// the chat list ends where the (growing) typing box starts – like WhatsApp
+window.fitChat = function(){ try{ const cv = document.getElementById("chatView"), tb = document.getElementById("typeBar"); if(!cv || !tb || !tb.offsetHeight) return;
+  if(!cv.dataset.b0) cv.dataset.b0 = getComputedStyle(cv).bottom;
+  if(!typeIn.value.trim()){ cv.style.bottom = ""; cv.style.height = ""; return; }
+  cv.style.bottom = Math.max(0, Math.ceil(innerHeight - tb.getBoundingClientRect().top - 14)) + "px"; cv.style.height = "auto"; cv.scrollTop = cv.scrollHeight; }catch(e){} };
 // free the microphone while typing, so the keyboard's own voice-typing (Gboard 🎤) can use it
 window.micPause = function(){
   try{ if(!window.micStream || window.__micPaused) return; window.__micPaused = true;
@@ -1659,7 +1665,7 @@ async function sayGreeting(text){
 function sendTyped(){
   if(sleeping) wake(true);
   const t = typeIn.value.trim(); if(!t) return;
-  typeIn.value = ""; addLog("me", (current ? current.name : "?") + " (הקלדה): " + t); lastActivity = Date.now();
+  typeIn.value = ""; typeIn.style.height = "auto"; window.fitChat && fitChat(); addLog("me", (current ? current.name : "?") + " (הקלדה): " + t); lastActivity = Date.now();
   if(checkPhoneConfirm(t)) return;
   if(window.lastFiles && window.lastFiles.length && Date.now() - lastFileTime < 30 * 60000 && /כאן|כתוב|דף|שאל|תסביר|הסבר|תכתוב|תכין|הכן|תשוב|תמלל|תמלול|סכם|סיכום|תרגם|תרגום|קובץ|הקלטה|תמונה|צילום|תרגיל|משנה|פסוק|מילה|שורה|פירוש|למה|מה זה|תבדוק|בדוק/.test(t)){
     fileChosen({files: window.lastFiles, value:"", reuse:true, q: t + "\n(בצע את הבקשה מיד ובמלואה, בלי לשאול שאלות חזרה ובלי משפטי עידוד.)"}); typeIn.value = ""; return;
@@ -2307,12 +2313,12 @@ if(APP === "haver"){
       .typingB i:nth-child(2){animation-delay:.2s}.typingB i:nth-child(3){animation-delay:.4s}
       @keyframes tdot{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-5px);opacity:1}}
       #typeBar.on{background:#f0f2f5!important;left:0!important;right:0!important;border-radius:0!important;padding:8px!important}
-      #typeBar input{border-radius:24px!important;background:#fff!important;padding:12px 16px!important}
+      #typeBar input, #typeBar textarea{border-radius:22px!important;background:#fff!important;padding:12px 16px!important}
       #typeBar button{border-radius:50%!important;width:48px;height:48px;padding:0!important;border:0;background:transparent;font-size:22px}
       #typeBar button[type=submit]{background:#00a884!important;color:#fff;font-size:0!important}
       #typeBar button[type=submit]::after{content:"➤";font-size:22px;display:inline-block;transform:scaleX(-1)}
       #typeBar.on{bottom:10px!important}
-      #typeBar input{font-size:19px!important;padding:13px!important}`;
+      #typeBar input, #typeBar textarea{font-size:19px!important;padding:13px!important}`;
     document.head.appendChild(st);
     const svg = document.querySelector("#face svg");
     const w = document.createElement("div"); w.id = "avatarWrap";
@@ -2758,9 +2764,11 @@ if(window.ROBI_NAME && APP === "haver"){
     #typeBar{box-sizing:border-box;max-width:100vw;gap:3px!important;padding:6px!important}
     #typeBar form{gap:3px!important;flex:1 1 auto!important}
     #typeBar button{width:40px!important;height:40px!important;min-width:40px!important;font-size:20px!important;flex:none!important}
-    #typeBar input{padding:10px 12px!important;font-size:18px!important;flex:1 1 auto!important;min-width:90px!important}
-    #typeBar.hasText > button:not([type=submit]):not(#dicBtn), #typeBar.hasText #vnBtn{display:none!important}
-    #typeBar:not(.hasText) button[type=submit]{display:none!important} #typeBar form{min-width:0} #typeBar input{min-width:0;width:100%} #typeBar #vnBtn{font-size:21px!important;background:#008069!important;color:#fff!important;border:0;border-radius:50%;width:40px;height:40px;min-width:40px;padding:0;margin:0 4px;flex:none;cursor:pointer;opacity:1!important}
+    #typeBar input, #typeBar textarea{padding:10px 12px!important;font-size:18px!important;flex:1 1 auto!important;min-width:90px!important}
+    #typeBar.hasText > button:not([type=submit]), #typeBar.hasText #vnBtn, #typeBar.hasText #dicBtn{display:none!important}
+    #typeBar{align-items:flex-end!important;z-index:9000!important} #typeBar form{align-items:flex-end!important}
+
+    #typeBar:not(.hasText) button[type=submit]{display:none!important} #typeBar form{min-width:0} #typeBar input, #typeBar textarea{min-width:0;width:100%} #typeBar #vnBtn{font-size:21px!important;background:#008069!important;color:#fff!important;border:0;border-radius:50%;width:40px;height:40px;min-width:40px;padding:0;margin:0 4px;flex:none;cursor:pointer;opacity:1!important}
     #typeBar #vnBtn.on{background:#e53e3e!important;animation:vnp 1s infinite}@keyframes vnp{50%{opacity:.35}}`;
   document.head.appendChild(st);
   function panel(title, onBack){
@@ -3081,7 +3089,7 @@ ${nowInfo()}
 - שעות ביומן: הבן לבד לפי ההקשר. "בערב/בלילה" + 10 = 22:00, "בבוקר" + 10 = 10:00, "אחר הצהריים" + 4 = 16:00. בלי הקשר – מספר 1–6 הוא אחה"צ, 7–11 בוקר. שאל שאלה אחת בלבד, ורק אם באמת חסר יום או שעה. ברגע שהאדם ענה – קרא מיד ל-calendar_add. לעולם אל תחזור על מה שהוא אמר ואל תשאל שוב "לאיזה יום ושעה" – המערכת כבר תשאל "כן" בעצמה. אם לא נאמר משך – שעה אחת.
 - ביטול/מחיקה ביומן: "תבטל את הפגישה..." / "תמחק את כל הפגישות מחר" = קרא מיד ל-calendar_delete (המערכת שואלת "כן" לבד).
 - סדר יום: כשהאדם מזכיר בדרך אגב משהו שצריך לטפל בו ("נגמר נייר טואלט", "צריך לשלם ארנונה") = agenda_add. כשהוא מבקש במפורש להוסיף לרשימה = list_add.
-- מחקר עומק ("תעשה מחקר", "תבדוק לעומק", "תאסוף מידע ותשלח לי"): לעולם אל תגיד שאינך יכול. שאל: 'ליצור לך קובץ וורד, או לכתוב את הסיכום כאן?' ואם קובץ – 'לשלוח לך למייל כשיהיה מוכן?'. ואז קרא ל-deep_research.
+- מחקר עומק ("תעשה מחקר", "תבדוק לעומק", "תאסוף מידע ותשלח לי"): לעולם אל תגיד שאינך יכול. קרא מיד ל-deep_research עם כל הנושא – בלי לשאול שאלות; המערכת שואלת על המסך איך לקבל את התוצאה.
 - הקשר: "הראשון שאמרת", "המספר הזה", "פישמן" – מתייחס למה שאמרת קודם בשיחה הזאת. אל תתחיל חיפוש חדש על אנשים מפורסמים בשם הזה.
 - חיפוש באינטרנט: כל בקשה לטלפון, אתר, כתובת, שעות, מחירים, המלצות על עסקים או מידע עדכני = קרא מיד ל-web_search. אל תשלח אותו לחפש בגוגל בעצמו.
 - מספרי טלפון, כתובות וקישורים שמצאת בחיפוש – תמיד כתוב אותם במלואם. לעולם אל תגיד "אני לא יכול לכתוב מספרים" ואל תשלח את האדם לחפש באתר בעצמו.
@@ -3122,7 +3130,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     { name:"drive_upload", description:"מעלה לדרייב את הקובץ האחרון שהאדם צירף בשיחה (📎), לתוך תיקייה. folder = שם התיקייה, name = שם חדש לקובץ (לא חובה).", parameters:{ type:"OBJECT", properties:{ folder:{ type:"STRING" }, name:{ type:"STRING" } } } },
     { name:"drive_read", description:"פותח קובץ מהדרייב ועושה עליו את הבקשה (סיכום, הסבר, מה כתוב...). q = מילה מהשם או n = מספר מהרשימה, request = מה לעשות.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, n:{ type:"NUMBER" }, request:{ type:"STRING" } }, required:["request"] } },
     { name:"agenda_add", description:"כשהאדם מזכיר משהו שצריך לטפל בו (נגמר משהו, צריך לשלם, להתקשר למישהו) בלי לבקש במפורש – מוסיף לסדר היום לאישור שלו.", parameters:{ type:"OBJECT", properties:{ task:{ type:"STRING" }, list:{ type:"STRING", description:"קניות או משימות" } }, required:["task"] } },
-    { name:"deep_research", description:"מחקר עומק ברשת שרץ ברקע (ממשיך גם כשסוגרים את אליעזר): כמה חיפושים, איסוף מידע וכתיבת דוח עם מקורות. לפני הקריאה שאל את האדם שתי שאלות, אחת אחרי השנייה: 'ליצור לך מזה קובץ וורד, או לכתוב לך את הסיכום כאן?' ואם קובץ – 'לשלוח לך את הקובץ למייל כשיהיה מוכן?'. topic = כל מה שהאדם ביקש לבדוק, במלואו.", parameters:{ type:"OBJECT", properties:{ topic:{ type:"STRING" }, file:{ type:"BOOLEAN" }, email:{ type:"BOOLEAN" } }, required:["topic"] } },
+    { name:"deep_research", description:"מחקר עומק ברשת שרץ ברקע (ממשיך גם כשסוגרים את אליעזר): כמה חיפושים, איסוף מידע וכתיבת דוח עם מקורות. קרא מיד, בלי לשאול – המערכת שואלת על המסך איך לקבל את התוצאה. topic = כל מה שהאדם ביקש לבדוק, במלואו.", parameters:{ type:"OBJECT", properties:{ topic:{ type:"STRING" }, file:{ type:"BOOLEAN" }, email:{ type:"BOOLEAN" } }, required:["topic"] } },
     { name:"web_search", description:"חיפוש אמיתי באינטרנט עם טלפונים, כתובות וקישורים. השתמש תמיד כשמבקשים פרטים מהעולם: טלפון, אתר, כתובת, שעות פתיחה, מחירים, המלצות על עסקים/אנשי מקצוע, חדשות. התשובה המלאה עם הקישורים נכתבת לבד על המסך.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING", description:"מה לחפש, משפט מלא בעברית, כולל עיר אם רלוונטי" } }, required:["q"] } },
     { name:"share_file", description:"משתף קובץ מהדרייב בוואטסאפ. q = מילה משם הקובץ או n = מספר מהרשימה. to = שם איש הקשר או הקבוצה. group=true אם זו קבוצה. המערכת פותחת את הקובץ לצפייה למי שיש קישור, פותחת את הצ'אט עם ההודעה כתובה, והאדם לוחץ שלח. שואלת 'כן' לבד.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, n:{ type:"NUMBER" }, to:{ type:"STRING" }, group:{ type:"BOOLEAN" }, note:{ type:"STRING", description:"משפט קצר לצרף להודעה (לא חובה)" } }, required:["to"] } },
     { name:"save_group", description:"שומר קישור הזמנה של קבוצת וואטסאפ (chat.whatsapp.com/...) בשם, כדי לפתוח אותה ישירות בעתיד.", parameters:{ type:"OBJECT", properties:{ name:{ type:"STRING" }, link:{ type:"STRING" } }, required:["name","link"] } },
@@ -3188,6 +3196,19 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
         if(j.files.length > 1){ window.lastDriveList = j.files; showDriveList(j.files); return "many"; }
         return j.files[0]; };
       const showDriveList = L => addLog("bot", "📁 קבצים בדרייב (" + L.length + "):\n" + L.map((f, i) => (i + 1) + ". " + f.name + (f.folder ? "  (בתיקייה " + f.folder + ")" : "") + " · " + f.date).join("\n"));
+      if(fc.name === "deep_research" && !a.__go){
+        // the questions are asked on the screen with buttons – so the start never depends on the voice brain
+        const go = (file, email) => window.OZER_ASYNC({name:"deep_research", args: Object.assign({}, a, {file, email, __go: true})}).catch(e => addLog("bot", "❌ " + e.message));
+        const o = document.createElement("div");
+        o.style.cssText = "position:fixed;left:8px;right:8px;bottom:90px;z-index:100800;background:#1f2c34;color:#fff;border-radius:16px;padding:14px;font-size:18px;text-align:center";
+        o.innerHTML = '<div style="margin-bottom:10px">🔬 מחקר עומק: <b></b><br>איך לקבל את התוצאה?</div>' +
+          '<div style="display:grid;gap:8px"><button data-k="fm">📄 קובץ וורד + שליחה למייל</button><button data-k="f">📄 קובץ וורד (רק בדרייב)</button><button data-k="c">💬 סיכום כאן בשיחה</button><button data-k="x" style="background:#555!important">ביטול</button></div>';
+        o.querySelector("b").textContent = a.topic;
+        o.querySelectorAll("button").forEach(b => { b.style.cssText = "font-size:18px;padding:11px;border:0;border-radius:12px;background:#008069;color:#fff";
+          b.onclick = () => { o.remove(); const k = b.dataset.k; if(k === "x"){ addLog("bot", "בוטל."); return; } go(k !== "c", k === "fm"); }; });
+        document.body.appendChild(o);
+        return "המערכת מציגה לאדם כפתורים על המסך (קובץ / מייל / כאן). אמור רק: 'בחר על המסך איך לקבל את המחקר'. אל תשאל שאלות נוספות.";
+      }
       if(fc.name === "deep_research"){
         const j = await gas({action:"research_start", topic: a.topic, file: !!a.file, email: !!a.email, keys: getKeys(), models: SMART_MODELS.slice(0, 6)});
         const jobs = J("ozJobs", []); jobs.push({id: j.id, topic: a.topic, file: !!a.file, email: !!a.email, at: Date.now()}); S("ozJobs", jobs);
@@ -3691,13 +3712,13 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     o.style.cssText = "position:fixed;inset:0;z-index:100600;background:#1e2a5a;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding:6px 0;overflow-y:auto;font-family:inherit";
     let code = "", first = "";
     const title = mode === "set" ? "בחר קוד של 4 ספרות ל'מקום בטוח'" : "🕊 מקום בטוח – הקלד קוד";
-    o.innerHTML = '<div class="tl" style="font-size:16px;text-align:center;padding:0 10px"></div><div class="dots" style="font-size:22px;letter-spacing:8px;line-height:26px">○○○○</div><div class="er" style="color:#ffb3b3;min-height:16px;font-size:13px"></div>' +
-      '<div class="kp" style="display:grid;grid-template-columns:repeat(3,min(54px,13vh));gap:6px"></div>' +
+    o.innerHTML = '<div class="tl" style="font-size:15px;text-align:center;padding:0 10px"></div><div class="dots" style="font-size:20px;letter-spacing:8px;line-height:22px">○○○○</div><div class="er" style="color:#ffb3b3;min-height:16px;font-size:13px"></div>' +
+      '<div class="kp" style="display:grid;grid-template-columns:repeat(3,min(46px,10.5vh));gap:5px"></div>' +
       '<div style="display:flex;gap:16px;margin-top:2px"><button class="cx" style="background:none;border:0;color:#cdd5ff;font-size:15px">ביטול</button>' + (mode === "check" ? '<button class="fg" style="background:none;border:0;color:#ffe08a;font-size:15px;text-decoration:underline">שכחתי את הקוד</button>' : '') + '</div>';
     o.querySelector(".tl").textContent = title;
     const kp = o.querySelector(".kp"), dots = o.querySelector(".dots"), er = o.querySelector(".er");
     ["1","2","3","4","5","6","7","8","9","","0","⌫"].forEach(k => { const b = document.createElement("button"); b.textContent = k;
-      b.style.cssText = "height:min(54px,13vh);border-radius:50%;border:0;font-size:20px;padding:0;background:" + (k ? "#ffffff22" : "transparent") + ";color:#fff"; if(!k) b.disabled = true;
+      b.style.cssText = "height:min(46px,10.5vh);border-radius:50%;border:0;font-size:18px;padding:0;background:" + (k ? "#ffffff22" : "transparent") + ";color:#fff"; if(!k) b.disabled = true;
       b.onclick = async () => { er.textContent = "";
         if(k === "⌫") code = code.slice(0, -1); else if(code.length < 4) code += k;
         dots.textContent = "●".repeat(code.length) + "○".repeat(4 - code.length);
@@ -3850,9 +3871,10 @@ if(window.ROBI_NAME && APP === "haver"){
           (L.length ? "" : '<p style="text-align:center;color:#666;font-size:17px">עדיין אין שיחות שמורות.</p>');
         b.querySelector(".nw").onclick = () => { document.querySelectorAll(".tPanel").forEach(p => p.remove()); faceMode(true); newConv(); };
         L.forEach(c => { const el = document.createElement("div");
-          el.style.cssText = "background:#fff;border-radius:14px;padding:12px;margin-bottom:8px;display:flex;align-items:center;gap:6px;box-shadow:0 1px 2px #0002" + (c.id === curConv ? ";outline:2px solid #008069" : "");
-          el.innerHTML = '<div class="o" style="flex:1;cursor:pointer;min-width:0"><div class="tt" style="font-size:18px;font-weight:bold;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div><div class="dd" style="font-size:13px;color:#777"></div></div>' +
-            '<button class="pn" style="font-size:20px;border:0;background:none">' + (c.pin ? "📌" : "📍") + '</button><button class="rn" style="font-size:20px;border:0;background:none">✏️</button><button class="dl" style="font-size:20px;border:0;background:none">🗑</button>';
+          el.style.cssText = "background:#fff;border-radius:14px;padding:10px 12px;margin-bottom:8px;box-shadow:0 1px 2px #0002" + (c.id === curConv ? ";outline:2px solid #008069" : "");
+          el.innerHTML = '<div class="o" style="cursor:pointer"><div class="tt" style="font-size:18px;font-weight:bold;line-height:1.3;word-break:break-word"></div></div>' +
+            '<div style="display:flex;align-items:center;gap:4px;margin-top:4px"><div class="dd" style="flex:1;font-size:13px;color:#777"></div>' +
+            '<button class="pn" style="font-size:19px;border:0;background:none;padding:2px 6px">' + (c.pin ? "📌" : "📍") + '</button><button class="rn" style="font-size:19px;border:0;background:none;padding:2px 6px">✏️</button><button class="dl" style="font-size:19px;border:0;background:none;padding:2px 6px">🗑</button></div>';
           el.querySelector(".tt").textContent = (c.pin ? "📌 " : "") + (c.title || "שיחה");
           el.querySelector(".dd").textContent = new Date(c.at).toLocaleString("he-IL", {timeZone:"Asia/Jerusalem", day:"numeric", month:"numeric", hour:"2-digit", minute:"2-digit"}) + " · " + c.m.length + " הודעות";
           el.querySelector(".o").onclick = () => { document.querySelectorAll(".tPanel").forEach(p => p.remove()); faceMode(true); openConv(c.id); };
@@ -3942,7 +3964,11 @@ if(window.ROBI_NAME && APP === "haver"){
             (i === keyIdx() ? ' <span style="color:#008069;font-size:14px">(בשימוש עכשיו)</span>' : '') +
             '<div style="font-size:16px">🗣 שיחה: ' + V[0] + ' ' + V[1] + '</div><div style="font-size:16px">🧠 מוח חכם: ' + L[0] + ' ' + L[1] + '</div></div></div>'; }).join("");
         const done = res.filter(Boolean).length + lv.filter(Boolean).length, ok = res.filter(r => r && r.st === "ok").length, okv = lv.filter(r => r && r.st === "ok").length;
-        sum.textContent = done < ks.length * 2 ? "בודק..." : "🗣 שיחה: " + okv + " מתוך " + ks.length + " · 🧠 מוח חכם: " + ok + " מתוך " + ks.length; };
+        if(done < ks.length * 2){ sum.innerHTML = "⏳ בודק..."; return; }
+        const line = (ok2, t) => '<div style="font-size:21px;margin:4px 0">' + (ok2 ? "✅ " : "❌ ") + t + '</div>';
+        sum.innerHTML = line(okv > 0, okv > 0 ? "אפשר לדבר ולכתוב" : "שיחה – לא זמין כרגע, נסה שוב בעוד שעה") +
+          line(ok > 0, ok > 0 ? "אפשר וידאו חכם, צילומים, חיפוש ומחקר" : "וידאו חכם / צילומים / מחקר – לא זמין כרגע, נסה בעוד שעה") +
+          '<div style="font-size:14px;color:#777;font-weight:normal">הפרטים לכל מפתח – למטה</div>'; };
       const run = async () => { await discoverModels(true); const res = []; draw(res);
         localStorage.setItem("keysLast", "");
         lv.length = 0;
