@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 134</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 135</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -1083,6 +1083,7 @@ function liveConnect(greeting){
       gotSetup = true; liveReady = true; responding = false; playUntil = 0; try{ if(playCtx && playCtx.state !== "running") playCtx.resume(); if(audioCtx && audioCtx.state !== "running") audioCtx.resume(); }catch(e){} liveOpenedAt = Date.now(); liveEverWorked = true; liveRetries = 0; status("🎧 מקשיב... (Live)");
       if(pendingTyped){ const t = pendingTyped; pendingTyped = ""; setTimeout(() => liveSendText(t), 300); return; }
       if(liveGreeting === "__silent__") return;
+      if(window.ROBI_NAME && !liveGreeting) return;   // Tomi / Eliezer: stay quiet until the person writes or speaks
       liveSendText("[הודעת מערכת – לא מהאדם] " + (liveGreeting ||
         (current ? "פתח בברכה חמה וקצרה של משפט אחד ל" + current.name + " ושאלה אחת קצרה, וחכה לתשובה." : "פתח ב'היי!' קצר ושאלה קצרה אחת, וחכה לתשובה. אל תציג נאום.")));
       return;
@@ -3084,6 +3085,8 @@ ${nowInfo()}
 - הקשר: "הראשון שאמרת", "המספר הזה", "פישמן" – מתייחס למה שאמרת קודם בשיחה הזאת. אל תתחיל חיפוש חדש על אנשים מפורסמים בשם הזה.
 - חיפוש באינטרנט: כל בקשה לטלפון, אתר, כתובת, שעות, מחירים, המלצות על עסקים או מידע עדכני = קרא מיד ל-web_search. אל תשלח אותו לחפש בגוגל בעצמו.
 - מספרי טלפון, כתובות וקישורים שמצאת בחיפוש – תמיד כתוב אותם במלואם. לעולם אל תגיד "אני לא יכול לכתוב מספרים" ואל תשלח את האדם לחפש באתר בעצמו.
+- פתיחה: לעולם אל תפתח שיחה בעצמך ואל תכתוב כלום לפני שהאדם פנה אליך. בתשובה הראשונה שלך בשיחה פתח בקצרה ב"היי ${NAME() || ""}!" ומיד ענה לעניין.
+- שפה: רק עברית. אף מילה בשום שפה אחרת (לא פולנית, לא רוסית, לא אנגלית) – חוץ משמות של מוצרים.
 - חוק ברזל: לעולם אל תבטיח לעשות משהו "אחר כך", "ברקע" או "אשלח לך כשאמצא" – אין לך אפשרות כזאת. מה שלא עשית עכשיו בעזרת כלי – לא יקרה. עשה מיד או אמור בכנות שאינך יכול.
 - קבוצות וואטסאפ: אין לך גישה לרשימת הקבוצות. אם מבקשים קישור או לפתוח קבוצה שלא נשמרה – הסבר בקצרה: "בוואטסאפ: נכנסים לקבוצה ← לוחצים על השם שלה ← הזמנה באמצעות קישור ← העתקה, ושולחים לי את הקישור עם שם הקבוצה – ואשמור אותה". קבוצות שמורות: ${Object.keys(J("waGroups", {})).join(", ") || "אין עדיין"}.
 - שיתוף: "תשתף את המצגת X לשיר בוואטסאפ" / "...בקבוצה Y" = share_file. כשהאדם שולח קישור chat.whatsapp.com ואומר שזו קבוצה מסוימת = save_group.
@@ -3807,9 +3810,9 @@ if(window.ROBI_NAME && APP === "haver"){
       if(!c.title && cls === "me" && x.length > 2) c.title = x.slice(0, 32);
       OCs(z.slice(-150));
       // a smart name by topic (after a few messages, and again later), unless the person renamed it
-      if(!c.manual && (c.m.length === 4 || c.m.length === 12)){ const cid = c.id, txt = c.m.map(q => (q.c === "me" ? "אני: " : "") + q.x).join("\n").slice(0, 2500);
+      if(!c.manual && ((!c.auto && c.m.length >= 3 && c.m.length % 3 === 0) || c.m.length === 12)){ const cid = c.id, txt = c.m.map(q => (q.c === "me" ? "אני: " : "") + q.x).join("\n").slice(0, 2500);
         geminiSmart("תן כותרת קצרה לשיחה לפי הנושא שלה: 2–5 מילים בעברית, בלי מרכאות ובלי נקודה. רק הכותרת.", [{role:"user", parts:[{text: txt}]}])
-          .then(t => { t = String(t || "").replace(/["״'.]/g, "").split("\n")[0].trim().slice(0, 40); if(!t) return; const zz = OC(), cc = zz.find(q => q.id === cid); if(cc && !cc.manual){ cc.title = t; OCs(zz); } }).catch(() => {}); }
+          .then(t => { t = String(t || "").replace(/["״'.]/g, "").split("\n")[0].trim().slice(0, 40); if(!t) return; const zz = OC(), cc = zz.find(q => q.id === cid); if(cc && !cc.manual){ cc.title = t; cc.auto = true; OCs(zz); } }).catch(() => {}); }
     }catch(e){}
   };
   function clearScreen(){
@@ -3829,6 +3832,15 @@ if(window.ROBI_NAME && APP === "haver"){
     toast("💬 שיחה חדשה"); }
   window.ozClearChat = () => { if(!confirm("לנקות את כל ההודעות מהשיחה הזאת?")) return; const z = OC(); const c = z.find(x => x.id === curConv); if(c){ c.m = []; OCs(z); } clearScreen(); };
   window.ozDeleteChat = () => { if(!confirm("למחוק את השיחה הזאת לגמרי?")) return; OCs(OC().filter(x => x.id !== curConv)); newConv(); };
+  async function nameOld(redraw){
+    const z = OC().filter(c => !c.manual && !c.auto && c.m.length >= 2).slice(-6);
+    for(const c of z){
+      try{ const txt = c.m.map(q => (q.c === "me" ? "אני: " : "") + q.x).join("\n").slice(0, 2500);
+        let t = await geminiSmart("תן כותרת קצרה לשיחה לפי הנושא שלה: 2–5 מילים בעברית, בלי מרכאות ובלי נקודה. רק הכותרת.", [{role:"user", parts:[{text: txt}]}]);
+        t = String(t || "").replace(/["״'.]/g, "").split("\n")[0].trim().slice(0, 40);
+        if(t){ const zz = OC(), cc = zz.find(q => q.id === c.id); if(cc && !cc.manual){ cc.title = t; cc.auto = true; OCs(zz); redraw && redraw(); } }
+      }catch(e){ break; } }
+  }
   function convsPanel(){
     P("💬 השיחות שלי", b => {
       b.style.cssText = "flex:1;overflow:auto;padding:12px;background:#efeae2";
@@ -3849,7 +3861,7 @@ if(window.ROBI_NAME && APP === "haver"){
           el.querySelector(".dl").onclick = () => { if(!confirm("למחוק את השיחה \"" + (c.title || "") + "\"?")) return; OCs(OC().filter(q => q.id !== c.id)); if(c.id === curConv) newConv(); draw(); };
           b.appendChild(el); });
       };
-      draw();
+      draw(); nameOld(() => { if(document.body.contains(b)) draw(); });
     });
   }
   window.convsPanel = convsPanel;
