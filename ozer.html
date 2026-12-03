@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 131</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 132</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -686,6 +686,25 @@ function nowInfo(){
 // a smarter (slower) brain for photos, files and recordings: thinks before answering
 // newest first; Google retires old models for new keys, so we keep several
 const SMART_MODELS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-flash-latest", "gemini-3.1-pro-preview", "gemini-2.5-flash"];
+// ask Google which brains really exist for these keys (names change often) – then use those, newest first, with "lite" brains as a backup
+async function discoverModels(force){
+  try{
+    const c = JSON.parse(localStorage.getItem("modelList") || "null");
+    if(!force && c && Date.now() - c.at < 86400000 && c.m.length){ SMART_MODELS.splice(0, SMART_MODELS.length, ...c.m); return; }
+    const ks = (typeof getKeys === "function" ? getKeys() : []); if(!ks.length) return;
+    for(const k of ks.slice(0, 3)){
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=" + encodeURIComponent(k)); const d = await r.json(); if(!d.models) continue;
+      const ok = d.models.filter(m => (m.supportedGenerationMethods || []).includes("generateContent")).map(m => m.name.replace(/^models\//, ""))
+        .filter(n => /^gemini/.test(n) && /flash|pro/.test(n) && !/tts|image|live|audio|embed|thinking-exp|native|computer|robotics/.test(n));
+      const ver = n => parseFloat((n.match(/gemini-(\d+(\.\d+)?)/) || [0, 0])[1]) || (/latest/.test(n) ? 99 : 0);
+      const rank = n => (/lite/.test(n) ? 2 : /pro/.test(n) ? 1 : 0);
+      ok.sort((a, b) => rank(a) - rank(b) || ver(b) - ver(a) || (/preview|exp/.test(a) ? 1 : 0) - (/preview|exp/.test(b) ? 1 : 0));
+      const pick = ok.filter(n => !/pro/.test(n)).slice(0, 8);
+      if(pick.length){ SMART_MODELS.splice(0, SMART_MODELS.length, ...pick); localStorage.setItem("modelList", JSON.stringify({at: Date.now(), m: pick})); tech && tech("מוחות זמינים: " + pick.join(", ")); return; }
+    }
+  }catch(e){}
+}
+setTimeout(() => discoverModels(false), 2500);
 const noThink = {}, busyUntil = {};   // a brain that was "busy" is skipped for 10 minutes
 async function geminiSmart(system, contents){
   // Strongest brain first. "Busy" (503) is about the brain, not the key – so we move straight to the next brain
@@ -2868,7 +2887,7 @@ if(window.ROBI_NAME && APP === "haver"){
           "אם יש בתמונה תרגילים או שאלות: לכל אחד, לפי הסדר, שורה אחת בלבד בדיוק בצורה הזו: 'בתרגיל [המספר או האות כפי שכתוב] התשובה היא [...]'. בלי להקריא את השאלה, בלי הסבר, בלי 'כי', בלי שלבי פתרון, בלי הצעות ובלי שאלות. פתור בזהירות ובדוק את עצמך בשקט לפני שאתה עונה. בשאלה אמריקאית: 'בשאלה [מספר] התשובה היא [האות] – [התשובה]'. " +
           "אם אין תרגילים – תאר במשפט אחד מה רואים. אם התמונה מטושטשת או לא קריאה – אמור רק 'לא רואה ברור, תקרב או תדליק אור'.");
         const ks = getKeys(); let out = "", err = "";
-        for(const m of SMART_MODELS.slice(0, 5)){ for(let j = 0; j < ks.length && !out; j++){
+        for(const m of SMART_MODELS.slice(0, 8)){ for(let j = 0; j < ks.length && !out; j++){
           const key = ks[(keyIdx() + j) % ks.length];
           try{ const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", {method:"POST", headers:{"content-type":"application/json", "x-goog-api-key": key},
               body: JSON.stringify({systemInstruction:{parts:[{text: sys}]}, contents:[{role:"user", parts:[{inlineData:{mimeType:"image/jpeg", data: img}}, {text: kind === "check" ? "בדוק את מה שכתבתי." : kind === "ask" ? "השאלה שלי על מה שרואים: " + question + "\nענה בדיוק על השאלה הזו (ספירה – מספר מדויק; רעיונות – 2–3 שמתאימים למה שרואים; תרגיל – פתור בזהירות)." : "מה יש כאן? פתור."}]}],
@@ -2877,7 +2896,12 @@ if(window.ROBI_NAME && APP === "haver"){
             out = ((d.candidates && d.candidates[0].content && d.candidates[0].content.parts) || []).filter(x => !x.thought).map(x => x.text || "").join("").trim();
           }catch(e){ err = e.message; } }
           if(out) break; }
-        if(!out){ const em = "😕 לא הצלחתי לקרוא את התמונה (" + (/quota|exhaust|429/i.test(err) ? "המכסה של המוח החכם נגמרה להיום" : (err || "שגיאה")) + ")"; cap.textContent = em; addLog("bot", em); tech("smartLook: " + err); return em; }
+        if(!out){ tech("smartLook: " + err);
+          cap.textContent = "המוח החכם עמוס – עונה עם מוח הדיבור (פחות מדויק)";
+          if(kind === "ask") return "המוח החכם עמוס כרגע. הסתכל בעצמך בתמונה העדכנית וענה בזהירות לשאלה: " + question + ". בתרגיל – רק 'בתרגיל X התשובה היא ...', בלי הסבר.";
+          if(talking && liveReady) say(kind === "check" ? "הסתכל בתמונה העדכנית. קרא את מה שהאדם כתב בכתב יד ואמור רק '✅ נכון' או '❌ לא נכון, התשובה היא ...'." :
+            "הסתכל בתמונה העדכנית. אם יש תרגילים – לכל אחד רק: 'בתרגיל X התשובה היא ...', בלי להקריא את השאלה ובלי הסבר. פתור בזהירות. אם לא רואים ברור – אמור 'תקרב'. אם אין תרגילים – תאר במשפט אחד.");
+          return ""; }
         out = cleanMd(out);
         const sig = out.replace(/\s+/g, " ").slice(0, 90);
         if(kind === "auto" && sig === lastSeen){ cap.textContent = out; return out; }   // same page – stay quiet
@@ -3796,8 +3820,8 @@ if(window.ROBI_NAME && APP === "haver"){
   // ---------- 🔑 keys status ----------
   async function testKey(k){
     let busy = false, quota = false;
-    for(const m of SMART_MODELS.slice(0, 4)){
-      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 7000);
+    for(const m of SMART_MODELS.slice(0, 8)){
+      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 15000);
       try{
         const cfg = /gemini-3/.test(m) ? {maxOutputTokens:5, thinkingConfig:{thinkingLevel:"low"}} : {maxOutputTokens:5, thinkingConfig:{thinkingBudget:0}};
         const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent?key=" + encodeURIComponent(k),
@@ -3808,6 +3832,7 @@ if(window.ROBI_NAME && APP === "haver"){
         if(r.status === 400 && /API key not valid|API_KEY_INVALID/i.test(t)) return {st:"bad"};
         if(r.status === 403) return {st:"bad"};
         if(r.status === 429) quota = true; else if(r.status === 503 || r.status === 500) busy = true;
+        else if(r.status === 404) continue;
       }catch(e){ clearTimeout(tm); if(e.name === "AbortError"){ busy = true; continue; } return {st:"net"}; }
     }
     return {st: busy ? "busy" : quota ? "quota" : "none"};
@@ -3842,7 +3867,7 @@ if(window.ROBI_NAME && APP === "haver"){
             '<div style="font-size:16px">🗣 שיחה: ' + V[0] + ' ' + V[1] + '</div><div style="font-size:16px">🧠 מוח חכם: ' + L[0] + ' ' + L[1] + '</div></div></div>'; }).join("");
         const done = res.filter(Boolean).length + lv.filter(Boolean).length, ok = res.filter(r => r && r.st === "ok").length, okv = lv.filter(r => r && r.st === "ok").length;
         sum.textContent = done < ks.length * 2 ? "בודק..." : "🗣 שיחה: " + okv + " מתוך " + ks.length + " · 🧠 מוח חכם: " + ok + " מתוך " + ks.length; };
-      const run = async () => { const res = []; draw(res);
+      const run = async () => { await discoverModels(true); const res = []; draw(res);
         localStorage.setItem("keysLast", "");
         lv.length = 0;
         await Promise.all(ks.map(async (k, i) => { res[i] = await testKey(k); draw(res); lv[i] = await testLive(k); draw(res); }));
