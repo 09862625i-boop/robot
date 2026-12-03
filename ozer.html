@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 125</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 126</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -2831,7 +2831,7 @@ if(window.ROBI_NAME && APP === "haver"){
     body.innerHTML = '<video playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>' +
       '<div class="vcap" style="position:absolute;left:0;right:0;bottom:72px;max-height:38%;overflow:auto;background:#000a;color:#fff;font-size:18px;line-height:1.45;padding:10px 12px;white-space:pre-wrap;display:none"></div>' +
       '<div style="position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:12px;padding:10px;background:linear-gradient(transparent,#000c)">' +
-      '<button class="tBtn vflip">🔄 החלף מצלמה</button><button class="tBtn vnow">👁 מה רואים עכשיו?</button></div>';
+      '<button class="tBtn vflip">🔄</button><button class="tBtn vnow">👁 מה רואים?</button><button class="tBtn vchk">✔️ בדוק מה כתבתי</button></div>';
     const vid = body.querySelector("video"), cap = body.querySelector(".vcap");
     async function cam(){
       try{ stream && stream.getTracks().forEach(t => t.stop()); }catch(e){}
@@ -2842,6 +2842,7 @@ if(window.ROBI_NAME && APP === "haver"){
     }
     body.querySelector(".vflip").onclick = () => { facing = facing === "environment" ? "user" : "environment"; cam(); };
     body.querySelector(".vnow").onclick = () => ask(true);
+    body.querySelector(".vchk").onclick = () => { if(talking && liveReady) say("האדם כתב עכשיו תשובה ורוצה לדעת אם היא נכונה. הסתכל בתמונה העדכנית, קרא את מה שכתב בכתב יד, ואמור מיד: '✅ נכון' או '❌ לא מדויק – ...' עם הסבר של משפט אחד ומה התשובה הנכונה. אם לא רואים ברור – אמור 'תקרב קצת את הטלפון'."); };
     await cam();
     window.videoOn = true;
     const c = document.createElement("canvas"), g = document.createElement("canvas"); g.width = 32; g.height = 24;
@@ -2850,23 +2851,27 @@ if(window.ROBI_NAME && APP === "haver"){
       if(!talking || !liveReady) return;
       if(!force && (responding || livePlaying())) return;
       lastAsk = Date.now();
-      say("מצב וידאו אונליין. הסתכל בתמונה העדכנית מהמצלמה. כללים: דבר רק עברית. תאר בקצרה מה רואים (משפט אחד). " +
+      say("מצב וידאו אונליין – אתה רואה בזמן אמת דרך המצלמה של האדם. כללים לכל המשך הוידאו: דבר רק עברית, מהר וקצר, בלי הקדמות, בלי מילות עידוד ובלי שאלות חזרה. " +
+        "1) אם רואים דף, ספר, לוח או מסך עם תרגיל או שאלה: אמור מיד 'אני רואה תרגיל [מספר]: [השאלה בקצרה]. התשובה: [...] – כי [חצי משפט]'. כמה תרגילים – לפי הסדר. " +
+        "2) אם שואלים 'זה נכון?' או 'בדוק מה כתבתי' – קרא את כתב היד ואמור '✅ נכון' או '❌ לא מדויק – ...' והתשובה הנכונה. " +
+        "3) אם זו סביבה (חדר, בית, רחוב, אנשים, חפצים) – תאר במשפט אחד מה רואים. כששואלים 'כמה X יש?' – ספור בעיון ותן מספר מדויק (אם חלק מוסתר – אמור 'לפחות'). כששואלים לרעיון או עצה (איך לשעשע ילדים, מה לבשל, איך לסדר) – תן 2–3 רעיונות קצרים שמתאימים בדיוק למה שרואים. " +
+        "4) אם התמונה מטושטשת או חשוכה – אמור 'תקרב' או 'תדליק אור'. " +
         "אם יש שאלות – לכל שאלה: 'בשאלה א' – שואלים... התשובה: ...'. שורה באנגלית – הקרא אותה לאט, תרגם לעברית, ואם היא שאלה – אמור בעברית מה התשובה ומה לכתוב באנגלית. " +
         "שאלה אמריקאית (בחירה) – אמור רק: 'בשאלה X התשובה היא ג'' (בלי להקריא את כל האפשרויות). בלי מילות עידוד ובלי שאלות חזרה." +
         (force ? "" : " אם זה אותו דבר שכבר תיארת – אל תחזור, אמור רק 'אותו דבר'."));
     }
     vState = setInterval(() => {
       if(!vid.videoWidth || !ws || ws.readyState !== 1) return;
-      const W = 640, H = Math.round(W * vid.videoHeight / vid.videoWidth); c.width = W; c.height = H;
+      const W = 960, H = Math.round(W * vid.videoHeight / vid.videoWidth); c.width = W; c.height = H;
       c.getContext("2d").drawImage(vid, 0, 0, W, H);
-      try{ ws.send(JSON.stringify({realtimeInput:{video:{data: c.toDataURL("image/jpeg", 0.6).split(",")[1], mimeType:"image/jpeg"}}})); }catch(e){}
+      try{ ws.send(JSON.stringify({realtimeInput:{video:{data: c.toDataURL("image/jpeg", 0.72).split(",")[1], mimeType:"image/jpeg"}}})); }catch(e){}
       // did the picture change? ask again only when it changed and then stayed still for a moment
       const x = g.getContext("2d"); x.drawImage(vid, 0, 0, 32, 24); const d = x.getImageData(0, 0, 32, 24).data;
       let diff = 0; if(prev){ for(let i = 0; i < d.length; i += 4) diff += Math.abs(d[i] - prev[i]); diff /= 768; } prev = d;
-      if(diff > 14) { moved = true; still = 0; } else if(moved && ++still >= 2){ moved = false; still = 0; if(Date.now() - lastAsk > 4000) ask(false); }
+      if(diff > 14) { moved = true; still = 0; } else if(moved && ++still >= 3){ moved = false; still = 0; if(Date.now() - lastAsk > 4000) ask(false); }
       if(outText){ cap.style.display = "block"; cap.textContent = cleanMd(outText).slice(-600); cap.scrollTop = cap.scrollHeight; }
-    }, 1000);
-    setTimeout(() => ask(true), 1800);
+    }, 500);
+    setTimeout(() => ask(true), 1500);
     function stop(){
       clearInterval(vState); vState = null; window.videoOn = false;
       try{ stream && stream.getTracks().forEach(t => t.stop()); }catch(e){}
