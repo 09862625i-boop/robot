@@ -115,7 +115,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 139</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 140</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -701,13 +701,17 @@ async function discoverModels(force){
       const ver = n => parseFloat((n.match(/gemini-(\d+(\.\d+)?)/) || [0, 0])[1]) || (/latest/.test(n) ? 99 : 0);
       const rank = n => (/lite/.test(n) ? 2 : /pro/.test(n) ? 1 : 0);
       ok.sort((a, b) => rank(a) - rank(b) || ver(b) - ver(a) || (/preview|exp/.test(a) ? 1 : 0) - (/preview|exp/.test(b) ? 1 : 0));
-      const pick = ok.filter(n => !/pro/.test(n)).slice(0, 8);
+      const pick = ok.filter(n => !/pro/.test(n)).slice(0, 12);
       if(pick.length){ SMART_MODELS.splice(0, SMART_MODELS.length, ...pick); localStorage.setItem("modelList", JSON.stringify({at: Date.now(), m: pick})); tech && tech("מוחות זמינים: " + pick.join(", ")); return; }
     }
   }catch(e){}
 }
 setTimeout(() => discoverModels(false), 2500);
 const noThink = {}, busyUntil = {};   // a brain that was "busy" is skipped for 10 minutes
+// a brain whose limit ran out on a key is skipped on that key for an hour (remembered even after closing the app)
+const qGet = () => { try{ return JSON.parse(localStorage.getItem("qSkip") || "{}"); }catch(e){ return {}; } };
+const qSet = (m, ki) => { try{ const q = qGet(); q[m + "|" + ki] = Date.now() + 60 * 60000; Object.keys(q).forEach(k => { if(q[k] < Date.now()) delete q[k]; }); localStorage.setItem("qSkip", JSON.stringify(q)); }catch(e){} };
+const qSkip = (m, ki) => (qGet()[m + "|" + ki] || 0) > Date.now();
 async function geminiSmart(system, contents){
   // Strongest brain first. "Busy" (503) is about the brain, not the key – so we move straight to the next brain
   // instead of trying every key. "Limit" (429) or "not available for this key" – we try the next key.
@@ -715,9 +719,12 @@ async function geminiSmart(system, contents){
   const t0 = Date.now();
   for(const m of SMART_MODELS){
     if((busyUntil[m] || 0) > Date.now()) continue;
-    let modelBusy = false;
+    let modelBusy = false, q429 = 0;
+    if(order.every(ki => qSkip(m, ki))) continue;   // this brain is used up on all keys – go straight to the next one
     for(const ki of order){
       if(modelBusy) break;
+      if(qSkip(m, ki)) continue;
+      if(q429 >= 3){ order.forEach(k2 => qSet(m, k2)); break; }   // 3 keys in a row are out – the others are too, most likely
       let tries = 0;
       while(tries++ < 2){
         try{
@@ -735,6 +742,7 @@ async function geminiSmart(system, contents){
           tech("מודל " + m + " מפתח " + (ki+1) + ": " + (msg || c).toString().slice(0, 60));
           if(c === 400 && /think/i.test(msg) && !noThink[m]){ noThink[m] = true; continue; }
           if(c === 503 || c === 500 || /high demand|overloaded/i.test(msg)){ modelBusy = true; busyUntil[m] = Date.now() + 10 * 60000; break; }   // busy brain – next brain
+          if(c === 429 || /quota|exhaust/i.test(msg)){ q429++; qSet(m, ki); }
           break;                                                                                    // limit / not available – next key
         }catch(e){ break; }
       }
@@ -2204,7 +2212,7 @@ function loadSavedLog(){        // show earlier conversations after the app was 
     let lastDay = "";
     for(const r of all){
       if(r.d !== lastDay){ lastDay = r.d; const h = document.createElement("div"); h.style.cssText = "text-align:center;color:#888;margin:10px 0;font-size:15px"; h.textContent = "— " + r.d + " —"; log.appendChild(h); }
-      addLog(r.c, r.t + "  " + r.x, true);
+      window.__bubbleTime = r.t; try{ addLog(r.c, r.t + "  " + r.x, true); }finally{ window.__bubbleTime = null; }
     }
   }catch(e){}
 }
@@ -2482,7 +2490,7 @@ ${mem}
     if(!typingMode && !/^[📎📱]/.test(text) && !(cls === "me" && /דיבור שלא נקלט/.test(text))){
       const vc = document.getElementById("voiceChat");
       if(vc){ const vb = document.createElement("div"); vb.className = "b" + (cls === "me" ? " me" : ""); vb.textContent = cleanMd(cls === "me" ? text.replace(/^[^:]*:\s*/, "") : text.replace(/^[^:]{1,12}:\s*/, "")); vb.dataset.txt = vb.textContent;
-        const t2 = document.createElement("span"); t2.className = "tm"; t2.textContent = new Date().toLocaleTimeString("he-IL", {timeZone:"Asia/Jerusalem", hour:"2-digit", minute:"2-digit"});
+        const t2 = document.createElement("span"); t2.className = "tm"; t2.textContent = window.__bubbleTime || new Date().toLocaleTimeString("he-IL", {timeZone:"Asia/Jerusalem", hour:"2-digit", minute:"2-digit"});
         vb.appendChild(t2); vc.appendChild(vb); while(vc.children.length > 30) vc.firstChild.remove(); vc.scrollTop = vc.scrollHeight;
         document.getElementById("face").classList.add("vc"); }
     }
@@ -2490,7 +2498,7 @@ ${mem}
     const b = document.createElement("div");
     b.className = "b " + (cls === "me" ? "me" : "bot");
     b.textContent = cleanMd(cls === "me" ? text.replace(/^[^:]*:\s*/, "") : text.replace(/^[^:]{1,12}:\s*/, "")); b.dataset.txt = b.textContent;
-    const tm = document.createElement("span"); tm.className = "tm"; tm.textContent = new Date().toLocaleTimeString("he-IL", {timeZone:"Asia/Jerusalem", hour:"2-digit", minute:"2-digit"});
+    const tm = document.createElement("span"); tm.className = "tm"; tm.textContent = window.__bubbleTime || new Date().toLocaleTimeString("he-IL", {timeZone:"Asia/Jerusalem", hour:"2-digit", minute:"2-digit"});
     b.appendChild(tm);
     cv.appendChild(b); cv.scrollTop = cv.scrollHeight;
     if(cls === "me" && typingMode) showTypingDots();
@@ -3855,7 +3863,7 @@ if(window.ROBI_NAME && APP === "haver"){
   function openConv(id){
     const c = OC().find(x => x.id === id); if(!c) return;
     clearScreen(); curConv = id; window.__ozRender = true;
-    try{ c.m.forEach(m => addLog(m.c, (m.c === "me" ? "אני: " : "") + m.x)); }finally{ window.__ozRender = false; }
+    try{ c.m.forEach(m => { window.__bubbleTime = new Date(m.t).toLocaleTimeString("he-IL", {timeZone:"Asia/Jerusalem", hour:"2-digit", minute:"2-digit"}); addLog(m.c, (m.c === "me" ? "אני: " : "") + m.x); }); }finally{ window.__ozRender = false; window.__bubbleTime = null; }
     const ctx = c.m.slice(-24).map(m => (m.c === "me" ? "האדם: " : "אתה: ") + m.x).join("\n").slice(-5000);
     try{ if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] חזרנו לשיחה קודמת בשם '" + (c.title || "") + "'. זה מה שנאמר בה עד עכשיו:\n" + ctx + "\nאל תגיב על זה בכלל ואל תגיד כלום. רק זכור את זה והמשך משם כשהאדם ידבר."); }catch(e){}
     toast("💬 " + (c.title || "שיחה"));
