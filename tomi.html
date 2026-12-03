@@ -114,7 +114,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 133</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 134</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -463,8 +463,9 @@ function playBySearch(app, query){
 }
 function phoneAction(kind, a){
   if(!window.RobiPhone || !RobiPhone.findContact) return "צריך את אפליקציית רובי החדשה כדי לעשות את זה.";
-  const c = RobiPhone.findContact(a.to || "");
-  if(!c) return "לא מצאתי באנשי הקשר את " + a.to + ". שאל פעם אחת למספר הטלפון, ואז קרא שוב לכלי עם המספר.";
+  const digits = String(a.to || "").replace(/[^\d+]/g, "");
+  const c = digits.replace(/\D/g, "").length >= 7 ? (String(a.to).replace(/[\d+\-\s()]/g, "").trim() || digits) + "|" + digits : RobiPhone.findContact(a.to || "");
+  if(!c) return "לא מצאתי באנשי הקשר את " + a.to + ". אם הזכרת קודם מספר טלפון של '" + a.to + "' – קרא שוב לכלי עם המספר עצמו ב-to. אחרת שאל פעם אחת למספר.";
   const [name, num] = c.split("|");
   const what = kind === "call_contact" ? "להתקשר ל" + name : (kind === "send_sms" ? "לשלוח SMS ל" : "לשלוח בוואטסאפ ל") + name + ": \"" + a.text + "\"";
   // the robot never does it by itself: it waits until the PERSON says "כן" (checked here, not by the AI)
@@ -1051,7 +1052,7 @@ function liveConnect(greeting){
         { name:"set_reminder", description:"קובע תזכורת שתצלצל בטלפון בזמן מסוים, גם אם רובי סגור. השתמש כשאומרים 'תזכיר לי...'. חשב את התאריך והשעה לפי התאריך והשעה של היום שקיבלת.",
           parameters:{ type:"OBJECT", properties:{ when:{ type:"STRING", description:"תאריך ושעה מקומיים בפורמט YYYY-MM-DDTHH:MM (למשל 2026-12-01T17:00)" }, text:{ type:"STRING", description:"על מה להזכיר, בעברית" } }, required:["when","text"] } },
         { name:"call_contact", description:"מתקשר לאיש קשר או למספר. קרא לכלי מיד כשמבקשים – המערכת תשאל את האדם ותבצע רק אחרי שיאשר.",
-          parameters:{ type:"OBJECT", properties:{ to:{ type:"STRING", description:"בדיוק המילים שהאדם אמר (למשל: אשתי, אמא, משה) – המערכת תמצא לבד באנשי הקשר" }, confirmed:{ type:"BOOLEAN", description:"true רק אחרי שהאדם אישר במפורש" } }, required:["to","confirmed"] } },
+          parameters:{ type:"OBJECT", properties:{ to:{ type:"STRING", description:"בדיוק המילים שהאדם אמר (למשל: אשתי, אמא, משה) – המערכת תמצא לבד באנשי הקשר. אם מדובר במספר שהוזכר בשיחה (\"המספר הראשון שאמרת\") – כתוב כאן את המספר עצמו" }, confirmed:{ type:"BOOLEAN", description:"true רק אחרי שהאדם אישר במפורש" } }, required:["to","confirmed"] } },
         { name:"send_sms", description:"שולח הודעת SMS. קרא לכלי מיד כשמבקשים – המערכת תשאל את האדם ותשלח רק אחרי שיאשר.",
           parameters:{ type:"OBJECT", properties:{ to:{ type:"STRING", description:"בדיוק המילים שהאדם אמר (למשל: אשתי, אמא) – המערכת תמצא לבד באנשי הקשר" }, text:{ type:"STRING" }, confirmed:{ type:"BOOLEAN" } }, required:["to","text"] } },
         { name:"send_whatsapp", description:"פותח וואטסאפ עם הודעה מוכנה לאיש קשר (האדם לוחץ 'שלח' בעצמו). קרא לכלי מיד – המערכת תשאל ותשלח רק אחרי אישור. לעולם אל תגיד 'נשלח' בלי הודעת מערכת שאומרת שנשלח.",
@@ -3079,6 +3080,8 @@ ${nowInfo()}
 - שעות ביומן: הבן לבד לפי ההקשר. "בערב/בלילה" + 10 = 22:00, "בבוקר" + 10 = 10:00, "אחר הצהריים" + 4 = 16:00. בלי הקשר – מספר 1–6 הוא אחה"צ, 7–11 בוקר. שאל שאלה אחת בלבד, ורק אם באמת חסר יום או שעה. ברגע שהאדם ענה – קרא מיד ל-calendar_add. לעולם אל תחזור על מה שהוא אמר ואל תשאל שוב "לאיזה יום ושעה" – המערכת כבר תשאל "כן" בעצמה. אם לא נאמר משך – שעה אחת.
 - ביטול/מחיקה ביומן: "תבטל את הפגישה..." / "תמחק את כל הפגישות מחר" = קרא מיד ל-calendar_delete (המערכת שואלת "כן" לבד).
 - סדר יום: כשהאדם מזכיר בדרך אגב משהו שצריך לטפל בו ("נגמר נייר טואלט", "צריך לשלם ארנונה") = agenda_add. כשהוא מבקש במפורש להוסיף לרשימה = list_add.
+- מחקר עומק ("תעשה מחקר", "תבדוק לעומק", "תאסוף מידע ותשלח לי"): לעולם אל תגיד שאינך יכול. שאל: 'ליצור לך קובץ וורד, או לכתוב את הסיכום כאן?' ואם קובץ – 'לשלוח לך למייל כשיהיה מוכן?'. ואז קרא ל-deep_research.
+- הקשר: "הראשון שאמרת", "המספר הזה", "פישמן" – מתייחס למה שאמרת קודם בשיחה הזאת. אל תתחיל חיפוש חדש על אנשים מפורסמים בשם הזה.
 - חיפוש באינטרנט: כל בקשה לטלפון, אתר, כתובת, שעות, מחירים, המלצות על עסקים או מידע עדכני = קרא מיד ל-web_search. אל תשלח אותו לחפש בגוגל בעצמו.
 - מספרי טלפון, כתובות וקישורים שמצאת בחיפוש – תמיד כתוב אותם במלואם. לעולם אל תגיד "אני לא יכול לכתוב מספרים" ואל תשלח את האדם לחפש באתר בעצמו.
 - חוק ברזל: לעולם אל תבטיח לעשות משהו "אחר כך", "ברקע" או "אשלח לך כשאמצא" – אין לך אפשרות כזאת. מה שלא עשית עכשיו בעזרת כלי – לא יקרה. עשה מיד או אמור בכנות שאינך יכול.
@@ -3116,6 +3119,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     { name:"drive_upload", description:"מעלה לדרייב את הקובץ האחרון שהאדם צירף בשיחה (📎), לתוך תיקייה. folder = שם התיקייה, name = שם חדש לקובץ (לא חובה).", parameters:{ type:"OBJECT", properties:{ folder:{ type:"STRING" }, name:{ type:"STRING" } } } },
     { name:"drive_read", description:"פותח קובץ מהדרייב ועושה עליו את הבקשה (סיכום, הסבר, מה כתוב...). q = מילה מהשם או n = מספר מהרשימה, request = מה לעשות.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, n:{ type:"NUMBER" }, request:{ type:"STRING" } }, required:["request"] } },
     { name:"agenda_add", description:"כשהאדם מזכיר משהו שצריך לטפל בו (נגמר משהו, צריך לשלם, להתקשר למישהו) בלי לבקש במפורש – מוסיף לסדר היום לאישור שלו.", parameters:{ type:"OBJECT", properties:{ task:{ type:"STRING" }, list:{ type:"STRING", description:"קניות או משימות" } }, required:["task"] } },
+    { name:"deep_research", description:"מחקר עומק ברשת שרץ ברקע (ממשיך גם כשסוגרים את אליעזר): כמה חיפושים, איסוף מידע וכתיבת דוח עם מקורות. לפני הקריאה שאל את האדם שתי שאלות, אחת אחרי השנייה: 'ליצור לך מזה קובץ וורד, או לכתוב לך את הסיכום כאן?' ואם קובץ – 'לשלוח לך את הקובץ למייל כשיהיה מוכן?'. topic = כל מה שהאדם ביקש לבדוק, במלואו.", parameters:{ type:"OBJECT", properties:{ topic:{ type:"STRING" }, file:{ type:"BOOLEAN" }, email:{ type:"BOOLEAN" } }, required:["topic"] } },
     { name:"web_search", description:"חיפוש אמיתי באינטרנט עם טלפונים, כתובות וקישורים. השתמש תמיד כשמבקשים פרטים מהעולם: טלפון, אתר, כתובת, שעות פתיחה, מחירים, המלצות על עסקים/אנשי מקצוע, חדשות. התשובה המלאה עם הקישורים נכתבת לבד על המסך.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING", description:"מה לחפש, משפט מלא בעברית, כולל עיר אם רלוונטי" } }, required:["q"] } },
     { name:"share_file", description:"משתף קובץ מהדרייב בוואטסאפ. q = מילה משם הקובץ או n = מספר מהרשימה. to = שם איש הקשר או הקבוצה. group=true אם זו קבוצה. המערכת פותחת את הקובץ לצפייה למי שיש קישור, פותחת את הצ'אט עם ההודעה כתובה, והאדם לוחץ שלח. שואלת 'כן' לבד.", parameters:{ type:"OBJECT", properties:{ q:{ type:"STRING" }, n:{ type:"NUMBER" }, to:{ type:"STRING" }, group:{ type:"BOOLEAN" }, note:{ type:"STRING", description:"משפט קצר לצרף להודעה (לא חובה)" } }, required:["to"] } },
     { name:"save_group", description:"שומר קישור הזמנה של קבוצת וואטסאפ (chat.whatsapp.com/...) בשם, כדי לפתוח אותה ישירות בעתיד.", parameters:{ type:"OBJECT", properties:{ name:{ type:"STRING" }, link:{ type:"STRING" } }, required:["name","link"] } },
@@ -3145,7 +3149,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
         "\n- לפני שיחה, הודעה או אירוע ביומן – חזור בקול על השם והתוכן המדויקים ושאל 'נכון?'." +
         "\n- לעולם אל תבקש ממנו להסתכל על המסך, לקרוא או להקליד." : ""); }; }
   window.OZER_TOOLS.push({ name:"navigate", description:"פותח ווייז ומתחיל ניווט לכתובת או למקום. השתמש כשאומרים 'תנווט ל...', 'קח אותי ל...'. אם הכתובת לא ברורה – שאל קודם.", parameters:{ type:"OBJECT", properties:{ place:{ type:"STRING", description:"הכתובת או המקום, כולל עיר, למשל 'אחוזה 100 רעננה'" } }, required:["place"] } });
-  window.OZER_ASYNC_NAMES = ["agenda_add","web_search","share_file","save_group","drive_find","drive_delete","drive_upload","drive_read","mail_reply","mail_delete","play_number","player_control","play_artist","calendar_delete","send_email","song_list","navigate","calendar_list","calendar_add","mail_search"];
+  window.OZER_ASYNC_NAMES = ["deep_research","agenda_add","web_search","share_file","save_group","drive_find","drive_delete","drive_upload","drive_read","mail_reply","mail_delete","play_number","player_control","play_artist","calendar_delete","send_email","song_list","navigate","calendar_list","calendar_add","mail_search"];
   window.calDoAdd = async a => {
     const tell = m => { try{ if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם] " + m); }catch(e){} };
     try{
@@ -3181,6 +3185,13 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
         if(j.files.length > 1){ window.lastDriveList = j.files; showDriveList(j.files); return "many"; }
         return j.files[0]; };
       const showDriveList = L => addLog("bot", "📁 קבצים בדרייב (" + L.length + "):\n" + L.map((f, i) => (i + 1) + ". " + f.name + (f.folder ? "  (בתיקייה " + f.folder + ")" : "") + " · " + f.date).join("\n"));
+      if(fc.name === "deep_research"){
+        const j = await gas({action:"research_start", topic: a.topic, file: !!a.file, email: !!a.email, keys: getKeys(), models: SMART_MODELS.slice(0, 6)});
+        const jobs = J("ozJobs", []); jobs.push({id: j.id, topic: a.topic, file: !!a.file, email: !!a.email, at: Date.now()}); S("ozJobs", jobs);
+        addLog("bot", "🔬 התחלתי מחקר עומק: " + a.topic + "\nזה לוקח בערך 3–6 דקות, וממשיך גם אם תסגור את אליעזר." + (a.file ? (a.email ? " כשיהיה מוכן – קובץ וורד יישלח למייל שלך ויישמר בדרייב (🔬 מחקרים)." : " הקובץ יישמר בדרייב (🔬 מחקרים).") : " הסיכום יופיע כאן כשיהיה מוכן."));
+        pollJobs();
+        return "המחקר התחיל ברקע. אמור רק משפט אחד: 'התחלתי, זה ייקח כמה דקות, ואודיע לך כשיהיה מוכן'.";
+      }
       if(fc.name === "agenda_add"){ window.ozAddInbox(a.task, a.list, "מהשיחה"); return "נוסף לסדר היום לאישור. אמור רק: 'רשמתי, תאשר בסדר היום'."; }
       if(fc.name === "web_search"){
         addLog("bot", "🔎 מחפש: " + a.q + "...");
@@ -3428,6 +3439,23 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
       S("ozSeen", seen.slice(-300)); INBs(z.slice(-40));
     }catch(e){ tech("סריקת משימות נכשלה: " + e.message); }
   }
+  // 🔬 research jobs: check every 30 seconds while open (and when reopening)
+  async function pollJobs(){
+    const jobs = J("ozJobs", []); if(!jobs.length) return;
+    const left = [];
+    for(const jb of jobs){
+      try{ const st = await gas({action:"research_status", id: jb.id});
+        if(st.status === "done"){
+          addLog("bot", "🔬 המחקר מוכן: " + jb.topic + "\n\n" + (jb.file ? (st.url ? "📄 הקובץ: " + st.url + (jb.email ? "\n📧 נשלח גם למייל שלך." : "") + "\n\nסיכום קצר:\n" + (st.summary || "") : "") : (st.report || st.summary || "")));
+          try{ if(window.RobiPhone && RobiPhone.setNotice) RobiPhone.setNotice(Date.now() + 1500, "🔬 המחקר על " + String(jb.topic).slice(0, 40) + " מוכן", 778000 + (jobs.indexOf(jb) % 100)); }catch(e){}
+        } else if(st.status === "error"){ addLog("bot", "❌ המחקר על " + jb.topic + " נכשל: " + (st.error || "")); }
+        else if(Date.now() - jb.at < 3 * 3600000) left.push(jb);
+      }catch(e){ if(Date.now() - jb.at < 3 * 3600000) left.push(jb); }
+    }
+    S("ozJobs", left);
+    if(left.length) setTimeout(pollJobs, 30000);
+  }
+  setTimeout(pollJobs, 8000);
   window.ozAddInbox = (task, list, src) => { const z = INB(); z.push({id: "i" + Date.now(), task, list: list || "משימות", src: src || "", at: Date.now()}); INBs(z); };
   function whenPicker(item, onDone){
     const o = document.createElement("div");
@@ -3778,6 +3806,10 @@ if(window.ROBI_NAME && APP === "haver"){
       c.m.push({c: cls, x, t: Date.now()}); c.at = Date.now(); if(c.m.length > 400) c.m = c.m.slice(-400);
       if(!c.title && cls === "me" && x.length > 2) c.title = x.slice(0, 32);
       OCs(z.slice(-150));
+      // a smart name by topic (after a few messages, and again later), unless the person renamed it
+      if(!c.manual && (c.m.length === 4 || c.m.length === 12)){ const cid = c.id, txt = c.m.map(q => (q.c === "me" ? "אני: " : "") + q.x).join("\n").slice(0, 2500);
+        geminiSmart("תן כותרת קצרה לשיחה לפי הנושא שלה: 2–5 מילים בעברית, בלי מרכאות ובלי נקודה. רק הכותרת.", [{role:"user", parts:[{text: txt}]}])
+          .then(t => { t = String(t || "").replace(/["״'.]/g, "").split("\n")[0].trim().slice(0, 40); if(!t) return; const zz = OC(), cc = zz.find(q => q.id === cid); if(cc && !cc.manual){ cc.title = t; OCs(zz); } }).catch(() => {}); }
     }catch(e){}
   };
   function clearScreen(){
@@ -3813,7 +3845,7 @@ if(window.ROBI_NAME && APP === "haver"){
           el.querySelector(".dd").textContent = new Date(c.at).toLocaleString("he-IL", {timeZone:"Asia/Jerusalem", day:"numeric", month:"numeric", hour:"2-digit", minute:"2-digit"}) + " · " + c.m.length + " הודעות";
           el.querySelector(".o").onclick = () => { document.querySelectorAll(".tPanel").forEach(p => p.remove()); faceMode(true); openConv(c.id); };
           el.querySelector(".pn").onclick = () => { const z = OC(); z.find(q => q.id === c.id).pin = !c.pin; OCs(z); draw(); };
-          el.querySelector(".rn").onclick = () => { const v = prompt("שם חדש לשיחה:", c.title || ""); if(v === null) return; const z = OC(); z.find(q => q.id === c.id).title = v.trim().slice(0, 40); OCs(z); draw(); };
+          el.querySelector(".rn").onclick = () => { const v = prompt("שם חדש לשיחה:", c.title || ""); if(v === null) return; const z = OC(); const cc = z.find(q => q.id === c.id); cc.title = v.trim().slice(0, 40); cc.manual = true; OCs(z); draw(); };
           el.querySelector(".dl").onclick = () => { if(!confirm("למחוק את השיחה \"" + (c.title || "") + "\"?")) return; OCs(OC().filter(q => q.id !== c.id)); if(c.id === curConv) newConv(); draw(); };
           b.appendChild(el); });
       };
@@ -3821,6 +3853,34 @@ if(window.ROBI_NAME && APP === "haver"){
     });
   }
   window.convsPanel = convsPanel;
+  // 📞 phone numbers in my answers become buttons: call / copy / add to contacts
+  const PH = /(\+972[\s-]?|0)(5\d|[2-489]|7\d)[\s-]?\d{3}[\s-]?\d{4}/g;
+  function phoneMenu(num, ev){
+    document.querySelectorAll(".phMenu").forEach(x => x.remove());
+    const m = document.createElement("div"); m.className = "phMenu";
+    m.style.cssText = "position:fixed;z-index:100900;background:#fff;border-radius:14px;box-shadow:0 4px 16px #0005;overflow:hidden;font-size:18px;min-width:200px";
+    m.style.top = Math.min(ev.clientY + 8, innerHeight - 170) + "px"; m.style.left = Math.max(8, Math.min(ev.clientX - 100, innerWidth - 210)) + "px";
+    [["📞 להתקשר", () => { if(window.RobiPhone && RobiPhone.call) RobiPhone.call(num.replace(/[^\d+]/g, "")); else location.href = "tel:" + num; }],
+     ["📋 להעתיק", () => { try{ navigator.clipboard.writeText(num); }catch(e){} toast("הועתק: " + num); }],
+     ["👤 להוסיף לאנשי קשר", () => { const nm = prompt("שם לאיש הקשר:", ""); if(nm === null) return;
+        if(window.RobiPhone && RobiPhone.addContact) RobiPhone.addContact(nm, num); else { try{ navigator.clipboard.writeText(num); }catch(e){} toast("צריך את האפליקציה החדשה – בינתיים המספר הועתק"); } }]]
+      .forEach(([t, f]) => { const b = document.createElement("div"); b.textContent = t; b.style.cssText = "padding:12px 16px;border-bottom:1px solid #eee";
+        b.onclick = e => { e.stopPropagation(); m.remove(); f(); }; m.appendChild(b); });
+    document.body.appendChild(m); setTimeout(() => document.addEventListener("click", () => m.remove(), {once:true}), 50);
+  }
+  function linkPhones(el){
+    if(!el || el.dataset.ph) return; el.dataset.ph = 1;
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); const nodes = []; while(walk.nextNode()) nodes.push(walk.currentNode);
+    nodes.forEach(n => { const t = n.nodeValue; PH.lastIndex = 0; if(!PH.test(t)) return; PH.lastIndex = 0;
+      const f = document.createDocumentFragment(); let last = 0, m;
+      while((m = PH.exec(t))){ f.appendChild(document.createTextNode(t.slice(last, m.index)));
+        const sp = document.createElement("span"); sp.textContent = m[0] + " 📞"; sp.dir = "ltr";
+        sp.style.cssText = "color:#0b6bcb;text-decoration:underline;cursor:pointer;white-space:nowrap";
+        const num = m[0]; sp.onclick = e => { e.stopPropagation(); phoneMenu(num, e); }; f.appendChild(sp); last = m.index + m[0].length; }
+      f.appendChild(document.createTextNode(t.slice(last))); n.parentNode.replaceChild(f, n); });
+  }
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(x => { if(x.nodeType === 1 && x.classList && x.classList.contains("b")) setTimeout(() => linkPhones(x), 50); })))
+    .observe(document.body, {childList: true, subtree: true});
   // ---------- 🔑 keys status ----------
   async function testKey(k){
     let busy = false, quota = false;
