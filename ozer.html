@@ -115,7 +115,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 143</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 144</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -3589,10 +3589,11 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
   // open the agenda for sure (from the morning notice / the "סדר יום" icon) – other screens may pop up on start
   function openAgendaSure(n){
     setTimeout(() => {
-      try{ const ch = document.getElementById("chooser"); if(ch) ch.remove(); }catch(e){}
+      window.__autoTalked = true;   // don't show the "עוזר אישי / מקום בטוח" opening screen over the agenda
+      try{ ["chooser", "ozStart"].forEach(id => { const x = document.getElementById(id); if(x) x.remove(); }); }catch(e){}
       const open = [...document.querySelectorAll(".tPanel .ttl")].some(x => /סדר יום/.test(x.textContent));
       if(!open){ try{ document.querySelectorAll(".tPanel").forEach(p => p.remove()); }catch(e){} agendaPanel(); }
-      if(n < 4) openAgendaSure(n + 1);
+      if(n < 8) openAgendaSure(n + 1);
     }, n ? 2500 : 600);
   }
   window.openAgendaSure = openAgendaSure;
@@ -4040,7 +4041,7 @@ if(window.ROBI_NAME && APP === "haver"){
 }
 </script>
 <script>
-// ================= אליעזר – גרסה 143: מצגות, כפתורי דוח+ייצוא בשורה אחת =================
+// ================= אליעזר – גרסה 144: מצגות, כפתורי דוח+ייצוא בשורה אחת =================
 if(window.ROBI_KIND === "ozer"){
   // ---------- 🐞 דוח תקלה + 📤 ייצוא צ'אט – one next to the other, under the top rows ----------
   setTimeout(() => { try{
@@ -4055,7 +4056,7 @@ if(window.ROBI_KIND === "ozer"){
   }catch(e){} }, 3500);
 
   // ---------- ☀️ open the agenda when asked from outside (long-press icon shortcut / notifications) ----------
-  setInterval(() => { if(window.__wantAgenda && window.openAgendaSure){ window.__wantAgenda = 0; window.openAgendaSure(0); } }, 700);
+  setInterval(() => { if(window.__wantAgenda) window.__autoTalked = true; if(window.__wantAgenda && window.openAgendaSure){ window.__wantAgenda = 0; window.openAgendaSure(0); } }, 700);
 
   // ---------- 📊 מצגת פאוור פוינט ----------
   const loadPptx = () => window.PptxGenJS ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement("script");
