@@ -115,7 +115,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 147</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 148</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -4041,7 +4041,7 @@ if(window.ROBI_NAME && APP === "haver"){
 }
 </script>
 <script>
-// ================= אליעזר – גרסה 147: מצגות, כפתורי דוח+ייצוא בשורה אחת =================
+// ================= אליעזר – גרסה 148: מצגות, כפתורי דוח+ייצוא בשורה אחת =================
 if(window.ROBI_KIND === "ozer"){
   // ---------- 🐞 דוח תקלה + 📤 ייצוא צ'אט – one next to the other, under the top rows ----------
   setTimeout(() => { try{
@@ -4127,6 +4127,14 @@ if(window.ROBI_KIND === "ozer"){
     if(window.RobiPhone && RobiPhone.openSite){ RobiPhone.openSite(u, n || u.replace(/^https?:\/\//, "").split("/")[0]); return "ok"; }
     alert("צריך להתקין את העדכון החדש של אפליקציית אליעזר."); return "no";
   };
+  // find a site's address from its name only
+  window.findSiteUrl = async function(name){
+    if(typeof webAnswer !== "function") throw new Error("החיפוש לא זמין");
+    const w = await webAnswer("מה הכתובת המדויקת של האתר הרשמי של '" + name + "' בישראל? ענה רק בכתובת האתר עצמה (למשל www.example.co.il), בלי שום מילה נוספת.");
+    const m = String(w.t || "").match(/(?:https?:\/\/)?(?:www\.)?[a-z0-9][a-z0-9.-]*\.(?:co\.il|org\.il|ac\.il|gov\.il|net\.il|muni\.il|k12\.il|com|org|net|il|info|co)(?:\/[^\s)"'<>]*)?/i);
+    if(!m) throw new Error("לא מצאתי את הכתובת");
+    return m[0].replace(/[.,]+$/, "");
+  };
   window.sitesPanel = function(){
     const p = document.createElement("div"); p.className = "tPanel";
     p.innerHTML = '<div class="tTop"><button class="bk">→ חזרה</button><span class="ttl">🌐 האתרים שלי</span></div><div class="tBody" style="padding:12px;overflow:auto;flex:1;font-size:18px"></div>';
@@ -4135,7 +4143,7 @@ if(window.ROBI_KIND === "ozer"){
     const draw = () => { const z = SJ();
       b.innerHTML = '<div style="color:#555;font-size:15px;margin-bottom:8px">כל אתר נפתח בחלון משלו בתוך ' + botName() + ', וזוכר את ההתחברות. אפשר גם להגיד: "תפתח את האתר של..."</div>' +
         '<input class="n" placeholder="שם (למשל: הבנק, קופת חולים)" style="box-sizing:border-box;width:100%;font-size:17px;padding:10px;border-radius:12px;border:2px solid #ccc;margin-bottom:6px">' +
-        '<input class="u" placeholder="כתובת (למשל: www.example.co.il)" dir="ltr" style="box-sizing:border-box;width:100%;font-size:17px;padding:10px;border-radius:12px;border:2px solid #ccc;margin-bottom:6px">' +
+        '<input class="u" placeholder="כתובת – לא חובה, אם לא יודעים אמצא לבד" dir="ltr" style="box-sizing:border-box;width:100%;font-size:17px;padding:10px;border-radius:12px;border:2px solid #ccc;margin-bottom:6px">' +
         '<button class="ad" style="width:100%;padding:12px;font-size:18px;border:0;border-radius:12px;background:#008069;color:#fff;margin-bottom:12px">➕ הוסף אתר</button>';
       z.forEach((x, i) => { const r = document.createElement("div"); r.style.cssText = "display:flex;gap:8px;margin-bottom:8px";
         const o = document.createElement("button"); o.textContent = x.n; o.style.cssText = "flex:1;padding:14px;font-size:19px;border:0;border-radius:14px;background:#fff;box-shadow:0 1px 3px #0003;text-align:right";
@@ -4143,21 +4151,28 @@ if(window.ROBI_KIND === "ozer"){
         const d = document.createElement("button"); d.textContent = "🗑"; d.style.cssText = "border:0;background:#eee;border-radius:12px;padding:0 14px;font-size:18px";
         d.onclick = () => { if(!confirm("למחוק את " + x.n + "?")) return; const q = SJ(); q.splice(i, 1); SS(q); draw(); };
         r.appendChild(o); r.appendChild(d); b.appendChild(r); });
-      b.querySelector(".ad").onclick = () => { const n = b.querySelector(".n").value.trim(), u = b.querySelector(".u").value.trim(); if(!u) return; const q = SJ(); q.push({n: n || u, u}); SS(q); draw(); };
+      b.querySelector(".ad").onclick = async () => { const n = b.querySelector(".n").value.trim(); let u = b.querySelector(".u").value.trim(); if(!u && !n) return;
+        if(!u){ const bt = b.querySelector(".ad"); bt.textContent = "🔎 מחפש את הכתובת של " + n + "..."; bt.disabled = true;
+          try{ u = await window.findSiteUrl(n); }catch(e){ alert("לא הצלחתי למצוא את הכתובת של " + n + ". נסה לכתוב שם מדויק יותר, או לבקש מ-Claude את הכתובת."); draw(); return; }
+          if(!confirm("מצאתי: " + u + "\nזה האתר של " + n + "? להוסיף?")){ draw(); return; } }
+        const q = SJ(); q.push({n: n || u, u}); SS(q); draw(); };
     }; draw();
   };
   const addTool3 = () => {
     if(!window.OZER_TOOLS || !window.OZER_ASYNC){ setTimeout(addTool3, 1000); return; }
     if(window.OZER_TOOLS.some(t => t.name === "open_site")) return;
-    window.OZER_TOOLS.push({ name:"open_site", description:"פותח אתר בחלון בתוך אליעזר (נשאר מחובר). השתמש כשאומרים 'תפתח את האתר של...', 'תכניס אותי לתלפיות / למודל'. name = השם שאמרו; url רק אם ידוע לך בוודאות.",
+    window.OZER_TOOLS.push({ name:"open_site", description:"פותח אתר בחלון בתוך אליעזר (נשאר מחובר). השתמש כשאומרים 'תפתח את האתר של...', 'תכניס אותי לתלפיות / למודל'. name = השם שאמרו. המערכת מוצאת לבד את הכתובת גם אם האתר לא שמור.",
       parameters:{ type:"OBJECT", properties:{ name:{ type:"STRING" }, url:{ type:"STRING" } }, required:["name"] } });
     window.OZER_ASYNC_NAMES.push("open_site");
     const old = window.OZER_ASYNC;
     window.OZER_ASYNC = async fc => { if(fc.name !== "open_site") return old(fc);
       const a = fc.args || {}, nm = String(a.name || ""), z = SJ();
       const hit = z.find(x => x.n.includes(nm) || nm.includes(x.n.replace(/^\S+\s/, "")) || (/תלפיות|מודל|מכללה/.test(nm) && /talpiot/.test(x.u)));
-      const u = hit ? hit.u : a.url; if(!u) return "האתר '" + nm + "' לא שמור אצלי. אמור לאדם להוסיף אותו בתפריט ← 🌐 האתרים שלי.";
-      window.openSiteIn(u, hit ? hit.n : nm); return "נפתח. אמור רק 'פותח'."; };
+      let u = hit ? hit.u : "";
+      if(!u){ try{ u = await window.findSiteUrl(nm); }catch(e){ u = a.url || ""; } }
+      if(!u) return "לא מצאתי את הכתובת של האתר '" + nm + "'. אמור את זה בקצרה ובקש שם מדויק יותר.";
+      if(!hit){ const q = SJ(); q.push({n: nm, u}); SS(q); addLog("bot", "🌐 נוסף לאתרים שלי: " + nm + " – " + u); }
+      window.openSiteIn(u, hit ? hit.n : nm); return "נפתח האתר " + u + (hit ? "" : " ונשמר באתרים שלו") + ". אמור רק 'פותח את " + nm + "'."; };
   };
   addTool3();
 
