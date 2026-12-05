@@ -115,7 +115,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 145</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 146</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -3847,13 +3847,13 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     let m = document.getElementById("chatMenu"); if(m){ m.remove(); return; }
     m = document.createElement("div"); m.id = "chatMenu"; m.style.maxHeight = "80vh"; m.style.overflow = "auto";
     const items = [["menu","☰ תפריט"],["brief","📅 סדר יום"],["notes","📇 פתקים"],["lists","🧾 רשימות"],["drive","🚗 מצב נהיגה"],["photo","📸 צילום"],
-      ["convs","💬 השיחות שלי"],["regesh","🕊 מקום בטוח"],["clr","🧹 ניקוי צ'אט"],["del","🗑 מחיקת צ'אט"],["keys","🔑 מצב המפתחות"],["backup","📦 גיבוי ושחזור"],["dict","📖 מילון מילים"],["sel","☑️ בחירת הודעות"],["stars","⭐ שמורים"],["exp","📤 ייצוא צ'אט"]];
+      ["convs","💬 השיחות שלי"],["regesh","🕊 מקום בטוח"],["clr","🧹 ניקוי צ'אט"],["del","🗑 מחיקת צ'אט"],["keys","🔑 מצב המפתחות"],["backup","📦 גיבוי ושחזור"],["dict","📖 מילון מילים"],["talpiot","🎓 תלפיות – אזור אישי"],["sel","☑️ בחירת הודעות"],["stars","⭐ שמורים"],["exp","📤 ייצוא צ'אט"]];
     m.innerHTML = items.map(([a, l]) => '<div data-a="' + a + '">' + l + '</div>').join("");
     m.onclick = e => { e.stopPropagation(); const a = e.target.dataset.a; if(!a) return; m.remove();
       if(a === "menu") faceMode(false); else if(a === "brief") agendaPanel(); else if(a === "notes") notesPanel(); else if(a === "lists") listsPanel();
       else if(a === "drive") driveMode(); else if(a === "photo") openLiveCamera(); else if(a === "sel") startSelect();
       else if(a === "stars") document.querySelector('#chatHead .mn') && window.__starsPanel && window.__starsPanel();
-      else if(a === "exp") exportChat(); else if(a === "keys") window.keysPanel(); else if(a === "backup") backupPanel(); else if(a === "dict") window.dictPanel && window.dictPanel(); else if(a === "regesh") window.openRegesh(); else if(a === "convs") window.convsPanel(); else if(a === "clr") window.ozClearChat(); else if(a === "del") window.ozDeleteChat(); };
+      else if(a === "exp") exportChat(); else if(a === "keys") window.keysPanel(); else if(a === "backup") backupPanel(); else if(a === "dict") window.dictPanel && window.dictPanel(); else if(a === "talpiot") window.openTalpiot(); else if(a === "regesh") window.openRegesh(); else if(a === "convs") window.convsPanel(); else if(a === "clr") window.ozClearChat(); else if(a === "del") window.ozDeleteChat(); };
     document.body.appendChild(m);
     setTimeout(() => document.addEventListener("click", function cl(){ const x = document.getElementById("chatMenu"); if(x) x.remove(); document.removeEventListener("click", cl, true); }, true), 50);
   };
@@ -4041,7 +4041,7 @@ if(window.ROBI_NAME && APP === "haver"){
 }
 </script>
 <script>
-// ================= אליעזר – גרסה 145: מצגות, כפתורי דוח+ייצוא בשורה אחת =================
+// ================= אליעזר – גרסה 146: מצגות, כפתורי דוח+ייצוא בשורה אחת =================
 if(window.ROBI_KIND === "ozer"){
   // ---------- 🐞 דוח תקלה + 📤 ייצוא צ'אט – one next to the other, under the top rows ----------
   setTimeout(() => { try{
@@ -4112,6 +4112,12 @@ if(window.ROBI_KIND === "ozer"){
     window.OZER_ASYNC = async fc => fc.name === "add_word" ? addWord(fc.args || {}) : old(fc);
   };
   addTool2();
+  // ---------- 🎓 תלפיות – the college personal area (Moodle) in its own window ----------
+  window.openTalpiot = function(){
+    const url = "https://moodle4.talpiot.ac.il/login/index.php";
+    if(window.RobiPhone && RobiPhone.openSite){ RobiPhone.openSite(url, "🎓 תלפיות"); return; }
+    alert("צריך להתקין את העדכון החדש של אפליקציית אליעזר כדי לפתוח את תלפיות.");
+  };
   // ---------- 📊 מצגת פאוור פוינט ----------
   const loadPptx = () => window.PptxGenJS ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement("script");
     sc.src = "https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"; sc.onload = ok; sc.onerror = () => no(new Error("לא הצלחתי לטעון את כלי המצגות")); document.head.appendChild(sc); });
