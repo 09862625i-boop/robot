@@ -4323,17 +4323,22 @@ if(window.ROBI_KIND === "ozer"){
 
   // ---------- floating buttons: 📤 right, 🐞 לקלוד left; hide the big menu buttons ----------
   const st = document.createElement("style");
-  st.textContent = `.ozFloat{position:fixed;bottom:86px;z-index:9990;font-size:14px;padding:6px 10px;border:0;border-radius:16px;background:#00806933;color:#035;opacity:.55;box-shadow:0 1px 3px #0002;transition:opacity .2s,background .2s}
+  st.textContent = `.ozFloat{position:fixed;top:150px;z-index:9990;font-size:14px;padding:6px 10px;border:0;border-radius:16px;background:#00806933;color:#035;opacity:.55;box-shadow:0 1px 3px #0002;transition:opacity .2s,background .2s}
     .ozFloat:active{opacity:1;background:#008069;color:#fff}
-    #ozFloatExp{right:8px} #ozFloatCl{left:8px}
+    #ozFloatExp{right:8px} #ozFloatCl{right:132px}
     body.menuOn .ozFloat, body.prep .ozFloat{display:none}
-    #repRow, #who{display:none!important}`;
+    #repRow, #who{display:none!important}
+    #chatHead, #chatHead *, h1{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}`;
   document.head.appendChild(st);
   const mk = (id, txt, f) => { if(document.getElementById(id)) return; const b = document.createElement("button"); b.id = id; b.className = "ozFloat"; b.textContent = txt;
     b.onclick = e => { e.stopPropagation(); f(); }; document.body.appendChild(b); };
   mk("ozFloatExp", "📤 ייצוא צ'אט", () => window.ozExportFull());
   mk("ozFloatCl", "🐞 לקלוד", () => window.ozForClaude());
   const hideBig = () => { document.querySelectorAll("button:not(.ozFloat)").forEach(b => { if(/דוח תקלה|ייצוא צ/.test(b.textContent)) b.style.display = "none"; }); };
+  // both at the top-right, right under the green title bar (away from ☰ and from the typing line)
+  setInterval(() => { try{ const h = document.getElementById("chatHead"); const r = h && h.offsetParent ? h.getBoundingClientRect() : null;
+    const top = (r && r.bottom > 0 ? r.bottom : 60) + 8; const e = document.getElementById("ozFloatExp"), c = document.getElementById("ozFloatCl");
+    if(e){ e.style.top = top + "px"; } if(c){ c.style.top = top + "px"; c.style.right = (e ? e.offsetWidth + 16 : 132) + "px"; } }catch(x){} }, 700);
   hideBig(); setTimeout(hideBig, 4000); setTimeout(hideBig, 9000);
 
   // ---------- 🔒 "האתרים שלי" hidden: long press (3 sec) on the name at the top → code ----------
@@ -4358,10 +4363,13 @@ if(window.ROBI_KIND === "ozer"){
     pinBox("קוד", c => { if(c === pin) window.sitesPanel && window.sitesPanel(); });   // wrong code – nothing happens
   };
   let lpT = null;
-  const down = e => { const t = e.target.closest && e.target.closest("#chatHead .nm, h1"); if(!t) return; clearTimeout(lpT); lpT = setTimeout(() => { lpT = null; askPin(); }, 3000); };
+  const down = e => { const t = e.target.closest && e.target.closest("#chatHead .nm, #chatHead #chImg, h1"); if(!t) return; clearTimeout(lpT); lpT = setTimeout(() => { lpT = null; askPin(); }, 3000); };
   const up = () => { clearTimeout(lpT); lpT = null; };
   document.addEventListener("touchstart", down, {passive:true, capture:true}); document.addEventListener("mousedown", down, true);
-  ["touchend","touchcancel","touchmove","mouseup"].forEach(n => document.addEventListener(n, up, true));
+  // only lifting the finger cancels (Android's copy menu / small finger moves must not stop the count)
+  ["touchend","mouseup"].forEach(n => document.addEventListener(n, up, true));
+  document.addEventListener("contextmenu", e => { if(e.target.closest && e.target.closest("#chatHead, h1")) e.preventDefault(); }, true);
+  document.addEventListener("selectstart", e => { if(e.target.closest && e.target.closest("#chatHead, h1")) e.preventDefault(); }, true);
 }
 </script>
 </body>
