@@ -4341,6 +4341,19 @@ if(window.ROBI_KIND === "ozer"){
     if(e){ e.style.top = top + "px"; } if(c){ c.style.top = top + "px"; c.style.right = (e ? e.offsetWidth + 16 : 132) + "px"; } }catch(x){} }, 700);
   hideBig(); setTimeout(hideBig, 4000); setTimeout(hideBig, 9000);
 
+  // ---------- 🔎 search box at the top of "האתרים שלי" (Google results open inside Eliezer) ----------
+  const _sp = window.sitesPanel;
+  if(_sp && !_sp.__srch){ window.sitesPanel = function(){
+    _sp.apply(this, arguments);
+    const ps = document.querySelectorAll(".tPanel"), p = ps[ps.length - 1]; if(!p) return;
+    const box = document.createElement("div"); box.style.cssText = "display:flex;gap:6px;padding:10px 12px 0;direction:rtl";
+    box.innerHTML = '<input class="q" placeholder="🔎 חפש מילה או שאלה..." style="flex:1;min-width:0;font-size:18px;padding:10px;border-radius:14px;border:2px solid #008069">' +
+      '<button class="go" style="border:0;border-radius:14px;background:#008069;color:#fff;font-size:18px;padding:0 16px">חפש</button>';
+    const q = box.querySelector(".q"), go = () => { const t = q.value.trim(); if(!t) return; window.openSiteIn("https://www.google.com/search?q=" + encodeURIComponent(t), "🔎 " + t.slice(0, 20)); };
+    box.querySelector(".go").onclick = go; q.onkeydown = e => { if(e.key === "Enter") go(); };
+    const top = p.querySelector(".tTop"); top.parentNode.insertBefore(box, top.nextSibling);
+  }; window.sitesPanel.__srch = true; }
+
   // ---------- 🔒 "האתרים שלי" hidden: long press (3 sec) on the name at the top → code ----------
   const pinBox = (title, cb) => {
     const o = document.createElement("div"); o.style.cssText = "position:fixed;inset:0;z-index:99999;background:#0007;display:flex;align-items:center;justify-content:center;direction:rtl";
