@@ -1,0 +1,22 @@
+name: gananet-voice
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
+  push:
+    paths: ["gananet-upload.zip", "gananet/lines.json", "gananet/fix.json", ".github/workflows/gananet.yml"]
+permissions:
+  contents: write
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: "[ -f gananet-upload.zip ] && unzip -o gananet-upload.zip || true"
+      - run: "[ -f tools/tts_gananet.py ] && python3 tools/tts_gananet.py || true"
+        env:
+          GEMINI_KEYS: ${{ secrets.GEMINI_KEYS }}
+      - run: |
+          git config user.name "robi-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gananet tools/tts_gananet.py; git commit -m "gananet voice" || exit 0; git pull --rebase -q; git push
