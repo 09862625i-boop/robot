@@ -115,7 +115,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 152</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 153</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -4417,7 +4417,12 @@ if(window.ROBI_KIND === "ozer"){
     const p = document.createElement("div"); p.className = "tPanel jPanel";
     p.innerHTML = '<div class="tTop"><button class="bk">→ חזרה</button><span class="ttl"></span></div><div class="tBody" style="flex:1;overflow:auto;padding:12px;background:#fdf8ec;font-size:18px"></div>';
     p.querySelector(".ttl").textContent = t; p.onclick = e => e.stopPropagation();
+    p.querySelector(".ttl").style.cssText = "font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1";
+    p.querySelector(".tTop").style.padding = "6px 8px";
     p.querySelector(".bk").onclick = () => { p.remove(); try{ faceMode(true); }catch(e){} };
+    if(!document.getElementById("jCss")){ const st = document.createElement("style"); st.id = "jCss";
+      st.textContent = ".jPanel.jW .tTop,.jPanel.jW .hd,.jPanel.jW .finw{display:none!important}.jPanel.jW .tx{min-height:45vh!important;max-height:70vh!important}";
+      document.head.appendChild(st); }
     document.body.appendChild(p); f(p.querySelector(".tBody"), p); return p;
   }
 
@@ -4456,13 +4461,13 @@ if(window.ROBI_KIND === "ozer"){
     const e0 = get(id); if(!e0) return;
     const p = panel("📔 " + titleOf(e0), (b, pp) => {
       b.style.display = "flex"; b.style.flexDirection = "column"; b.style.padding = "0";
-      b.innerHTML = '<div class="hd" style="padding:10px 12px;background:#fff7e0;font-size:16px;color:#555"></div>' +
+      b.innerHTML = '<div class="hd" style="padding:3px 10px;background:#fff7e0;font-size:13px;color:#555"></div>' +
         '<div class="msgs" style="flex:1;overflow:auto;padding:10px 12px"></div>' +
         '<div style="padding:8px;background:#f0f0f0;display:flex;gap:6px;align-items:flex-end">' +
-        '<textarea class="tx" rows="2" placeholder="כתוב או הכתב (🎤 במקלדת)..." style="flex:1;font-size:18px;padding:10px;border-radius:14px;border:1px solid #ccc;resize:none;max-height:160px"></textarea>' +
+        '<textarea class="tx" rows="3" placeholder="כתוב או הכתב (🎤 במקלדת)..." style="flex:1;font-size:18px;padding:8px;border-radius:14px;border:1px solid #ccc;resize:none;max-height:40vh"></textarea>' +
         '<button class="ph" title="צילום" style="font-size:24px;padding:8px 10px;border:0;border-radius:12px;background:#fff">📷</button>' +
         '<button class="sd" style="font-size:18px;padding:10px 12px;border:0;border-radius:12px;background:#008069;color:#fff">שמור</button></div>' +
-        '<div style="padding:0 8px 8px;background:#f0f0f0"><button class="fin" style="width:100%;padding:12px;font-size:18px;border:0;border-radius:12px;background:#3b5bdb;color:#fff">✔ סיימתי – תן סיכום ותזכורות</button></div>' +
+        '<div class="finw" style="padding:0 8px 6px;background:#f0f0f0"><button class="fin" style="width:100%;padding:7px;font-size:16px;border:0;border-radius:12px;background:#3b5bdb;color:#fff">✔ סיימתי – סיכום ותזכורות</button></div>' +
         '<input type="file" accept="image/*" capture="environment" class="fi" style="display:none">';
       const msgs = b.querySelector(".msgs"), tx = b.querySelector(".tx");
       b.querySelector(".hd").textContent = "📅 " + heb(e0.created) + " · " + greg(e0.created);
@@ -4473,7 +4478,7 @@ if(window.ROBI_KIND === "ozer"){
         if(!e.items.length) bubble("זה הדף של היום. כתוב (או הכתב עם 🎤 במקלדת) מה שחשוב לך, ובסוף לחץ ✔ סיימתי.", false);
         e.items.forEach(it => {
           if(it.img){ const d = bubble('<img style="max-width:100%;border-radius:10px"><div style="font-size:12px;color:#888;margin-top:4px"></div>', true); d.querySelector("img").src = it.img; d.querySelector("div").textContent = tm(it.t); }
-          else if(it.bot) bubble(esc(it.text), false);
+          else if(it.bot){ const d = bubble(esc(it.text) + '<div style="font-size:13px;color:#3b5bdb;margin-top:6px">👆 לחץ לקריאה במסך מלא</div>', false); d.onclick = () => readFull(it.text); }
           else { const d = bubble(esc(it.text) + '<div style="font-size:12px;color:#888;margin-top:4px">' + tm(it.t) + '</div>', true); }
         });
         (e.tasks || []).forEach(k => { const d = bubble("", false);
@@ -4487,7 +4492,9 @@ if(window.ROBI_KIND === "ozer"){
         msgs.scrollTop = msgs.scrollHeight; };
       const addItem = it => { const e = get(id); e.items.push(it); put(e); draw(); };
       b.querySelector(".sd").onclick = () => { const v = tx.value.trim(); if(!v) return; tx.value = ""; tx.style.height = "auto"; addItem({t: Date.now(), text: v}); };
-      tx.oninput = () => { tx.style.height = "auto"; tx.style.height = Math.min(160, tx.scrollHeight) + "px"; };
+      tx.oninput = () => { tx.style.height = "auto"; tx.style.height = Math.min(window.innerHeight * 0.7, tx.scrollHeight) + "px"; };
+      tx.onfocus = () => pp.classList.add("jW");
+      tx.onblur = () => setTimeout(() => { if(document.activeElement !== tx) pp.classList.remove("jW"); }, 250);
       // photo – kept small, so many fit in the phone and in the Drive backup
       b.querySelector(".ph").onclick = () => b.querySelector(".fi").click();
       b.querySelector(".fi").onchange = ev => { const f = ev.target.files[0]; ev.target.value = ""; if(!f) return;
@@ -4502,6 +4509,15 @@ if(window.ROBI_KIND === "ozer"){
     return p;
   }
 
+  // ---------- read a summary on the whole screen ----------
+  function readFull(t){
+    const o = document.createElement("div");
+    o.style.cssText = "position:fixed;inset:0;z-index:100800;background:#fff;display:flex;flex-direction:column;direction:rtl";
+    o.innerHTML = '<button style="padding:12px;font-size:18px;border:0;background:#008069;color:#fff">→ סגור</button><div style="flex:1;overflow:auto;padding:16px;font-size:21px;line-height:1.6;white-space:pre-line"></div>';
+    o.querySelector("div").textContent = t; o.querySelector("button").onclick = () => o.remove(); o.onclick = e => e.stopPropagation();
+    document.body.appendChild(o);
+  }
+
   // ---------- ✔ finished: summary, title, tasks with dates ----------
   async function finish(id, draw){
     const e = get(id); const txt = e.items.filter(x => x.text && !x.bot).map(x => x.text).join("\n");
@@ -4510,7 +4526,7 @@ if(window.ROBI_KIND === "ozer"){
     try{
       const today = ymd(Date.now());
       const ans = await geminiSmart("אתה אליעזר, עוזר אישי. זה דף ביומן אישי שנכתב בתאריך " + ymd(e.created) + " (היום " + today + "). " +
-        "החזר JSON בלבד, בלי שום טקסט נוסף: {\"title\":\"כותרת קצרה של 2–5 מילים לפי הנושאים\",\"summary\":\"סיכום קצר וברור בעברית, עד 4 שורות\"," +
+        "החזר JSON בלבד, בלי שום טקסט נוסף: {\"title\":\"כותרת קצרה של 2–5 מילים לפי הנושאים\",\"summary\":\"סיכום מפורט וברור בעברית, בנקודות (כל נקודה בשורה חדשה עם •), שכולל את כל מה שנכתב\"," +
         "\"tasks\":[{\"task\":\"משפט קצר – דבר מעשי שצריך לעשות\",\"date\":\"YYYY-MM-DD אם נאמר תאריך או יום (חשב לפי תאריך הכתיבה), אחרת ריק\",\"place\":\"מקום אם הוזכר, אחרת ריק\"}]}. " +
         "רק דברים שהאדם עצמו באמת צריך לעשות. אם אין – tasks ריק. אל תמציא.", [{role:"user", parts:[{text: txt.slice(0, 12000)}]}]);
       const j = JSON.parse((ans.match(/\{[\s\S]*\}/) || ["{}"])[0]);
