@@ -115,7 +115,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 140</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 141</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -1551,7 +1551,8 @@ async function sendDailyMail(manual, dayStr){
   }catch(e){ tech("שליחת מייל נכשלה: " + e.message); if(manual) alert("השליחה נכשלה: " + e.message); return false; }
 }
 async function mailCheck(){
-  if(!localStorage.getItem("mailUrl")) return;
+  // the automatic daily summary email is OFF (asked 8.12.2026); the "send now" button still works
+  if(!localStorage.getItem("mailUrl") || localStorage.getItem("dailyMail") !== "on") return;
   const sent = localStorage.getItem("mailSentDay") || "";
   const yesterday = new Date(Date.now() - 86400000).toDateString();
   // missed yesterday (the app was closed at sending time) – send it now

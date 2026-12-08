@@ -115,7 +115,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 158</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 160</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -1564,7 +1564,8 @@ async function sendDailyMail(manual, dayStr){
   }catch(e){ tech("שליחת מייל נכשלה: " + e.message); if(manual) alert("השליחה נכשלה: " + e.message); return false; }
 }
 async function mailCheck(){
-  if(!localStorage.getItem("mailUrl")) return;
+  // the automatic daily summary email is OFF (asked 8.12.2026); the "send now" button still works
+  if(!localStorage.getItem("mailUrl") || localStorage.getItem("dailyMail") !== "on") return;
   const sent = localStorage.getItem("mailSentDay") || "";
   const yesterday = new Date(Date.now() - 86400000).toDateString();
   // missed yesterday (the app was closed at sending time) – send it now
@@ -3804,8 +3805,9 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
       else { fg.textContent = "שכחתי את הקוד"; er.textContent = "קוד האימות לא נכון"; } };
     document.body.appendChild(o);
   }
-  window.openRegesh = () => { try{ if(talking) toggleTalk(); }catch(e){}
+  window.openRegesh = (noPin) => { try{ if(talking) toggleTalk(); }catch(e){}
     const go = () => { rgOpenAt = Date.now(); regeshList(); };
+    if(noPin === true) return go();   // opened through the hidden code – no second code
     if(!localStorage.getItem("mbPin")) pinScreen("set", go);
     else if(Date.now() - rgOpenAt < 60000 && document.querySelector(".tPanel")) go();
     else pinScreen("check", go); };
@@ -4322,9 +4324,10 @@ if(window.ROBI_KIND === "ozer"){
     let head = "";
     try{ head = "מכשיר: " + navigator.userAgent + "\nמסך: " + innerWidth + "x" + innerHeight + "\nהגדרות: מצב " + (localStorage.getItem("engine") || "live") +
       ", הרשאות טלפון: " + (window.RobiPhone ? RobiPhone.perms() : "אפליקציה ישנה") + ", מיקרופון: " + (typeof audioCtx !== "undefined" && audioCtx ? audioCtx.state : "אין") + "\n"; }catch(e){}
+    const tt = techText().split("\n"), techShort = tt.slice(0, 80).join("\n") + (tt.length > 80 ? "\n(...ועוד " + (tt.length - 80) + " אירועים ישנים יותר)" : "");
     const t = "=== דוח לקלוד – " + document.querySelector("h1").textContent + " ===\n" + head +
-      "\n--- אירועים טכניים של השיחה הזאת (החדשים למעלה, נשמרים 48 שעות) ---\n" + techText() +
-      "\n\n--- השיחה המלאה ---\n" + (chatText() || "(השיחה ריקה)");
+      "\n--- השיחה עצמה ---\n" + (chatText() || "(השיחה ריקה)") +
+      "\n\n--- דוח תקלה: אירועים טכניים של השיחה הזאת (החדשים למעלה) ---\n" + techShort + "\n=== סוף הדוח ===";
     share(t, "דוח-לקלוד-" + stamp() + ".txt", "✔ הדוח המלא נשמר כקובץ והועתק – שלח אותו לקלוד");
   };
   window.copyReport = window.ozForClaude; try{ copyReport = window.ozForClaude; }catch(e){}
@@ -4379,10 +4382,10 @@ if(window.ROBI_KIND === "ozer"){
     if(!pin){
       pinBox("בחר קוד של 4 ספרות (תזכור אותו!)", a => { if(!/^\d{4}$/.test(a)){ toast("צריך בדיוק 4 ספרות"); return; }
         pinBox("הקלד שוב את הקוד לאישור", b => { if(b !== a){ toast("הקודים לא זהים, נסה שוב"); return; }
-          try{ localStorage.setItem("ozSitesPin", a); }catch(e){} window.openRegesh && window.openRegesh(); }); });
+          try{ localStorage.setItem("ozSitesPin", a); }catch(e){} window.openRegesh && window.openRegesh(true); }); });
       return;
     }
-    pinBox("קוד", c => { if(c === pin) window.openRegesh && window.openRegesh(); });   // wrong code – nothing happens
+    pinBox("קוד", c => { if(c === pin) window.openRegesh && window.openRegesh(true); });   // wrong code – nothing happens
   };
   let lpT = null;
   const down = e => { const t = e.target.closest && e.target.closest("#chatHead .nm, #chatHead #chImg, h1"); if(!t) return; clearTimeout(lpT); lpT = setTimeout(() => { lpT = null; askPin(); }, 3000); };
