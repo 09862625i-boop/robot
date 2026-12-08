@@ -115,7 +115,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 153</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 156</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -701,13 +701,17 @@ async function discoverModels(force){
       const ver = n => parseFloat((n.match(/gemini-(\d+(\.\d+)?)/) || [0, 0])[1]) || (/latest/.test(n) ? 99 : 0);
       const rank = n => (/lite/.test(n) ? 2 : /pro/.test(n) ? 1 : 0);
       ok.sort((a, b) => rank(a) - rank(b) || ver(b) - ver(a) || (/preview|exp/.test(a) ? 1 : 0) - (/preview|exp/.test(b) ? 1 : 0));
-      const pick = ok.filter(n => !/pro/.test(n)).slice(0, 12);
+      const pick = ok.filter(n => !/pro/.test(n) && !isDead(n)).slice(0, 12);
       if(pick.length){ SMART_MODELS.splice(0, SMART_MODELS.length, ...pick); localStorage.setItem("modelList", JSON.stringify({at: Date.now(), m: pick})); tech && tech("מוחות זמינים: " + pick.join(", ")); return; }
     }
   }catch(e){}
 }
 setTimeout(() => discoverModels(false), 2500);
 const noThink = {}, busyUntil = {};   // a brain that was "busy" is skipped for 10 minutes
+// a brain Google has retired ("no longer available") is skipped on all keys for 30 days
+const deadGet = () => { try{ return JSON.parse(localStorage.getItem("deadModels") || "{}"); }catch(e){ return {}; } };
+const isDead = m => (deadGet()[m] || 0) > Date.now();
+const setDead = m => { try{ const d = deadGet(); d[m] = Date.now() + 30 * 86400000; localStorage.setItem("deadModels", JSON.stringify(d)); }catch(e){} };
 // a brain whose limit ran out on a key is skipped on that key for an hour (remembered even after closing the app)
 const qGet = () => { try{ return JSON.parse(localStorage.getItem("qSkip") || "{}"); }catch(e){ return {}; } };
 const qSet = (m, ki) => { try{ const q = qGet(); q[m + "|" + ki] = Date.now() + 60 * 60000; Object.keys(q).forEach(k => { if(q[k] < Date.now()) delete q[k]; }); localStorage.setItem("qSkip", JSON.stringify(q)); }catch(e){} };
@@ -718,7 +722,7 @@ async function geminiSmart(system, contents){
   const ks = getKeys(), order = ks.map((_, j) => (keyIdx() + j) % ks.length);
   const t0 = Date.now();
   for(const m of SMART_MODELS){
-    if((busyUntil[m] || 0) > Date.now()) continue;
+    if((busyUntil[m] || 0) > Date.now() || isDead(m)) continue;
     let modelBusy = false, q429 = 0;
     if(order.every(ki => qSkip(m, ki))) continue;   // this brain is used up on all keys – go straight to the next one
     for(const ki of order){
@@ -742,6 +746,7 @@ async function geminiSmart(system, contents){
           tech("מודל " + m + " מפתח " + (ki+1) + ": " + (msg || c).toString().slice(0, 60));
           if(c === 400 && /think/i.test(msg) && !noThink[m]){ noThink[m] = true; continue; }
           if(c === 503 || c === 500 || /high demand|overloaded/i.test(msg)){ modelBusy = true; busyUntil[m] = Date.now() + 10 * 60000; break; }   // busy brain – next brain
+          if(/no longer available|is not found|not supported for generateContent/i.test(msg)){ setDead(m); modelBusy = true; break; }        // retired brain – never try it again (on any key)
           if(c === 429 || /quota|exhaust/i.test(msg)){ q429++; qSet(m, ki); }
           break;                                                                                    // limit / not available – next key
         }catch(e){ break; }
@@ -3849,7 +3854,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     let m = document.getElementById("chatMenu"); if(m){ m.remove(); return; }
     m = document.createElement("div"); m.id = "chatMenu"; m.style.maxHeight = "80vh"; m.style.overflow = "auto";
     const items = [["menu","☰ תפריט"],["brief","📅 סדר יום"],["drive","🚗 מצב נהיגה"],
-      ["convs","💬 השיחות שלי"],["clr","🧹 ניקוי צ'אט"],["del","🗑 מחיקת צ'אט"],["keys","🔑 מצב המפתחות"],["backup","📦 גיבוי ושחזור"],["dict","📖 מילון מילים"],["gai","🔎 גוגל AI – אזור אישי"]];
+      ["convs","💬 השיחות שלי"],["clr","🧹 ניקוי צ'אט"],["del","🗑 מחיקת צ'אט"],["keys","🔑 מצב המפתחות"],["backup","📦 גיבוי ושחזור"],["dict","📖 מילון מילים"]];
     m.innerHTML = items.map(([a, l]) => '<div data-a="' + a + '">' + l + '</div>').join("");
     m.onclick = e => { e.stopPropagation(); const a = e.target.dataset.a; if(!a) return; m.remove();
       if(a === "menu") faceMode(false); else if(a === "brief") agendaPanel(); else if(a === "notes") notesPanel(); else if(a === "lists") listsPanel();
@@ -4409,6 +4414,13 @@ if(window.ROBI_KIND === "ozer"){
     return e.id;
   }
   const get = id => load().find(x => x.id === id);
+  // the page of any day (opened from the calendar / arrows); created only when something is written in it
+  function dayEntry(d){
+    const z = load(); let e = z.find(x => x.day === d);
+    if(!e){ const t = new Date(d + "T12:00:00"); e = {id: "j" + t.getTime() + Math.floor(Math.random() * 1000), day: d, created: t.getTime(), title: "", pin: false, items: [], summary: "", tasks: []}; z.push(e); save(z); }
+    return e.id;
+  }
+  const shiftDay = (d, n) => { const t = new Date(d + "T12:00:00"); t.setDate(t.getDate() + n); return ymd(t); };
   const put = e => { const z = load(), i = z.findIndex(x => x.id === e.id); if(i >= 0) z[i] = e; else z.push(e); return save(z); };
   const titleOf = e => (heb(e.created) + " · " + new Date(e.created).toLocaleDateString("he-IL", {day:"numeric", month:"numeric"})) + (e.title ? " – " + e.title : "");
 
@@ -4433,6 +4445,12 @@ if(window.ROBI_KIND === "ozer"){
         const z = load().slice().sort((a, c) => (c.pin - a.pin) || (c.created - a.created));
         b.innerHTML = '<button class="nw" style="width:100%;padding:14px;font-size:20px;border:0;border-radius:14px;background:#008069;color:#fff;margin-bottom:12px">✍️ היום – ' + esc(heb(Date.now())) + '</button>';
         b.querySelector(".nw").onclick = () => entryPanel(todayEntry());
+        const tools = document.createElement("div"); tools.style.cssText = "display:flex;gap:6px;margin-bottom:12px";
+        tools.innerHTML = '<button class="cal" style="flex:1;padding:12px;font-size:18px;border:0;border-radius:14px;background:#b8860b;color:#fff">📅 לוח שנה</button>' +
+          '<button class="srch" style="flex:1;padding:12px;font-size:18px;border:0;border-radius:14px;background:#3b5bdb;color:#fff">🔎 שאל את היומן</button>';
+        tools.querySelector(".cal").onclick = () => calendarPanel();
+        tools.querySelector(".srch").onclick = () => searchPanel();
+        b.appendChild(tools);
         if(!z.length){ b.insertAdjacentHTML("beforeend", '<p>עוד אין דפים. לחץ על הכפתור הירוק כדי לכתוב את הדף של היום.</p>'); return; }
         z.forEach(e => {
           const r = document.createElement("div");
@@ -4470,16 +4488,25 @@ if(window.ROBI_KIND === "ozer"){
         '<div class="finw" style="padding:0 8px 6px;background:#f0f0f0"><button class="fin" style="width:100%;padding:7px;font-size:16px;border:0;border-radius:12px;background:#3b5bdb;color:#fff">✔ סיימתי – סיכום ותזכורות</button></div>' +
         '<input type="file" accept="image/*" capture="environment" class="fi" style="display:none">';
       const msgs = b.querySelector(".msgs"), tx = b.querySelector(".tx");
-      b.querySelector(".hd").textContent = "📅 " + heb(e0.created) + " · " + greg(e0.created);
+      const hd = b.querySelector(".hd"); hd.style.cssText += ";display:flex;align-items:center;gap:4px";
+      hd.innerHTML = '<button class="pv" style="font-size:15px;padding:4px 8px;border:0;border-radius:8px;background:#fff">▶ אתמול</button><span class="dd" style="flex:1;text-align:center"></span>' +
+        '<button class="cl" style="font-size:15px;padding:4px 6px;border:0;border-radius:8px;background:#fff">📅</button><button class="sr" style="font-size:15px;padding:4px 6px;border:0;border-radius:8px;background:#fff">🔎</button>' +
+        '<button class="nx" style="font-size:15px;padding:4px 8px;border:0;border-radius:8px;background:#fff">מחר ◀</button>';
+      hd.querySelector(".dd").textContent = heb(e0.created) + " · " + new Date(e0.created).toLocaleDateString("he-IL", {weekday:"short", day:"numeric", month:"numeric"});
+      const go = n => { const nid = dayEntry(shiftDay(get(id).day || ymd(e0.created), n)); dropEmpty(id); entryPanel(nid); };
+      hd.querySelector(".pv").onclick = () => go(-1);
+      hd.querySelector(".nx").onclick = () => go(1);
+      hd.querySelector(".cl").onclick = () => { dropEmpty(id); calendarPanel(ymd(e0.created)); };
+      hd.querySelector(".sr").onclick = () => searchPanel();
       const bubble = (html, me) => { const d = document.createElement("div");
         d.style.cssText = "max-width:88%;margin:6px 0;padding:10px 12px;border-radius:14px;white-space:pre-line;" + (me ? "background:#d9fdd3;margin-left:auto" : "background:#fff;margin-right:auto;border:1px solid #e5e5e5");
         d.innerHTML = html; msgs.appendChild(d); return d; };
       const draw = () => { const e = get(id); msgs.innerHTML = "";
         if(!e.items.length) bubble("זה הדף של היום. כתוב (או הכתב עם 🎤 במקלדת) מה שחשוב לך, ובסוף לחץ ✔ סיימתי.", false);
         e.items.forEach(it => {
-          if(it.img){ const d = bubble('<img style="max-width:100%;border-radius:10px"><div style="font-size:12px;color:#888;margin-top:4px"></div>', true); d.querySelector("img").src = it.img; d.querySelector("div").textContent = tm(it.t); }
+          if(it.img){ const d = bubble('<img style="max-width:100%;border-radius:10px"><div style="font-size:12px;color:#888;margin-top:4px"></div>', true); d.querySelector("img").src = it.img; d.querySelector("div").textContent = tm(it.t) + " · לחץ למחיקה"; d.onclick = () => lineMenu(it.t); }
           else if(it.bot){ const d = bubble(esc(it.text) + '<div style="font-size:13px;color:#3b5bdb;margin-top:6px">👆 לחץ לקריאה במסך מלא</div>', false); d.onclick = () => readFull(it.text); }
-          else { const d = bubble(esc(it.text) + '<div style="font-size:12px;color:#888;margin-top:4px">' + tm(it.t) + '</div>', true); }
+          else { const d = bubble(esc(it.text) + '<div style="font-size:12px;color:#888;margin-top:4px">' + tm(it.t) + ' · לחץ לעריכה/מחיקה</div>', true); d.onclick = () => lineMenu(it.t); }
         });
         (e.tasks || []).forEach(k => { const d = bubble("", false);
           d.innerHTML = '<div>📌 <b></b></div><div class="w" style="font-size:15px;color:#555"></div><button style="margin-top:6px;padding:8px 14px;font-size:16px;border:0;border-radius:20px;background:#25d366;color:#fff"></button>';
@@ -4491,6 +4518,22 @@ if(window.ROBI_KIND === "ozer"){
         });
         msgs.scrollTop = msgs.scrollHeight; };
       const addItem = it => { const e = get(id); e.items.push(it); put(e); draw(); };
+      // tap a line: edit it or delete it
+      const lineMenu = t => {
+        const e = get(id), it = e.items.find(x => x.t === t); if(!it) return;
+        const o = document.createElement("div");
+        o.style.cssText = "position:fixed;inset:0;z-index:100700;background:#0008;display:flex;align-items:flex-end;direction:rtl";
+        o.innerHTML = '<div style="background:#fff;width:100%;border-radius:20px 20px 0 0;padding:14px;display:grid;gap:8px;font-size:18px">' +
+          (it.img ? '' : '<button class="ed" style="padding:14px;font-size:18px;border:0;border-radius:12px;background:#e7f5ef;color:#075e54">✏️ לערוך את השורה</button>') +
+          '<button class="dl" style="padding:14px;font-size:18px;border:0;border-radius:12px;background:#fde2e2;color:#a00">🗑 למחוק את ' + (it.img ? 'התמונה' : 'השורה') + '</button>' +
+          '<button class="no" style="padding:12px;font-size:17px;border:0;border-radius:12px;background:#eee">ביטול</button></div>';
+        o.onclick = ev => { if(ev.target === o) o.remove(); };
+        o.querySelector(".no").onclick = () => o.remove();
+        o.querySelector(".dl").onclick = () => { if(!confirm("בטוח למחוק?")) return; const e2 = get(id); e2.items = e2.items.filter(x => x.t !== t); put(e2); o.remove(); draw(); };
+        const ed = o.querySelector(".ed");
+        if(ed) ed.onclick = () => { o.remove(); tx.value = it.text; tx.focus(); const e2 = get(id); e2.items = e2.items.filter(x => x.t !== t); put(e2); draw(); toast("✏️ תקן ולחץ שמור"); };
+        document.body.appendChild(o);
+      };
       b.querySelector(".sd").onclick = () => { const v = tx.value.trim(); if(!v) return; tx.value = ""; tx.style.height = "auto"; addItem({t: Date.now(), text: v}); };
       tx.oninput = () => { tx.style.height = "auto"; tx.style.height = Math.min(window.innerHeight * 0.7, tx.scrollHeight) + "px"; };
       tx.onfocus = () => pp.classList.add("jW");
@@ -4507,6 +4550,98 @@ if(window.ROBI_KIND === "ozer"){
       draw();
     });
     return p;
+  }
+
+  function dropEmpty(id){ const e = get(id); if(e && !e.items.length && !e.pin && !e.title && e.day !== ymd(Date.now())) save(load().filter(x => x.id !== id)); }
+
+  // ---------- 📅 calendar: months back and forward, a dot on days you wrote ----------
+  function calendarPanel(start){
+    let cur = new Date((start || ymd(Date.now())) + "T12:00:00"); cur.setDate(1);
+    panel("📅 לוח שנה – היומן", b => {
+      const draw = () => {
+        const z = load(), has = {}; z.forEach(e => { if(e.items.length) has[e.day] = (e.pin ? "📌" : "") + (e.title || "•"); });
+        const y = cur.getFullYear(), m = cur.getMonth(), first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
+        const hm = heb(new Date(y, m, 1)).replace(/^\S+\s/, "") + " – " + heb(new Date(y, m, days)).replace(/^\S+\s/, "");
+        let h = '<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px"><button class="pm" style="font-size:22px;padding:6px 12px;border:0;border-radius:10px;background:#fff">▶</button>' +
+          '<div style="flex:1;text-align:center"><b>' + cur.toLocaleDateString("he-IL", {month:"long", year:"numeric"}) + '</b><div style="font-size:13px;color:#666">' + esc(hm) + '</div></div>' +
+          '<button class="nm" style="font-size:22px;padding:6px 12px;border:0;border-radius:10px;background:#fff">◀</button></div>' +
+          '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:14px;color:#666">' + ["א","ב","ג","ד","ה","ו","ש"].map(x => "<div>" + x + "</div>").join("") + "</div>" +
+          '<div class="gr" style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:3px"></div>' +
+          '<button class="td" style="width:100%;margin-top:10px;padding:12px;font-size:18px;border:0;border-radius:12px;background:#008069;color:#fff">היום</button>' +
+          '<div class="ls" style="margin-top:12px"></div>';
+        b.innerHTML = h; const g = b.querySelector(".gr"), today = ymd(Date.now());
+        for(let i = 0; i < first; i++) g.appendChild(document.createElement("div"));
+        for(let d = 1; d <= days; d++){
+          const key = y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0"), c = document.createElement("button");
+          c.style.cssText = "padding:6px 0;font-size:17px;border:0;border-radius:10px;min-height:44px;" + (key === today ? "background:#008069;color:#fff;" : has[key] ? "background:#ffe8a3;" : "background:#fff;");
+          c.innerHTML = d + (has[key] ? '<div style="font-size:10px;line-height:1">●</div>' : '');
+          c.onclick = () => entryPanel(dayEntry(key)); g.appendChild(c);
+        }
+        const ls = b.querySelector(".ls"), inMonth = z.filter(e => e.items.length && e.day.startsWith(y + "-" + String(m + 1).padStart(2, "0"))).sort((a, c) => a.day < c.day ? -1 : 1);
+        if(inMonth.length){ ls.innerHTML = "<b>הדפים בחודש הזה:</b>";
+          inMonth.forEach(e => { const r = document.createElement("div"); r.style.cssText = "background:#fff;border-radius:10px;padding:10px;margin-top:6px"; r.textContent = (e.pin ? "📌 " : "") + titleOf(e); r.onclick = () => entryPanel(e.id); ls.appendChild(r); }); }
+        b.querySelector(".pm").onclick = () => { cur.setMonth(cur.getMonth() - 1); draw(); };
+        b.querySelector(".nm").onclick = () => { cur.setMonth(cur.getMonth() + 1); draw(); };
+        b.querySelector(".td").onclick = () => entryPanel(todayEntry());
+      };
+      draw();
+    });
+  }
+
+  // ---------- 🔎 ask the journal in plain words ----------
+  let lastRefs = [];
+  function searchPanel(){
+    panel("🔎 שאל את היומן", b => {
+      b.style.display = "flex"; b.style.flexDirection = "column"; b.style.padding = "0";
+      b.innerHTML = '<div class="out" style="flex:1;overflow:auto;padding:12px"></div>' +
+        '<div style="padding:8px;background:#f0f0f0;display:flex;gap:6px;align-items:flex-end"><textarea class="q" rows="2" placeholder="למשל: מה כתבתי על קלוד? · מה יש לי ב-10.12? · עבור ל-1.1 · תכתוב ב-15.12: לקנות מתנה" style="flex:1;font-size:17px;padding:8px;border-radius:14px;border:1px solid #ccc;resize:none;max-height:30vh"></textarea>' +
+        '<button class="go" style="font-size:18px;padding:10px 14px;border:0;border-radius:12px;background:#3b5bdb;color:#fff">שאל</button></div>';
+      const out = b.querySelector(".out"), q = b.querySelector(".q");
+      const say = (html, me) => { const d = document.createElement("div");
+        d.style.cssText = "max-width:92%;margin:6px 0;padding:10px 12px;border-radius:14px;white-space:pre-line;" + (me ? "background:#dbe4ff;margin-left:auto" : "background:#fff;margin-right:auto;border:1px solid #e5e5e5");
+        d.innerHTML = html; out.appendChild(d); out.scrollTop = out.scrollHeight; return d; };
+      say("שאל אותי כל דבר על מה שכתבת ביומן, כמו שאתה מדבר איתי. אפשר גם לבקש לעבור לתאריך, או לכתוב משהו בתאריך מסוים.", false);
+      const showRefs = refs => {
+        lastRefs = refs; if(!refs.length) return;
+        const d = say("", false); d.innerHTML = "<b>הדפים:</b>";
+        refs.forEach((e, i) => { const r = document.createElement("button");
+          r.style.cssText = "display:block;width:100%;text-align:right;margin-top:6px;padding:10px;font-size:17px;border:0;border-radius:10px;background:#e7f5ef;color:#075e54";
+          r.textContent = (i + 1) + ". " + titleOf(e); r.onclick = () => entryPanel(e.id); d.appendChild(r); });
+        d.insertAdjacentHTML("beforeend", '<div style="margin-top:8px;color:#555">רוצה לפתוח אחד מהם? לחץ עליו, או כתוב את המספר שלו.</div>');
+      };
+      const ask = async () => {
+        const v = q.value.trim(); if(!v) return; q.value = "";
+        say(esc(v), true);
+        if(/^\d{1,2}$/.test(v) && lastRefs[+v - 1]){ entryPanel(lastRefs[+v - 1].id); return; }
+        const wait = say("⏳ מחפש ביומן...", false);
+        const z = load().filter(e => e.items.length).sort((a, c) => a.day < c.day ? -1 : 1);
+        const book = z.map(e => "[" + e.id + "] " + e.day + " (" + heb(e.created) + ")" + (e.title ? " – " + e.title : "") + ":\n" +
+          e.items.filter(x => x.text && !x.bot).map(x => "- " + x.text).join("\n")).join("\n\n").slice(-90000);
+        try{
+          const ans = await geminiSmart("אתה העוזר של היומן האישי של עוזיאל. היום " + ymd(Date.now()) + " (" + heb(Date.now()) + "). זה כל היומן שלו, כל דף עם מזהה בסוגריים מרובעים:\n\n" + (book || "(היומן ריק)") +
+            "\n\nענה לבקשה שלו. החזר JSON בלבד:\n{\"say\":\"תשובה בעברית פשוטה, כמו בשיחה. כשאתה מצטט – כתוב 'בתאריך X כתבת: ...'. אם יש כמה דפים – תמספר אותם 1, 2, 3 באותו סדר כמו refs\",\"refs\":[\"מזהי הדפים הרלוונטיים, לפי סדר התאריכים\"],\"goto\":\"YYYY-MM-DD אם ביקש לעבור/לפתוח תאריך, אחרת ריק\",\"add\":{\"date\":\"YYYY-MM-DD\",\"text\":\"מה לכתוב\"} או null אם לא ביקש לכתוב משהו}\n" +
+            "חשב תאריכים יחסיים (מחר, ביום רביעי, 10.12) לפי היום. אל תמציא דברים שלא כתובים ביומן. אם לא נמצא – אמור את זה בפשטות.", [{role:"user", parts:[{text: v}]}]);
+          wait.remove();
+          const j = JSON.parse((ans.match(/\{[\s\S]*\}/) || ["{}"])[0]);
+          if(j.say) say(esc(j.say), false);
+          const all = load(), refs = (j.refs || []).map(r => all.find(e => e.id === r)).filter(Boolean);
+          showRefs(refs);
+          if(j.add && j.add.date && j.add.text){
+            const d = say("", false); d.innerHTML = '<div>לכתוב ביומן ב-<b></b>:</div><div class="tx" style="margin:6px 0;padding:8px;background:#fff7e0;border-radius:8px"></div>' +
+              '<button class="y" style="padding:10px 18px;font-size:17px;border:0;border-radius:20px;background:#25d366;color:#fff">✔ כן, שמור</button> <button class="n" style="padding:10px 18px;font-size:17px;border:0;border-radius:20px;background:#eee">לא</button>';
+            d.querySelector("b").textContent = heb(new Date(j.add.date + "T12:00:00")) + " (" + new Date(j.add.date + "T12:00:00").toLocaleDateString("he-IL", {weekday:"long", day:"numeric", month:"numeric"}) + ")";
+            d.querySelector(".tx").textContent = j.add.text;
+            d.querySelector(".y").onclick = () => { const id = dayEntry(j.add.date), e = get(id); e.items.push({t: Date.now(), text: j.add.text}); put(e); d.innerHTML = "✅ נשמר. "; const o = document.createElement("button");
+              o.textContent = "📖 פתח את הדף"; o.style.cssText = "padding:8px 14px;font-size:16px;border:0;border-radius:14px;background:#e7f5ef;color:#075e54"; o.onclick = () => entryPanel(id); d.appendChild(o); };
+            d.querySelector(".n").onclick = () => { d.innerHTML = "בסדר, לא שמרתי."; };
+          }
+          if(j.goto && /^\d{4}-\d\d-\d\d$/.test(j.goto)) setTimeout(() => entryPanel(dayEntry(j.goto)), 700);
+        }catch(err){ wait.textContent = "לא הצלחתי לחפש עכשיו (" + err.message + "). נסה שוב עוד רגע."; }
+      };
+      b.querySelector(".go").onclick = ask;
+      q.onkeydown = ev => { if(ev.key === "Enter" && !ev.shiftKey){ ev.preventDefault(); ask(); } };
+      setTimeout(() => q.focus(), 300);
+    });
   }
 
   // ---------- read a summary on the whole screen ----------
@@ -4602,6 +4737,8 @@ if(window.ROBI_KIND === "ozer"){
   };
 
   window.journalPanel = listPanel;
+  window.journalCalendar = calendarPanel;
+  window.journalSearch = searchPanel;
   window.journalToday = () => entryPanel(todayEntry());
 
   // menu: add "📔 יומן יומי"
@@ -4623,6 +4760,174 @@ if(window.ROBI_KIND === "ozer"){
     c.appendChild(bt); };
   new MutationObserver(addCard).observe(document.documentElement, {childList: true, subtree: true});
   addCard();
+})();
+}
+</script>
+
+<script>
+// ================= 🛠 יצירת קבצים – גרסה 155 =================
+// Eliezer writes Word documents, Excel tables, web pages / small apps, text & code –
+// saves them on the phone and in Drive ("קבצים מאליעזר"), and explains how to put a page on GitHub.
+if(window.ROBI_KIND === "ozer"){
+(function(){
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const KINDS = {
+    word: {l:"📄 מסמך Word", ext:".doc", mime:"application/msword",
+      ask:"כתוב את המסמך כ-HTML של גוף המסמך בלבד (בלי <html> ובלי <head>): כותרות <h1>/<h2>, פסקאות <p>, רשימות, וטבלאות <table border=1> אם צריך. עברית, מימין לשמאל."},
+    pdf: {l:"📕 PDF", ext:".pdf", mime:"application/pdf",
+      ask:"כתוב את המסמך כ-HTML של גוף המסמך בלבד (בלי <html> ובלי <head>): כותרות <h1>/<h2>, פסקאות <p>, רשימות, וטבלאות <table border=1> אם צריך. עברית, מימין לשמאל."},
+    excel: {l:"📊 טבלה (Excel)", ext:".csv", mime:"text/csv",
+      ask:"כתוב את הטבלה כ-CSV בלבד: שורה ראשונה = כותרות העמודות, מופרד בפסיקים, טקסט עם פסיק בתוך מירכאות. בלי שום הסבר."},
+    page: {l:"🌐 דף אינטרנט / אפליקציה", ext:".html", mime:"text/html",
+      ask:"כתוב קובץ HTML אחד שלם ועובד (<!DOCTYPE html> ... </html>), עם CSS ו-JavaScript בתוכו, בעברית ומימין לשמאל (dir=rtl), מותאם לטלפון, נקי ויפה. בלי ספריות חיצוניות אם אפשר."},
+    text: {l:"📝 טקסט / קוד", ext:".txt", mime:"text/plain",
+      ask:"כתוב את התוכן המבוקש כטקסט בלבד, בלי הסברים לפני ואחרי. אם מבקשים קוד – רק הקוד."}
+  };
+  const hist = () => { try{ return JSON.parse(localStorage.getItem("ozFiles") || "[]"); }catch(e){ return []; } };
+  const addHist = x => { try{ const h = hist(); h.unshift(x); localStorage.setItem("ozFiles", JSON.stringify(h.slice(0, 40))); }catch(e){} };
+
+  // how much was used today (all keys together) – to warn before the limit runs out
+  function usedToday(){ try{ const u = JSON.parse(localStorage.getItem("usage") || "null"); if(!u || u.day !== new Date().toDateString() && u.day !== new Date().toISOString().slice(0, 10)) return 0;
+    return Object.values(u.k || {}).reduce((a, x) => a + (x.req || 0), 0); }catch(e){ return 0; } }
+  const HEAVY = 150;
+  function heavyNote(){
+    return usedToday() >= HEAVY ? '<div style="background:#fff3cd;border-radius:12px;padding:10px;margin-bottom:10px;font-size:16px">⚠️ השתמשת הרבה היום (' + usedToday() + ' בקשות). אם אין משהו דחוף – עדיף לחכות למחר אחרי 10:00 בבוקר, ואז המכסה מתחדשת.</div>' : "";
+  }
+
+  const b64utf8 = t => btoa(unescape(encodeURIComponent(t)));
+  async function saveFile(name, mime, text, ready64){
+    const data = ready64 || b64utf8(text), where = [];
+    try{ if(window.RobiPhone && RobiPhone.saveB64){ const r = RobiPhone.saveB64(name, mime, data); if(r === "ok" || r === "saved") where.push("📱 נשמר בטלפון (הורדות ← אליעזר)"); } }catch(e){}
+    let link = "";
+    try{ if(typeof gas === "function"){ const k = await gas({action:"drive_upload", folder:"קבצים מאליעזר", create:true, name, mime, data}); where.push("☁️ נשמר בדרייב בתיקייה \"" + (k.folder || "קבצים מאליעזר") + "\""); link = k.url || ""; } }catch(e){ where.push("⚠️ לדרייב לא נשמר (" + e.message + ")"); }
+    if(!where.length || where.every(w => /⚠️/.test(w))){ try{ const l = document.createElement("a"); l.href = "data:" + mime + ";base64," + data; l.download = name; document.body.appendChild(l); l.click(); l.remove(); where.push("⬇️ ירד כקובץ"); }catch(e){} }
+    addHist({name, at: Date.now(), link});
+    return where;
+  }
+  function wrap(kind, body, title){
+    if(kind === "word") return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>' + esc(title) + '</title>' +
+      '<style>body{direction:rtl;font-family:David,Arial;font-size:13pt}table{border-collapse:collapse}td,th{border:1px solid #444;padding:4px}</style></head><body dir="rtl">' + body + '</body></html>';
+    if(kind === "excel") return "﻿" + body;   // so Excel shows the Hebrew correctly
+    return body;
+  }
+  const clean = t => t.replace(/^```[a-z]*\s*\n?/i, "").replace(/\n?```\s*$/, "").trim();
+  // a PDF with Hebrew: the page is drawn as a picture (so the letters are always right)
+  async function toPdf(html){
+    if(!window.html2pdf) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"; sc.onload = ok; sc.onerror = () => no(new Error("לא נטען כלי ה-PDF")); document.head.appendChild(sc); });
+    const box = document.createElement("div"); box.dir = "rtl";
+    box.style.cssText = "letter-spacing:0.1px;width:700px;padding:24px;font-family:Arial;font-size:15px;line-height:1.6;color:#000;background:#fff;direction:rtl;text-align:right";
+    box.innerHTML = '<style>table{border-collapse:collapse}td,th{border:1px solid #444;padding:4px}</style>' + html;
+    const holder = document.createElement("div"); holder.style.cssText = "position:fixed;left:-10000px;top:0"; holder.appendChild(box); document.body.appendChild(holder);
+    try{ const uri = await html2pdf().set({margin:10, image:{type:"jpeg", quality:0.92}, html2canvas:{scale:2}, jsPDF:{unit:"mm", format:"a4"}, pagebreak:{mode:["css", "legacy"]}}).from(box).outputPdf("datauristring");
+      return uri.split(",")[1]; } finally { holder.remove(); }
+  }
+  async function createFile(kind, want, material, attachPart){
+    const K = KINDS[kind] || KINDS.word;
+    const parts = [{text: "הבקשה: " + want + (material ? "\n\nהחומר לקובץ (מתוך השיחה):\n" + material : "")}];
+    if(attachPart) parts.push(attachPart);
+    const ans = await geminiSmart("אתה אליעזר, עוזר אישי שיוצר קבצים לעוזיאל. " + K.ask + " אם צורף קובץ או חומר – השתמש בו, או ערוך אותו לפי הבקשה. אל תמציא עובדות. בשורה הראשונה כתוב: TITLE: שם קצר לקובץ (2–5 מילים, בלי סיומת). מהשורה השנייה – התוכן בלבד.", [{role:"user", parts}]);
+    let t = clean(ans), title = "קובץ מאליעזר";
+    const m = t.match(/^TITLE:\s*(.+)\n/); if(m){ title = m[1].trim().replace(/[\\/:*?"<>|#&']/g, "").slice(0, 50); t = clean(t.slice(m[0].length)); }
+    const name = title + K.ext, full = wrap(kind, t, title);
+    const where = kind === "pdf" ? await saveFile(name, K.mime, "", await toPdf(t)) : await saveFile(name, K.mime, full);
+    return {name, where, t, full, kind};
+  }
+  window.ozCreateFile = createFile;
+
+  function panel(){
+    document.querySelectorAll(".fPanel").forEach(p => p.remove());
+    const p = document.createElement("div"); p.className = "tPanel fPanel";
+    p.innerHTML = '<div class="tTop" style="padding:6px 8px"><button class="bk">→ חזרה</button><span class="ttl" style="font-size:17px">🛠 יצירת קבצים</span></div>' +
+      '<div class="tBody" style="flex:1;overflow:auto;padding:12px;background:#f6f7fb;font-size:18px"></div>';
+    p.onclick = e => e.stopPropagation(); p.querySelector(".bk").onclick = () => { p.remove(); try{ faceMode(true); }catch(e){} };
+    const b = p.querySelector(".tBody"); let kind = "word", attached = null;
+    b.innerHTML = heavyNote() +
+      '<div style="margin-bottom:6px"><b>מה ליצור?</b></div><div class="ks" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px"></div>' +
+      '<textarea class="d" rows="5" placeholder="תאר מה אתה צריך (אפשר להכתיב 🎤). למשל: מכתב לעירייה שאני מבקש אישור לימודים... / טבלת הוצאות לחודש... / אפליקציה של רשימת קניות..." style="width:100%;box-sizing:border-box;font-size:18px;padding:10px;border-radius:14px;border:1px solid #ccc"></textarea>' +
+      '<div style="display:flex;gap:6px;margin:8px 0"><button class="at" style="flex:1;padding:10px;font-size:16px;border:0;border-radius:12px;background:#fff">📎 קובץ לעריכה / חומר (לא חובה)</button></div><div class="an" style="font-size:15px;color:#555"></div>' +
+      '<input type="file" class="fi" style="display:none">' +
+      '<button class="mk" style="width:100%;margin-top:8px;padding:14px;font-size:20px;border:0;border-radius:14px;background:#008069;color:#fff">✨ צור את הקובץ</button>' +
+      '<div class="res" style="margin-top:12px"></div><div class="hs" style="margin-top:16px"></div>';
+    const ks = b.querySelector(".ks");
+    Object.entries(KINDS).forEach(([k, v]) => { const bt = document.createElement("button"); bt.textContent = v.l; bt.dataset.k = k;
+      bt.style.cssText = "padding:12px 6px;font-size:16px;border:2px solid transparent;border-radius:12px;background:#fff";
+      bt.onclick = () => { kind = k; ks.querySelectorAll("button").forEach(x => x.style.borderColor = x.dataset.k === k ? "#008069" : "transparent"); };
+      ks.appendChild(bt); });
+    ks.querySelector('[data-k="word"]').style.borderColor = "#008069";
+    b.querySelector(".at").onclick = () => b.querySelector(".fi").click();
+    b.querySelector(".fi").onchange = ev => { attached = ev.target.files[0] || null; b.querySelector(".an").textContent = attached ? "📎 " + attached.name : ""; };
+    const drawHist = () => { const h = hist(); const hs = b.querySelector(".hs"); if(!h.length){ hs.innerHTML = ""; return; }
+      hs.innerHTML = "<b>קבצים שיצרתי לאחרונה:</b>"; h.slice(0, 10).forEach(x => { const d = document.createElement("div"); d.style.cssText = "background:#fff;border-radius:10px;padding:8px;margin-top:5px;font-size:15px";
+        d.textContent = x.name + " · " + new Date(x.at).toLocaleDateString("he-IL", {day:"numeric", month:"numeric"}); if(x.link){ d.style.color = "#075e54"; d.onclick = () => { try{ RobiPhone.openUrl(x.link); }catch(e){ location.href = x.link; } }; } hs.appendChild(d); }); };
+    drawHist();
+    b.querySelector(".mk").onclick = async () => {
+      const want = b.querySelector(".d").value.trim(); if(!want){ toast("כתוב קודם מה ליצור"); return; }
+      const res = b.querySelector(".res"); res.innerHTML = "⏳ אליעזר כותב את הקובץ... (זה יכול לקחת עד דקה)";
+      try{
+        let ap = null, mat = "";
+        if(attached){
+          if(/^text\/|json|xml|csv|html|javascript/.test(attached.type) || /\.(txt|html?|css|js|json|csv|md|py|java|xml)$/i.test(attached.name)) mat = "הקובץ המצורף (" + attached.name + "):\n" + (await attached.text()).slice(0, 150000);
+          else { const d64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(attached); });
+            ap = {inline_data: {mime_type: attached.type || "application/pdf", data: d64}}; }
+        }
+        const {name, where, t, full} = await createFile(kind, want, mat, ap);
+        res.innerHTML = '<div style="background:#fff;border-radius:14px;padding:12px"><b>✅ ' + esc(name) + '</b><div style="margin-top:6px;font-size:16px">' + where.map(esc).join("<br>") + '</div>' +
+          '<button class="pv" style="margin-top:10px;width:100%;padding:12px;font-size:17px;border:0;border-radius:12px;background:#e7f5ef;color:#075e54">👁 הצג את הקובץ</button>' +
+          (kind === "page" ? '<div style="margin-top:12px;background:#f0f4ff;border-radius:12px;padding:10px;font-size:16px;line-height:1.6"><b>🌍 איך לשים את הדף באינטרנט (כמו אליעזר ותומי):</b><br>1. במחשב, פותחים את הקובץ ' + esc(name) + ' מהדרייב (תיקייה "קבצים מאליעזר") ומורידים אותו.<br>2. נכנסים ל: github.com/09862625i-boop/robot/upload/main<br>3. לוחצים "choose your files", בוחרים את הקובץ, ולוחצים Commit changes.<br>4. אחרי 2 דקות הדף עובד בכתובת:<br><b dir="ltr">09862625i-boop.github.io/robot/' + esc(encodeURIComponent(name)) + '</b><br>💡 עדיף לתת לקובץ שם באנגלית, בלי רווחים (למשל shopping.html).</div>' : "") + '</div>';
+        res.querySelector(".pv").onclick = () => {
+          const o = document.createElement("div"); o.style.cssText = "position:fixed;inset:0;z-index:100800;background:#fff;display:flex;flex-direction:column";
+          o.innerHTML = '<button style="padding:12px;font-size:18px;border:0;background:#008069;color:#fff">→ סגור</button>';
+          if(kind === "excel"){ const tb = document.createElement("div"); tb.style.cssText = "flex:1;overflow:auto;padding:8px;direction:rtl";
+            tb.innerHTML = "<table border=1 style='border-collapse:collapse;font-size:15px'>" + t.split(/\r?\n/).map(r => "<tr>" + r.split(",").map(c => "<td style='padding:4px'>" + esc(c.replace(/^"|"$/g, "")) + "</td>").join("") + "</tr>").join("") + "</table>"; o.appendChild(tb); }
+          else if(kind === "text"){ const pre = document.createElement("pre"); pre.style.cssText = "flex:1;overflow:auto;padding:10px;font-size:14px;white-space:pre-wrap;direction:ltr;text-align:left"; pre.textContent = t; o.appendChild(pre); }
+          else { const f = document.createElement("iframe"); f.style.cssText = "flex:1;border:0"; f.setAttribute("sandbox", "allow-scripts"); f.srcdoc = kind === "page" ? t : wrap("word", t, name); o.appendChild(f); }
+          o.querySelector("button").onclick = () => o.remove(); document.body.appendChild(o);
+        };
+        drawHist();
+      }catch(err){ res.textContent = "❌ לא הצלחתי ליצור את הקובץ: " + err.message + ". נסה שוב עוד רגע."; }
+    };
+    document.body.appendChild(p);
+  }
+  window.filesPanel = panel;
+  { const st = document.createElement("style"); st.textContent = ".jPanel button,.fPanel button{color:#222}"; document.head.appendChild(st); }
+
+  // menu item "🛠 יצירת קבצים"
+  const _menu = window.openChatMenu;
+  if(_menu) window.openChatMenu = function(){
+    _menu.apply(this, arguments);
+    const m = document.getElementById("chatMenu"); if(!m || m.querySelector('[data-f]')) return;
+    const it = document.createElement("div"); it.dataset.f = "1"; it.textContent = "🛠 יצירת קבצים";
+    it.onclick = ev => { ev.stopPropagation(); m.remove(); panel(); };
+    m.insertBefore(it, m.children[3] || null);
+  };
+
+  const recentChat = () => { try{ return JSON.parse(localStorage.getItem("convlog") || "[]").slice(-30).map(x => (x.c === "bot" ? "אליעזר: " : "עוזיאל: ") + x.x).join("\n").slice(-20000); }catch(e){ return ""; } };
+  const addTool = () => {
+    if(!window.OZER_TOOLS || !window.OZER_ASYNC){ setTimeout(addTool, 1000); return; }
+    if(window.OZER_TOOLS.some(t => t.name === "make_file")) return;
+    window.OZER_TOOLS.push({ name:"make_file", description:"יוצר קובץ ושומר בטלפון ובדרייב (תיקייה 'קבצים מאליעזר'). השתמש כשמבקשים 'צור לי קובץ', 'תעשה לי מסמך', 'תכין קובץ וורד/PDF/אקסל', 'שמור את הסיכום כקובץ'. kind: word (ברירת המחדל אם לא נאמר סוג), pdf, excel, page (דף אינטרנט/אפליקציה), text (טקסט/קוד). request = מה בדיוק לכתוב בקובץ, כולל כל החומר הרלוונטי (למשל הסיכום האחרון שנתת – העתק אותו לכאן). for presentations use make_presentation.",
+      parameters:{ type:"OBJECT", properties:{ kind:{ type:"STRING", description:"word / pdf / excel / page / text. אם האדם לא אמר סוג – word" }, request:{ type:"STRING", description:"מה הקובץ צריך להכיל, עם כל החומר" } }, required:["request"] } });
+    window.OZER_ASYNC_NAMES.push("make_file");
+    const old = window.OZER_ASYNC;
+    window.OZER_ASYNC = async fc => {
+      if(fc.name !== "make_file") return old(fc);
+      const a = fc.args || {}, kind = KINDS[a.kind] ? a.kind : "word";
+      const tell = m => { try{ if(isLive() && liveReady) liveSendText("[הודעת מערכת – לא מהאדם. אל תברך] " + m); }catch(e){} };
+      addLog("bot", "⏳ יוצר " + KINDS[kind].l + "...");
+      createFile(kind, a.request || "", recentChat()).then(r => {
+        addLog("bot", "✅ הקובץ מוכן: " + r.name + "\n" + r.where.join("\n"));
+        tell("הקובץ " + r.name + " מוכן. " + r.where.join(", ") + ". אמור את זה בקצרה.");
+      }).catch(e => { addLog("bot", "❌ הקובץ לא נוצר: " + e.message); tell("הקובץ לא נוצר (" + e.message + "). אמור בקצרה."); });
+      return "התחלתי ליצור את הקובץ ברקע. אמור רק: 'יוצר את הקובץ, זה ייקח רגע'.";
+    };
+  };
+  addTool();
+
+  // once a day, a gentle note when the use is heavy
+  setInterval(() => { try{
+    const k = "heavyTold", d = new Date().toDateString();
+    if(usedToday() >= HEAVY && localStorage.getItem(k) !== d){ localStorage.setItem(k, d); toast("⚠️ השתמשת הרבה היום. אם אין משהו דחוף – עדיף לחכות למחר אחרי 10:00, כדי שיישאר לך."); }
+  }catch(e){} }, 60000);
 })();
 }
 </script>
