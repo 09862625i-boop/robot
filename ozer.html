@@ -115,7 +115,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 157</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 158</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -721,7 +721,9 @@ async function geminiSmart(system, contents){
   // instead of trying every key. "Limit" (429) or "not available for this key" – we try the next key.
   const ks = getKeys(), order = ks.map((_, j) => (keyIdx() + j) % ks.length);
   const t0 = Date.now();
-  for(const m of SMART_MODELS){
+  // quick questions (journal search) – the fast brains first
+  const LIST = window.__fastSmart ? SMART_MODELS.slice().sort((a, b) => (/lite|flash-latest/.test(b) ? 1 : 0) - (/lite|flash-latest/.test(a) ? 1 : 0)) : SMART_MODELS;
+  for(const m of LIST){
     if((busyUntil[m] || 0) > Date.now() || isDead(m)) continue;
     let modelBusy = false, q429 = 0;
     if(order.every(ki => qSkip(m, ki))) continue;   // this brain is used up on all keys – go straight to the next one
@@ -4614,14 +4616,17 @@ if(window.ROBI_KIND === "ozer"){
         const v = q.value.trim(); if(!v) return; q.value = "";
         say(esc(v), true);
         if(/^\d{1,2}$/.test(v) && lastRefs[+v - 1]){ entryPanel(lastRefs[+v - 1].id); return; }
-        const wait = say("⏳ מחפש ביומן...", false);
+        const wait = say("⏳ מחפש ביומן...", false), t0 = Date.now();
+        const tick = setInterval(() => { wait.textContent = "⏳ מחפש ביומן... " + Math.round((Date.now() - t0) / 1000) + " שנ'"; }, 1000);
         const z = load().filter(e => e.items.length).sort((a, c) => a.day < c.day ? -1 : 1);
         const book = z.map(e => "[" + e.id + "] " + e.day + " (" + heb(e.created) + ")" + (e.title ? " – " + e.title : "") + ":\n" +
           e.items.filter(x => x.text && !x.bot).map(x => "- " + x.text).join("\n")).join("\n\n").slice(-90000);
         try{
-          const ans = await geminiSmart("אתה העוזר של היומן האישי של עוזיאל. היום " + ymd(Date.now()) + " (" + heb(Date.now()) + "). זה כל היומן שלו, כל דף עם מזהה בסוגריים מרובעים:\n\n" + (book || "(היומן ריק)") +
+          window.__fastSmart = true;
+          const ans = await Promise.race([new Promise((_, no) => setTimeout(() => no(new Error("לקח יותר מדי זמן – המוחות של גוגל עמוסים")), 60000)), geminiSmart("אתה העוזר של היומן האישי של עוזיאל. היום " + ymd(Date.now()) + " (" + heb(Date.now()) + "). זה כל היומן שלו, כל דף עם מזהה בסוגריים מרובעים:\n\n" + (book || "(היומן ריק)") +
             "\n\nענה לבקשה שלו. החזר JSON בלבד:\n{\"say\":\"תשובה בעברית פשוטה, כמו בשיחה. כשאתה מצטט – כתוב 'בתאריך X כתבת: ...'. אם יש כמה דפים – תמספר אותם 1, 2, 3 באותו סדר כמו refs\",\"refs\":[\"מזהי הדפים הרלוונטיים, לפי סדר התאריכים\"],\"goto\":\"YYYY-MM-DD אם ביקש לעבור/לפתוח תאריך, אחרת ריק\",\"add\":{\"date\":\"YYYY-MM-DD\",\"text\":\"מה לכתוב\"} או null אם לא ביקש לכתוב משהו}\n" +
-            "חשב תאריכים יחסיים (מחר, ביום רביעי, 10.12) לפי היום. אל תמציא דברים שלא כתובים ביומן. אם לא נמצא – אמור את זה בפשטות.", [{role:"user", parts:[{text: v}]}]);
+            "חשב תאריכים יחסיים (מחר, ביום רביעי, 10.12) לפי היום. אל תמציא דברים שלא כתובים ביומן. אם לא נמצא – אמור את זה בפשטות.", [{role:"user", parts:[{text: v}]}])]);
+          window.__fastSmart = false; clearInterval(tick);
           wait.remove();
           const j = JSON.parse((ans.match(/\{[\s\S]*\}/) || ["{}"])[0]);
           if(j.say) say(esc(j.say), false);
@@ -4637,7 +4642,7 @@ if(window.ROBI_KIND === "ozer"){
             d.querySelector(".n").onclick = () => { d.innerHTML = "בסדר, לא שמרתי."; };
           }
           if(j.goto && /^\d{4}-\d\d-\d\d$/.test(j.goto)) setTimeout(() => entryPanel(dayEntry(j.goto)), 700);
-        }catch(err){ wait.textContent = "לא הצלחתי לחפש עכשיו (" + err.message + "). נסה שוב עוד רגע."; }
+        }catch(err){ window.__fastSmart = false; clearInterval(tick); wait.textContent = "לא הצלחתי לחפש עכשיו (" + err.message + "). נסה שוב עוד רגע."; }
       };
       b.querySelector(".go").onclick = ask;
       q.onkeydown = ev => { if(ev.key === "Enter" && !ev.shiftKey){ ev.preventDefault(); ask(); } };
