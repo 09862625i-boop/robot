@@ -115,7 +115,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 156</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 157</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -4479,34 +4479,36 @@ if(window.ROBI_KIND === "ozer"){
     const e0 = get(id); if(!e0) return;
     const p = panel("📔 " + titleOf(e0), (b, pp) => {
       b.style.display = "flex"; b.style.flexDirection = "column"; b.style.padding = "0";
-      b.innerHTML = '<div class="hd" style="padding:3px 10px;background:#fff7e0;font-size:13px;color:#555"></div>' +
-        '<div class="msgs" style="flex:1;overflow:auto;padding:10px 12px"></div>' +
-        '<div style="padding:8px;background:#f0f0f0;display:flex;gap:6px;align-items:flex-end">' +
-        '<textarea class="tx" rows="3" placeholder="כתוב או הכתב (🎤 במקלדת)..." style="flex:1;font-size:18px;padding:8px;border-radius:14px;border:1px solid #ccc;resize:none;max-height:40vh"></textarea>' +
-        '<button class="ph" title="צילום" style="font-size:24px;padding:8px 10px;border:0;border-radius:12px;background:#fff">📷</button>' +
-        '<button class="sd" style="font-size:18px;padding:10px 12px;border:0;border-radius:12px;background:#008069;color:#fff">שמור</button></div>' +
-        '<div class="finw" style="padding:0 8px 6px;background:#f0f0f0"><button class="fin" style="width:100%;padding:7px;font-size:16px;border:0;border-radius:12px;background:#3b5bdb;color:#fff">✔ סיימתי – סיכום ותזכורות</button></div>' +
+      pp.querySelector(".tTop").style.display = "none";   // one thin bar only (below), like WhatsApp
+      b.innerHTML = '<div class="hd" style="padding:4px 6px;background:#008069;color:#fff;font-size:14px"></div>' +
+        '<div class="msgs" style="flex:1;overflow:auto;padding:8px 10px;background:#efeae2"></div>' +
+        '<div style="padding:5px 6px;background:#f0f0f0;display:flex;gap:5px;align-items:flex-end">' +
+        '<button class="ph" title="צילום" style="font-size:22px;padding:6px 8px;border:0;border-radius:50%;background:#fff">📷</button>' +
+        '<textarea class="tx" rows="1" placeholder="כתוב או הכתב 🎤..." style="flex:1;font-size:18px;padding:8px 12px;border-radius:22px;border:0;resize:none;max-height:120px;line-height:1.3"></textarea>' +
+        '<button class="sd" title="שמור" style="font-size:20px;width:44px;height:44px;border:0;border-radius:50%;background:#008069;color:#fff">➤</button></div>' +
         '<input type="file" accept="image/*" capture="environment" class="fi" style="display:none">';
       const msgs = b.querySelector(".msgs"), tx = b.querySelector(".tx");
-      const hd = b.querySelector(".hd"); hd.style.cssText += ";display:flex;align-items:center;gap:4px";
-      hd.innerHTML = '<button class="pv" style="font-size:15px;padding:4px 8px;border:0;border-radius:8px;background:#fff">▶ אתמול</button><span class="dd" style="flex:1;text-align:center"></span>' +
-        '<button class="cl" style="font-size:15px;padding:4px 6px;border:0;border-radius:8px;background:#fff">📅</button><button class="sr" style="font-size:15px;padding:4px 6px;border:0;border-radius:8px;background:#fff">🔎</button>' +
-        '<button class="nx" style="font-size:15px;padding:4px 8px;border:0;border-radius:8px;background:#fff">מחר ◀</button>';
-      hd.querySelector(".dd").textContent = heb(e0.created) + " · " + new Date(e0.created).toLocaleDateString("he-IL", {weekday:"short", day:"numeric", month:"numeric"});
+      const hd = b.querySelector(".hd"); hd.style.cssText += ";display:flex;align-items:center;gap:3px";
+      const ib = "font-size:17px;padding:4px 7px;border:0;border-radius:8px;background:#ffffff22;color:#fff";
+      hd.innerHTML = '<button class="bk2" style="' + ib + '">→</button><button class="pv" style="' + ib + '">▶</button><span class="dd" style="flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span>' +
+        '<button class="nx" style="' + ib + '">◀</button><button class="cl" style="' + ib + '">📅</button><button class="sr" style="' + ib + '">🔎</button><button class="fin" title="סיכום ותזכורות" style="' + ib + ';background:#3b5bdb">✔</button>';
+      hd.querySelector(".dd").textContent = heb(e0.created).replace(/ \d{4}$/, "").replace(/ ב/, " ") + " · " + new Date(e0.created).toLocaleDateString("he-IL", {day:"numeric", month:"numeric"});
+      hd.querySelector(".dd").style.fontSize = "14px";
+      hd.querySelector(".bk2").onclick = () => { dropEmpty(id); pp.remove(); try{ faceMode(true); }catch(e){} };
       const go = n => { const nid = dayEntry(shiftDay(get(id).day || ymd(e0.created), n)); dropEmpty(id); entryPanel(nid); };
       hd.querySelector(".pv").onclick = () => go(-1);
       hd.querySelector(".nx").onclick = () => go(1);
       hd.querySelector(".cl").onclick = () => { dropEmpty(id); calendarPanel(ymd(e0.created)); };
       hd.querySelector(".sr").onclick = () => searchPanel();
       const bubble = (html, me) => { const d = document.createElement("div");
-        d.style.cssText = "max-width:88%;margin:6px 0;padding:10px 12px;border-radius:14px;white-space:pre-line;" + (me ? "background:#d9fdd3;margin-left:auto" : "background:#fff;margin-right:auto;border:1px solid #e5e5e5");
+        d.style.cssText = "max-width:85%;margin:4px 0;padding:6px 10px;border-radius:10px;white-space:pre-line;font-size:17px;box-shadow:0 1px 1px #0002;" + (me ? "background:#d9fdd3;margin-left:auto" : "background:#fff;margin-right:auto");
         d.innerHTML = html; msgs.appendChild(d); return d; };
       const draw = () => { const e = get(id); msgs.innerHTML = "";
         if(!e.items.length) bubble("זה הדף של היום. כתוב (או הכתב עם 🎤 במקלדת) מה שחשוב לך, ובסוף לחץ ✔ סיימתי.", false);
         e.items.forEach(it => {
-          if(it.img){ const d = bubble('<img style="max-width:100%;border-radius:10px"><div style="font-size:12px;color:#888;margin-top:4px"></div>', true); d.querySelector("img").src = it.img; d.querySelector("div").textContent = tm(it.t) + " · לחץ למחיקה"; d.onclick = () => lineMenu(it.t); }
+          if(it.img){ const d = bubble('<img style="max-width:100%;border-radius:10px"><div style="font-size:12px;color:#888;margin-top:4px"></div>', true); d.querySelector("img").src = it.img; d.querySelector("div").textContent = tm(it.t); d.onclick = () => lineMenu(it.t); }
           else if(it.bot){ const d = bubble(esc(it.text) + '<div style="font-size:13px;color:#3b5bdb;margin-top:6px">👆 לחץ לקריאה במסך מלא</div>', false); d.onclick = () => readFull(it.text); }
-          else { const d = bubble(esc(it.text) + '<div style="font-size:12px;color:#888;margin-top:4px">' + tm(it.t) + ' · לחץ לעריכה/מחיקה</div>', true); d.onclick = () => lineMenu(it.t); }
+          else { const d = bubble(esc(it.text) + '<div style="font-size:12px;color:#888;margin-top:4px">' + tm(it.t) + '</div>', true); d.onclick = () => lineMenu(it.t); }
         });
         (e.tasks || []).forEach(k => { const d = bubble("", false);
           d.innerHTML = '<div>📌 <b></b></div><div class="w" style="font-size:15px;color:#555"></div><button style="margin-top:6px;padding:8px 14px;font-size:16px;border:0;border-radius:20px;background:#25d366;color:#fff"></button>';
@@ -4535,9 +4537,8 @@ if(window.ROBI_KIND === "ozer"){
         document.body.appendChild(o);
       };
       b.querySelector(".sd").onclick = () => { const v = tx.value.trim(); if(!v) return; tx.value = ""; tx.style.height = "auto"; addItem({t: Date.now(), text: v}); };
-      tx.oninput = () => { tx.style.height = "auto"; tx.style.height = Math.min(window.innerHeight * 0.7, tx.scrollHeight) + "px"; };
-      tx.onfocus = () => pp.classList.add("jW");
-      tx.onblur = () => setTimeout(() => { if(document.activeElement !== tx) pp.classList.remove("jW"); }, 250);
+      tx.oninput = () => { tx.style.height = "auto"; tx.style.height = Math.min(120, tx.scrollHeight) + "px"; };
+      tx.onfocus = () => setTimeout(() => { msgs.scrollTop = msgs.scrollHeight; }, 300);
       // photo – kept small, so many fit in the phone and in the Drive backup
       b.querySelector(".ph").onclick = () => b.querySelector(".fi").click();
       b.querySelector(".fi").onchange = ev => { const f = ev.target.files[0]; ev.target.value = ""; if(!f) return;
