@@ -5,11 +5,14 @@ KEYS = [k for k in re.split(r"[,\s;]+", os.environ.get("GEMINI_KEYS", "")) if k.
 if not KEYS: print("no GEMINI_KEYS"); sys.exit(0)
 TTS_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"]
 TXT_MODELS = ["gemini-flash-latest", "gemini-3-flash-preview", "gemini-2.5-flash"]
-VOICE = "Charon"
+VOICE = "Puck"
 STYLE = {
- "narr": ("Read aloud in Hebrew, in a mature, warm, confident male voice, with modern Israeli pronunciation, "
-          "like a professional narrator of a company presentation video: calm, clear, natural pace, short pauses between sentences, "
-          "serious but optimistic, not dramatic and not salesy. Read exactly as written, following every vowel mark:")}
+ "prob": ("Read aloud in Hebrew, with modern Israeli pronunciation, as an energetic, charismatic Israeli male presenter of a startup promo video. "
+          "This part describes a real problem: sound warm, human and empathetic, expressive and lively, with natural rises and falls and "
+          "emphasis on key words, like telling a friend a true story. Never flat, never robotic. Read exactly as written, following every vowel mark:"),
+ "hype": ("Read aloud in Hebrew, with modern Israeli pronunciation, as an enthusiastic, charismatic Israeli male presenter of an exciting startup product launch video. "
+          "Sound excited, upbeat, smiling and confident, full of energy and optimism, dynamic pace, strong emphasis on key words, "
+          "persuasive like a great commercial. Never flat, never robotic. Read exactly as written, following every vowel mark:")}
 NIQ = ("הוסף ניקוד מלא ומדויק לטקסט העברי הבא, לפי ההגייה הישראלית המקובלת בעברית מדוברת עכשווית. "
        " אל תשנה שום מילה, סימן או מספר – רק הוסף ניקוד. "
        "מספרים כתובים בספרות – כתוב אותם במילים מנוקדות. החזר רק את הטקסט המנוקד, בלי שום הסבר:\n")
@@ -56,7 +59,7 @@ for L in lines:
     if key in idx and os.path.exists("sarton/audio/" + idx[key]["f"]) and not L.get("redo"): continue
     try:
         nq = fix.get(L["t"]) or niqqud(L["t"])
-        pcm = call(TTS_MODELS, {"contents": [{"parts": [{"text": STYLE.get(L["v"], STYLE["narr"]) + "\n" + nq}]}],
+        pcm = call(TTS_MODELS, {"contents": [{"parts": [{"text": STYLE.get(L["v"], STYLE["hype"]) + "\n" + nq}]}],
               "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": VOICE}}}}}, "audio")
         open("/tmp/a.pcm", "wb").write(pcm)
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "/tmp/a.pcm", "-b:a", "48k", "sarton/audio/" + name], check=True)
