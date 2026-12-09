@@ -11,6 +11,14 @@
 "kind": "h",
 "name": "חנוכה",
 "v": "big",
-"txt": "חנוכה_big.txt"
+"txt": "חנוכה_big.txt",
+"mp3": "חנוכה_big.mp3",
+"sec": 232
+},
+"p|מקץ|kid": {
+"kind": "p",
+"name": "מקץ",
+"v": "kid",
+"txt": "מקץ_kid.txt"
 }
 }
