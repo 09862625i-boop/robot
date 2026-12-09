@@ -115,7 +115,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 160</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 161</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -4937,6 +4937,40 @@ if(window.ROBI_KIND === "ozer"){
     const k = "heavyTold", d = new Date().toDateString();
     if(usedToday() >= HEAVY && localStorage.getItem(k) !== d){ localStorage.setItem(k, d); toast("⚠️ השתמשת הרבה היום. אם אין משהו דחוף – עדיף לחכות למחר אחרי 10:00, כדי שיישאר לך."); }
   }catch(e){} }, 60000);
+})();
+}
+</script>
+
+<script>
+// ================= 🔮 תחזית בוקר למייל – גרסה 161 =================
+// on/off from the menu; the mail itself is sent by the "דוור" script every morning at 07:00 (Sunday–Friday)
+if(window.ROBI_KIND === "ozer"){
+(function(){
+  const on = () => localStorage.getItem("horoOn") === "1";
+  async function setHoro(v){
+    try{
+      const r = await gas({action:"horo_set", on: v, keys: getKeys(), models: SMART_MODELS.slice(0, 5)});
+      if(r && r.ok){ localStorage.setItem("horoOn", v ? "1" : "0"); localStorage.setItem("horoSync", new Date().toDateString());
+        toast(v ? "🔮 הופעל: כל בוקר ב-07:00 (ראשון–שישי) תגיע תחזית למייל" : "🔮 בוטל: לא יישלחו יותר תחזיות"); }
+      else toast("לא הצלחתי (" + ((r && r.error) || "שגיאה") + "). אולי צריך לעדכן את הדוור.");
+    }catch(e){ toast("לא הצלחתי: " + e.message); }
+  }
+  window.horoToggle = () => {
+    if(on()){ if(confirm("לבטל את התחזית היומית למייל?")) setHoro(false); }
+    else if(confirm("להפעיל תחזית אסטרולוגית ונומרולוגית למייל, כל בוקר ב-07:00 (ראשון–שישי)?\n(לא עולה כלום מ-Claude – נכתבת ע\"י Gemini)")) setHoro(true);
+  };
+  window.horoTest = async () => { try{ await gas({action:"horo_test"}); toast("📧 נשלחה תחזית לדוגמה – בדוק את המייל"); }catch(e){ toast("לא נשלח: " + e.message); } };
+  // keep the keys in the script fresh (once a day, only when it is on)
+  setTimeout(() => { try{ if(on() && localStorage.getItem("horoSync") !== new Date().toDateString()){
+    gas({action:"horo_keys", keys: getKeys(), models: SMART_MODELS.slice(0, 5)}).then(() => localStorage.setItem("horoSync", new Date().toDateString())).catch(() => {}); } }catch(e){} }, 8000);
+  const _menu = window.openChatMenu;
+  if(_menu) window.openChatMenu = function(){
+    _menu.apply(this, arguments);
+    const m = document.getElementById("chatMenu"); if(!m || m.querySelector('[data-h]')) return;
+    const it = document.createElement("div"); it.dataset.h = "1"; it.textContent = on() ? "🔮 תחזית בוקר למייל: פעיל ✅" : "🔮 תחזית בוקר למייל: כבוי";
+    it.onclick = ev => { ev.stopPropagation(); m.remove(); window.horoToggle(); };
+    m.appendChild(it);
+  };
 })();
 }
 </script>
