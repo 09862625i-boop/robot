@@ -40,5 +40,12 @@
 "txt": "ויגש_kid.txt",
 "mp3": "ויגש_kid.mp3",
 "sec": 273
+},
+"p|ויגש|big": {
+"kind": "p",
+"name": "ויגש",
+"v": "big",
+"checked": 1,
+"txt": "ויגש_big.txt"
 }
 }
