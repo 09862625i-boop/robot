@@ -115,7 +115,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 163</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 164</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -4957,18 +4957,40 @@ if(window.ROBI_KIND === "ozer"){
 if(window.ROBI_KIND === "ozer"){
 (function(){
   const on = () => localStorage.getItem("horoOn") === "1";
-  async function setHoro(v){
-    try{
-      const r = await ozGas({action:"horo_set", on: v, keys: getKeys(), models: SMART_MODELS.slice(0, 5)});
-      if(r && r.ok){ localStorage.setItem("horoOn", v ? "1" : "0"); localStorage.setItem("horoSync", new Date().toDateString());
-        toast(v ? "🔮 הופעל: כל בוקר ב-07:00 (ראשון–שישי) תגיע תחזית למייל" : "🔮 בוטל: לא יישלחו יותר תחזיות"); }
-      else toast("לא הצלחתי (" + ((r && r.error) || "שגיאה") + "). אולי צריך לעדכן את הדוור.");
-    }catch(e){ toast("לא הצלחתי: " + e.message); }
+  // a small window with big buttons (no system dialogs) – and the answer stays on the screen
+  function horoSheet(){
+    document.querySelectorAll(".horoSh").forEach(x => x.remove());
+    const o = document.createElement("div"); o.className = "horoSh";
+    o.style.cssText = "position:fixed;inset:0;z-index:100900;background:#000a;display:flex;align-items:center;justify-content:center;direction:rtl";
+    o.innerHTML = '<div style="background:#fff;border-radius:20px;padding:18px;width:88%;max-width:380px;font-size:18px;color:#222">' +
+      '<b>🔮 תחזית בוקר למייל</b><div class="st" style="margin:8px 0 12px;color:#555"></div>' +
+      '<div style="display:grid;gap:10px"><button class="on" style="padding:14px;font-size:19px;border:0;border-radius:12px;background:#008069;color:#fff">✅ הפעל</button>' +
+      '<button class="off" style="padding:14px;font-size:19px;border:0;border-radius:12px;background:#c0392b;color:#fff">⛔ כבה</button>' +
+      '<button class="tst" style="padding:12px;font-size:17px;border:0;border-radius:12px;background:#e7f0ff;color:#123">📧 שלח לי עכשיו תחזית לדוגמה</button>' +
+      '<button class="cl" style="padding:12px;font-size:17px;border:0;border-radius:12px;background:#eee;color:#222">סגור</button></div>' +
+      '<div class="res" style="margin-top:12px;font-size:16px;white-space:pre-line"></div></div>';
+    const st = o.querySelector(".st"), res = o.querySelector(".res");
+    const show = () => st.textContent = on() ? "מצב: פעיל – כל בוקר ב-07:00 (ראשון–שישי)" : "מצב: כבוי";
+    show();
+    const run = async (v) => {
+      res.textContent = "⏳ שולח לדוור...";
+      try{
+        const r = await ozGas({action:"horo_set", on: v, keys: getKeys(), models: SMART_MODELS.slice(0, 5)});
+        if(r && r.ok){ localStorage.setItem("horoOn", v ? "1" : "0"); localStorage.setItem("horoSync", new Date().toDateString()); show();
+          res.textContent = v ? "✅ הופעל! מחר ב-07:00 תגיע התחזית הראשונה." : "⛔ כובה. לא יישלחו יותר תחזיות."; }
+        else res.textContent = "❌ הדוור לא אישר. התשובה: " + JSON.stringify(r).slice(0, 200) + "\nכנראה הדוור עוד לא עודכן (צריך פריסה של גרסה חדשה).";
+      }catch(e){ res.textContent = "❌ לא הצלחתי: " + e.message; }
+    };
+    o.querySelector(".on").onclick = () => run(true);
+    o.querySelector(".off").onclick = () => run(false);
+    o.querySelector(".tst").onclick = async () => { res.textContent = "⏳ כותב תחזית... (עד דקה)";
+      try{ const r = await ozGas({action:"horo_test"}); res.textContent = r && r.ok ? "📧 נשלחה! בדוק את המייל בעוד דקה." : "❌ " + JSON.stringify(r).slice(0, 200); }
+      catch(e){ res.textContent = "❌ לא נשלח: " + e.message; } };
+    o.querySelector(".cl").onclick = () => o.remove();
+    o.onclick = e => { if(e.target === o) o.remove(); };
+    document.body.appendChild(o);
   }
-  window.horoToggle = () => {
-    if(on()){ if(confirm("לבטל את התחזית היומית למייל?")) setHoro(false); }
-    else if(confirm("להפעיל תחזית אסטרולוגית ונומרולוגית למייל, כל בוקר ב-07:00 (ראשון–שישי)?\n(לא עולה כלום מ-Claude – נכתבת ע\"י Gemini)")) setHoro(true);
-  };
+  window.horoToggle = horoSheet;
   window.horoTest = async () => { try{ await ozGas({action:"horo_test"}); toast("📧 נשלחה תחזית לדוגמה – בדוק את המייל"); }catch(e){ toast("לא נשלח: " + e.message); } };
   // keep the keys in the script fresh (once a day, only when it is on)
   setTimeout(() => { try{ if(on() && localStorage.getItem("horoSync") !== new Date().toDateString()){
