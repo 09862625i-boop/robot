@@ -1,0 +1,5 @@
+2026-12-09T07:35 keys=8 recorded=18 total=88/315 fails=6
+   gemini-2.5-flash 404 {   "error": {     "code": 404,     "message": "This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest featu
+   gemini-flash-latest quota: {   "error": {     "code": 429,     "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error,
+   gemini-2.5-flash-lite 404 {   "error": {     "code": 404,     "message": "This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest 
+   all keys/models failed

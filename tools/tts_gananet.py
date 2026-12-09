@@ -15,7 +15,7 @@ STYLE = {
 NIQ = ("הוסף ניקוד מלא ומדויק לטקסט העברי הבא, לפי הדקדוק והמסורת (למשל: מִקֵּץ, פַּרְעֹה, וַיִּגַּשׁ, וַיְחִי, יְהוּדָה, מְנַשֶּׁה, אֶפְרַיִם). "
        "ניקוד לפי ההגייה הישראלית המקובלת בלימוד תורה לילדים. אל תשנה שום מילה, סימן או מספר – רק הוסף ניקוד. "
        "מספרים כתובים בספרות – כתוב אותם במילים מנוקדות. החזר רק את הטקסט המנוקד, בלי שום הסבר:\n")
-dead = set(); ki = 0
+dead = set(); ki = 0; errs = []
 def call(models, body, want):
     global ki
     for rnd in range(len(KEYS)):
@@ -33,10 +33,10 @@ def call(models, body, want):
                     continue
                 except urllib.error.HTTPError as e:
                     msg = e.read().decode("utf-8", "ignore"); c = e.code
-                    if c == 429 and re.search(r"day|Day|limit: 0", msg): dead.add((k, m)); break
+                    if c == 429 and re.search(r"day|Day|limit: 0", msg): dead.add((k, m)); errs.append(m + " quota: " + msg[:160]); break
                     if c == 429: time.sleep(30); continue
                     if c in (500, 503): time.sleep(5); continue
-                    dead.add((k, m)); print("  ", m, c, msg[:150]); break
+                    dead.add((k, m)); print("  ", m, c, msg[:150]); errs.append(m + " " + str(c) + " " + msg[:200]); break
                 except Exception as e:
                     print("  err", e); time.sleep(3)
     raise RuntimeError("all keys/models failed")
@@ -51,13 +51,13 @@ except Exception: idx = {}
 fix = {}
 try: fix = json.load(open("gananet/fix.json", encoding="utf-8"))     # hand corrections: {"text": "מנוקד נכון"}
 except Exception: pass
-done = fail = 0
+done = fail = 0; errs = []
 for L in lines:
     key = L["v"] + "|" + L["t"]
     name = hashlib.md5(key.encode()).hexdigest()[:12] + ".mp3"
     if key in idx and os.path.exists("gananet/audio/" + idx[key]["f"]) and not L.get("redo"): continue
     try:
-        nq = fix.get(L["t"]) or niqqud(L["t"])
+        nq = L.get("n") or fix.get(L["t"]) or niqqud(L["t"])
         pcm = call(TTS_MODELS, {"contents": [{"parts": [{"text": STYLE[L["v"]] + "\n" + nq}]}],
               "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": VOICE}}}}}, "audio")
         open("/tmp/a.pcm", "wb").write(pcm)
@@ -65,7 +65,11 @@ for L in lines:
         idx[key] = {"f": name, "n": nq}; done += 1; print("ok", L["v"], L["t"][:40])
         if done % 10 == 0: json.dump(idx, open("gananet/audio/index.json", "w", encoding="utf-8"), ensure_ascii=False, indent=0)
     except Exception as e:
-        fail += 1; print("fail", L["t"][:40], e)
+        fail += 1; print("fail", L["t"][:40], e); errs.append(str(e)[:200])
         if fail > 5 and "all keys" in str(e): break      # today's quota is over – the rest tomorrow
 json.dump(idx, open("gananet/audio/index.json", "w", encoding="utf-8"), ensure_ascii=False, indent=0)
 print("recorded", done, "total", len(idx), "of", len(lines))
+import datetime
+with open("gananet/audio/log.txt", "a", encoding="utf-8") as f:
+    f.write(datetime.datetime.utcnow().isoformat()[:16] + f" keys={len(KEYS)} recorded={done} total={len(idx)}/{len(lines)} fails={fail}\n")
+    for e in list(dict.fromkeys(errs))[:8]: f.write("   " + e.replace("\n", " ") + "\n")
