@@ -1,17 +1,15 @@
 # narration for the welfare/supported-housing video: reads sarton/lines.json, adds full niqqud with Gemini, records each line (Gemini TTS)
-# kid lines = warm cheder-teacher voice, big lines = calm avrech voice. Lines already recorded are skipped – run again to finish.
+# one narrator voice. Lines already recorded are skipped – run again to finish.
 import base64, hashlib, json, os, re, subprocess, sys, time, urllib.request, urllib.error
 KEYS = [k for k in re.split(r"[,\s;]+", os.environ.get("GEMINI_KEYS", "")) if k.strip()]
 if not KEYS: print("no GEMINI_KEYS"); sys.exit(0)
 TTS_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"]
-TXT_MODELS = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite"]
+TXT_MODELS = ["gemini-flash-latest", "gemini-3-flash-preview", "gemini-2.5-flash"]
 VOICE = "Charon"
 STYLE = {
- "kid": ("Read aloud in Hebrew, in a warm male voice, with modern Israeli pronunciation, like a kind cheder teacher (melamed) "
-         "talking to small children: happy, clear, a bit slow, lively and encouraging, with a light sing-song. "
-         "Read exactly as written, following every vowel mark:"),
- "big": ("Read aloud in Hebrew, in a male voice, with modern Israeli pronunciation, like a yeshiva avrech talking to older boys: "
-         "calm, clear, friendly, normal pace, not childish. Read exactly as written, following every vowel mark:")}
+ "narr": ("Read aloud in Hebrew, in a mature, warm, confident male voice, with modern Israeli pronunciation, "
+          "like a professional narrator of a company presentation video: calm, clear, natural pace, short pauses between sentences, "
+          "serious but optimistic, not dramatic and not salesy. Read exactly as written, following every vowel mark:")}
 NIQ = ("הוסף ניקוד מלא ומדויק לטקסט העברי הבא, לפי ההגייה הישראלית המקובלת בעברית מדוברת עכשווית. "
        " אל תשנה שום מילה, סימן או מספר – רק הוסף ניקוד. "
        "מספרים כתובים בספרות – כתוב אותם במילים מנוקדות. החזר רק את הטקסט המנוקד, בלי שום הסבר:\n")
@@ -58,7 +56,7 @@ for L in lines:
     if key in idx and os.path.exists("sarton/audio/" + idx[key]["f"]) and not L.get("redo"): continue
     try:
         nq = fix.get(L["t"]) or niqqud(L["t"])
-        pcm = call(TTS_MODELS, {"contents": [{"parts": [{"text": STYLE[L["v"]] + "\n" + nq}]}],
+        pcm = call(TTS_MODELS, {"contents": [{"parts": [{"text": STYLE.get(L["v"], STYLE["narr"]) + "\n" + nq}]}],
               "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": VOICE}}}}}, "audio")
         open("/tmp/a.pcm", "wb").write(pcm)
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "/tmp/a.pcm", "-b:a", "48k", "sarton/audio/" + name], check=True)
