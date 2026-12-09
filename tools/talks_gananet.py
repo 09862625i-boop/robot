@@ -112,3 +112,6 @@ with open("gananet/talks/log.txt", "a", encoding="utf-8") as fo:
     fo.write(datetime.datetime.utcnow().isoformat()[:16] + f" keys={len(KEYS)} wrote={wrote} recorded={rec} done={sum(1 for x in idx.values() if x.get('mp3'))}/{len(items)*2}\n")
     for x in list(dict.fromkeys(errs))[:10]: fo.write("   " + x + "\n")
 push()
+# when all the talks are done: the year-round quizzes
+if os.path.exists("tools/quiz_gananet.py") and __name__ == "__main__" and sum(1 for x in idx.values() if x.get("mp3")) >= 2 * len(items) and time.time() - T0 < LIMIT:
+    subprocess.run([sys.executable, "tools/quiz_gananet.py"], env=dict(os.environ, QUIZ_MINUTES=str(int((LIMIT - (time.time() - T0)) / 60))))
