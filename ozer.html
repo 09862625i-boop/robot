@@ -115,7 +115,7 @@ if(!window.speechSynthesis){
   <input id="songFile" type="file" accept="audio/*" multiple style="display:none" onchange="addSongs(this)">
   <div id="songList" style="margin-top:8px"></div>
 </div>
-<h1>🤖 הרובוט המשפחתי – גרסה 161</h1>
+<h1>🤖 הרובוט המשפחתי – גרסה 163</h1>
 
 <div>
   <button onclick="openSettings()">⚙️ הגדרות הורים</button>
@@ -4232,7 +4232,7 @@ if(window.ROBI_KIND === "ozer"){
     const mime = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
     let where = [];
     try{ if(window.RobiPhone && RobiPhone.saveB64){ const r = RobiPhone.saveB64(name, mime, b64); if(r === "ok" || r === "saved") where.push("נשמרה בטלפון (הורדות → אליעזר)"); } }catch(e){}
-    try{ if(typeof gas === "function"){ const k = await gas({action:"drive_upload", folder:"מצגות", create:true, name, mime, data: b64}); where.push("הועלתה לדרייב לתיקייה " + (k.folder || "מצגות")); } }catch(e){}
+    try{ if(window.ozGas){ const k = await ozGas({action:"drive_upload", folder:"מצגות", create:true, name, mime, data: b64}); where.push("הועלתה לדרייב לתיקייה " + (k.folder || "מצגות")); } }catch(e){}
     if(!where.length){ try{ const l = document.createElement("a"); l.href = "data:" + mime + ";base64," + b64; l.download = name; document.body.appendChild(l); l.click(); l.remove(); where.push("ירדה למכשיר"); }catch(e){} }
     addLog("bot", "✅ המצגת מוכנה: " + name + "\n" + (d.slides.length + 1) + " שקופיות" + (imgs ? ", " + imgs + " תמונות" : "") + "\n" + where.join("\n"));
     return "המצגת מוכנה (" + (d.slides.length + 1) + " שקופיות). " + where.join(", ") + ". אמור את זה בקצרה.";
@@ -4382,10 +4382,10 @@ if(window.ROBI_KIND === "ozer"){
     if(!pin){
       pinBox("בחר קוד של 4 ספרות (תזכור אותו!)", a => { if(!/^\d{4}$/.test(a)){ toast("צריך בדיוק 4 ספרות"); return; }
         pinBox("הקלד שוב את הקוד לאישור", b => { if(b !== a){ toast("הקודים לא זהים, נסה שוב"); return; }
-          try{ localStorage.setItem("ozSitesPin", a); }catch(e){} window.openRegesh && window.openRegesh(true); }); });
+          try{ localStorage.setItem("ozSitesPin", a); }catch(e){} window.ozHidden && window.ozHidden(); }); });
       return;
     }
-    pinBox("קוד", c => { if(c === pin) window.openRegesh && window.openRegesh(true); });   // wrong code – nothing happens
+    pinBox("קוד", c => { if(c === pin) window.ozHidden && window.ozHidden(); });   // wrong code – nothing happens
   };
   let lpT = null;
   const down = e => { const t = e.target.closest && e.target.closest("#chatHead .nm, #chatHead #chImg, h1"); if(!t) return; clearTimeout(lpT); lpT = setTimeout(() => { lpT = null; askPin(); }, 3000); };
@@ -4396,6 +4396,16 @@ if(window.ROBI_KIND === "ozer"){
   document.addEventListener("contextmenu", e => { if(e.target.closest && e.target.closest("#chatHead, h1")) e.preventDefault(); }, true);
   document.addEventListener("selectstart", e => { if(e.target.closest && e.target.closest("#chatHead, h1")) e.preventDefault(); }, true);
 }
+</script>
+<script>
+// a shared helper for the "דוור" script (the original gas() is hidden inside another block)
+window.ozGas = async function(payload){
+  const url = localStorage.getItem("mailUrl"), sec = localStorage.getItem("gasSecret");
+  if(!url) throw new Error("אין כתובת דוור – בתפריט: 📧 כתובת מייל למסמכים");
+  if(!sec) throw new Error("אין קוד סודי – בתפריט: 📧 כתובת מייל למסמכים");
+  const r = await fetch(url, {method:"POST", headers:{"Content-Type":"text/plain"}, body: JSON.stringify(Object.assign({secret: sec}, payload))});
+  const j = await r.json(); if(j.error) throw new Error(j.error === "no" ? "הקוד הסודי לא נכון" : j.error); return j;
+};
 </script>
 <script>
 // ================= 📔 יומן יומי – גרסה 152 =================
@@ -4808,7 +4818,7 @@ if(window.ROBI_KIND === "ozer"){
     const data = ready64 || b64utf8(text), where = [];
     try{ if(window.RobiPhone && RobiPhone.saveB64){ const r = RobiPhone.saveB64(name, mime, data); if(r === "ok" || r === "saved") where.push("📱 נשמר בטלפון (הורדות ← אליעזר)"); } }catch(e){}
     let link = "";
-    try{ if(typeof gas === "function"){ const k = await gas({action:"drive_upload", folder:"קבצים מאליעזר", create:true, name, mime, data}); where.push("☁️ נשמר בדרייב בתיקייה \"" + (k.folder || "קבצים מאליעזר") + "\""); link = k.url || ""; } }catch(e){ where.push("⚠️ לדרייב לא נשמר (" + e.message + ")"); }
+    try{ if(window.ozGas){ const k = await ozGas({action:"drive_upload", folder:"קבצים מאליעזר", create:true, name, mime, data}); where.push("☁️ נשמר בדרייב בתיקייה \"" + (k.folder || "קבצים מאליעזר") + "\""); link = k.url || ""; } }catch(e){ where.push("⚠️ לדרייב לא נשמר (" + e.message + ")"); }
     if(!where.length || where.every(w => /⚠️/.test(w))){ try{ const l = document.createElement("a"); l.href = "data:" + mime + ";base64," + data; l.download = name; document.body.appendChild(l); l.click(); l.remove(); where.push("⬇️ ירד כקובץ"); }catch(e){} }
     addHist({name, at: Date.now(), link});
     return where;
@@ -4949,7 +4959,7 @@ if(window.ROBI_KIND === "ozer"){
   const on = () => localStorage.getItem("horoOn") === "1";
   async function setHoro(v){
     try{
-      const r = await gas({action:"horo_set", on: v, keys: getKeys(), models: SMART_MODELS.slice(0, 5)});
+      const r = await ozGas({action:"horo_set", on: v, keys: getKeys(), models: SMART_MODELS.slice(0, 5)});
       if(r && r.ok){ localStorage.setItem("horoOn", v ? "1" : "0"); localStorage.setItem("horoSync", new Date().toDateString());
         toast(v ? "🔮 הופעל: כל בוקר ב-07:00 (ראשון–שישי) תגיע תחזית למייל" : "🔮 בוטל: לא יישלחו יותר תחזיות"); }
       else toast("לא הצלחתי (" + ((r && r.error) || "שגיאה") + "). אולי צריך לעדכן את הדוור.");
@@ -4959,10 +4969,10 @@ if(window.ROBI_KIND === "ozer"){
     if(on()){ if(confirm("לבטל את התחזית היומית למייל?")) setHoro(false); }
     else if(confirm("להפעיל תחזית אסטרולוגית ונומרולוגית למייל, כל בוקר ב-07:00 (ראשון–שישי)?\n(לא עולה כלום מ-Claude – נכתבת ע\"י Gemini)")) setHoro(true);
   };
-  window.horoTest = async () => { try{ await gas({action:"horo_test"}); toast("📧 נשלחה תחזית לדוגמה – בדוק את המייל"); }catch(e){ toast("לא נשלח: " + e.message); } };
+  window.horoTest = async () => { try{ await ozGas({action:"horo_test"}); toast("📧 נשלחה תחזית לדוגמה – בדוק את המייל"); }catch(e){ toast("לא נשלח: " + e.message); } };
   // keep the keys in the script fresh (once a day, only when it is on)
   setTimeout(() => { try{ if(on() && localStorage.getItem("horoSync") !== new Date().toDateString()){
-    gas({action:"horo_keys", keys: getKeys(), models: SMART_MODELS.slice(0, 5)}).then(() => localStorage.setItem("horoSync", new Date().toDateString())).catch(() => {}); } }catch(e){} }, 8000);
+    ozGas({action:"horo_keys", keys: getKeys(), models: SMART_MODELS.slice(0, 5)}).then(() => localStorage.setItem("horoSync", new Date().toDateString())).catch(() => {}); } }catch(e){} }, 8000);
   const _menu = window.openChatMenu;
   if(_menu) window.openChatMenu = function(){
     _menu.apply(this, arguments);
@@ -4975,5 +4985,26 @@ if(window.ROBI_KIND === "ozer"){
 }
 </script>
 
+<script>
+// ================= the hidden corner (after the secret code): מקום בטוח or חיפוש =================
+if(window.ROBI_KIND === "ozer"){
+  window.ozHidden = function(){
+    document.querySelectorAll(".ozHid").forEach(x => x.remove());
+    const o = document.createElement("div"); o.className = "ozHid";
+    o.style.cssText = "position:fixed;inset:0;z-index:100900;background:#000a;display:flex;align-items:center;justify-content:center;direction:rtl";
+    o.innerHTML = '<div style="background:#fff;border-radius:20px;padding:18px;width:85%;max-width:360px;display:grid;gap:12px">' +
+      '<button class="a" style="padding:18px;font-size:21px;border:0;border-radius:14px;background:#3b5bdb;color:#fff">🕊 מקום בטוח</button>' +
+      '<button class="b" style="padding:18px;font-size:21px;border:0;border-radius:14px;background:#008069;color:#fff">🔎 חיפוש</button>' +
+      '<button class="c" style="padding:12px;font-size:17px;border:0;border-radius:14px;background:#eee;color:#222">סגור</button></div>';
+    o.onclick = e => { if(e.target === o) o.remove(); };
+    o.querySelector(".a").onclick = () => { o.remove(); window.openRegesh && window.openRegesh(true); };
+    o.querySelector(".b").onclick = () => { o.remove();
+      try{ if(window.RobiPhone && RobiPhone.openSearch){ RobiPhone.openSearch(); return; } }catch(e){}
+      toast("כדי שהחיפוש יעבוד צריך להתקין את הגרסה החדשה של אליעזר (APK)"); };
+    o.querySelector(".c").onclick = () => o.remove();
+    document.body.appendChild(o);
+  };
+}
+</script>
 </body>
 </html>
