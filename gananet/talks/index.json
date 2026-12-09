@@ -19,6 +19,26 @@
 "kind": "p",
 "name": "מקץ",
 "v": "kid",
-"txt": "מקץ_kid.txt"
+"txt": "מקץ_kid.txt",
+"mp3": "מקץ_kid.mp3",
+"sec": 252
+},
+"p|מקץ|big": {
+"kind": "p",
+"name": "מקץ",
+"v": "big",
+"checked": 1,
+"txt": "מקץ_big.txt",
+"mp3": "מקץ_big.mp3",
+"sec": 285
+},
+"p|ויגש|kid": {
+"kind": "p",
+"name": "ויגש",
+"v": "kid",
+"checked": 1,
+"txt": "ויגש_kid.txt",
+"mp3": "ויגש_kid.mp3",
+"sec": 273
 }
 }
