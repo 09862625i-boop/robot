@@ -63,7 +63,7 @@ function quizFor(name,ag){ if(DATA.par[name]) return DATA.par[name][ag]; const e
  return e.qs.filter(x=>x.qf).map(x=>({q:x.q,a:[x.a,...(x.accept||[])],show_a:x.a,h:x.hint,e:x.explain,qf:"quiz/"+x.qf,af:"quiz/"+x.af})); }
 function fillPar(){ const sel=$("par"); if(!sel) return; const names=[...new Set([...Object.keys(DATA.par),...Object.values(QUIZ).map(e=>e.name)])]; if(!names.length) return;
  const today=new Date().toISOString().slice(0,10), clean=x=>(x||"").replace(/["״׳']/g,"").replace(/־/g," ");
- let now=null; for(const c of CAL){ if(c.date<today) continue; const hit=names.find(n=>clean(c.he).replace(/^פרשת /,"").split(/[-–]/).map(t=>t.trim()).includes(n)||(c.cat==="holiday"&&clean(c.he).includes(clean(n)))); if(hit){now=hit;break} }
+ let now=null; for(const c of CAL){ if(c.date<today||/קטן|Katan/.test((c.he||"")+(c.en||""))) continue; const hit=names.find(n=>clean(c.he).replace(/^פרשת /,"").split(/[-–]/).map(t=>t.trim()).includes(n)||(c.cat==="holiday"&&clean(c.he).includes(clean(n)))); if(hit){now=hit;break} }
  sel.innerHTML=""; names.forEach(n=>{const o=document.createElement("option");o.value=n;o.textContent=(QUIZ[n+"|3-5"]&&QUIZ[n+"|3-5"].kind==="h"?"🎉 ":"📜 פרשת ")+n+(n===now?"  ← השבוע":"");sel.appendChild(o)});
  if(now) par=now; sel.value=par; }
 async function showTalks(){
@@ -74,7 +74,7 @@ async function showTalks(){
  // what now: a holiday in the next 10 days, otherwise this week's parasha
  const today=new Date().toISOString().slice(0,10), lim=new Date(Date.now()+10*864e5).toISOString().slice(0,10), clean=s=>(s||"").replace(/["״׳']/g,"").replace(/־/g," ");
  let pick=null;
- for(const c of CAL){ if(c.date<today||c.date>lim||c.cat!=="holiday")continue; const h=ready.find(x=>x.kind==="h"&&clean(c.he).includes(clean(x.name))); if(h){pick=h;break} }
+ for(const c of CAL){ if(c.date<today||c.date>lim||c.cat!=="holiday"||/קטן|Katan/.test((c.he||"")+(c.en||"")))continue; const h=ready.find(x=>x.kind==="h"&&clean(c.he).includes(clean(x.name))); if(h){pick=h;break} }
  if(!pick) for(const c of CAL){ if(c.date<today||c.cat!=="parashat")continue; const p=ready.find(x=>x.kind==="p"&&clean(c.he).replace(/^פרשת /,"").split(/[-–]/).map(s=>s.trim()).includes(x.name)); if(p){pick=p;break} }
  ready.sort((a,b)=>a.kind===b.kind?0:a.kind==="h"?1:-1);
  ready.forEach(x=>{const o=document.createElement("option");o.value=x.mp3;o.textContent=(x.kind==="p"?"📜 פרשת ":"🎉 ")+x.name+(x===pick?"  ← השבוע":"");o._x=x;sel.appendChild(o)});

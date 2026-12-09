@@ -22,6 +22,7 @@ def prompt(name, kind, v):
             "סגנון: רבי/מלמד חם בתלמוד תורה חרדי-דתי, ביראת שמים, מדבר ישירות אל הילדים ('ילדים יקרים'). "
             "אורך: " + ("380–450" if v == "kid" else "450–520") + " מילים (שלוש עד ארבע דקות דיבור). "
             "דיוק: רק עובדות מהפסוקים, מרש\"י ומחז\"ל מוכרים. אל תמציא מדרשים, שמות או מספרים. אם אינך בטוח – אל תכתוב את זה. "
+            "צניעות וטהרת הלשון – חובה מוחלטת: אסור שום מילה, רמז או נושא שאינם צנועים. בנושאים רגישים בפרשה (כמו יהודה ותמר, אשת פוטיפר, דינה, זמרי וכזבי, עריות, נגעים בגוף, טומאה וטהרה של אישה, ממזרות, סוטה ודומיהם) – אל תספר עליהם בכלל, ודלג לנושאים אחרים בפרשה. ""בלי אלימות מפחידה ובלי תיאורים קשים (מוות, דם, עונשים) – רק במשפט עדין וקצר אם הכרחי. בלי לשון הרע על אף אדם או ציבור. בלי מחלוקות פוליטיות. "
             "את שם ה' כתוב 'הַקָּדוֹשׁ בָּרוּךְ הוּא' או 'הַשֵּׁם'. בלי כותרות, בלי סימני עיצוב, בלי אמוג'י – רק טקסט לדיבור. "
             "כתוב בניקוד מלא ומדויק על כל מילה (כדי שהקורא יבטא נכון). מספרים – במילים.")
 dead = set(); ki = 0; errs = []
@@ -73,7 +74,7 @@ items = [("p", n) for n in PARASHOT] + [("h", n) for n in HAGIM]
 try:
     cal = json.load(open("gananet/calendar.json", encoding="utf-8")); today = datetime.date.today().isoformat(); soon = {}
     for c in cal:
-        if c["date"] < today: continue
+        if c["date"] < today or re.search(r"קטן|Katan", (c.get("he") or "") + (c.get("en") or "")): continue
         for kind, n in items:
             if n not in soon and n.replace("\"", "").replace("״", "") in (c.get("he") or "").replace("\"", "").replace("״", "").replace("־", " "): soon[n] = c["date"]
     items.sort(key=lambda x: soon.get(x[1], "9999"))
@@ -91,6 +92,12 @@ for kind, n in items:
             if not e.get("txt"):
                 t = call(TXT, {"contents": [{"parts": [{"text": prompt(n, kind, v)}]}], "generationConfig": {"temperature": 0.4}}, "text")
                 t = re.sub(r"[*#_>`]", "", t).strip()
+                # automatic check: modesty, age, accuracy – fix before recording
+                chk = call(TXT, {"contents": [{"parts": [{"text": "אתה עורך תוכן קפדן לתלמוד תורה חרדי. בדוק את השיחה הבאה ל" + ("ילדים קטנים" if v == "kid" else "בני נוער") + ": "
+                      "1) צניעות – אין שום מילה, רמז או נושא לא צנוע; 2) מתאים לגיל; 3) עובדות מדויקות לפי הפסוקים, רש\"י וחז\"ל; 4) בלי תיאורים מפחידים ובלי לשון הרע. "
+                      "אם הכול תקין – החזר רק את המילה: תקין. אם יש בעיה – החזר את כל השיחה המתוקנת בלבד, בניקוד מלא, בלי הסברים.\n\n" + t}]}], "generationConfig": {"temperature": 0}}, "text")
+                if chk.strip().strip(".") != "תקין" and len(chk) > 0.6 * len(t): t = re.sub(r"[*#_>`]", "", chk).strip(); e["fixed"] = 1
+                e["checked"] = 1
                 open("gananet/talks/" + f + ".txt", "w", encoding="utf-8").write(t); e["txt"] = f + ".txt"; idx[key] = e; wrote += 1
             if not e.get("mp3"):
                 t = open("gananet/talks/" + e["txt"], encoding="utf-8").read(); pcm = b""
