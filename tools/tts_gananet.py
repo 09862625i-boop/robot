@@ -81,3 +81,6 @@ import datetime
 with open("gananet/audio/log.txt", "a", encoding="utf-8") as f:
     f.write(datetime.datetime.utcnow().isoformat()[:16] + f" keys={len(KEYS)} recorded={done} total={len(idx)}/{len(lines)} fails={fail}\n")
     for e in list(dict.fromkeys(errs))[:8]: f.write("   " + e.replace("\n", " ") + "\n")
+# then: the talks on the parasha / holidays (in the time that is left)
+if os.path.exists("tools/talks_gananet.py"):
+    subprocess.run([sys.executable, "tools/talks_gananet.py"], env=dict(os.environ, TALK_MINUTES="270"))
