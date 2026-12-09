@@ -4,7 +4,7 @@ import base64, hashlib, json, os, re, subprocess, sys, time, urllib.request, url
 KEYS = [k for k in re.split(r"[,\s;]+", os.environ.get("GEMINI_KEYS", "")) if k.strip()]
 if not KEYS: print("no GEMINI_KEYS"); sys.exit(0)
 TTS_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"]
-TXT_MODELS = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite"]
+TXT_MODELS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash", "gemini-flash-latest"]
 VOICE = "Charon"
 STYLE = {
  "kid": ("Read aloud in Hebrew, in a warm male voice, with modern Israeli pronunciation, like a kind cheder teacher (melamed) "
@@ -34,7 +34,7 @@ def call(models, body, want):
                 except urllib.error.HTTPError as e:
                     msg = e.read().decode("utf-8", "ignore"); c = e.code
                     if c == 429 and re.search(r"day|Day|limit: 0", msg): dead.add((k, m)); errs.append(m + " quota: " + msg[:160]); break
-                    if c == 429: time.sleep(30); continue
+                    if c == 429: dead.add((k, m)); errs.append(m + " busy 429"); break   # don't wait – try the next key
                     if c in (500, 503): time.sleep(5); continue
                     dead.add((k, m)); print("  ", m, c, msg[:150]); errs.append(m + " " + str(c) + " " + msg[:200]); break
                 except Exception as e:
@@ -51,8 +51,16 @@ except Exception: idx = {}
 fix = {}
 try: fix = json.load(open("gananet/fix.json", encoding="utf-8"))     # hand corrections: {"text": "מנוקד נכון"}
 except Exception: pass
-done = fail = 0; errs = []
+done = fail = 0; errs = []; T0 = time.time()
+def save_push():
+    # save progress to GitHub now, so nothing is lost if the run is stopped
+    json.dump(idx, open("gananet/audio/index.json", "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+    try:
+        subprocess.run("git config user.name robi-bot; git config user.email 41898282+github-actions[bot]@users.noreply.github.com; "
+                       "git add gananet tools && git commit -q -m 'gananet voice (part)' && git pull -q --rebase && git push -q", shell=True, timeout=120)
+    except Exception as e: print("push err", e)
 for L in lines:
+    if time.time() - T0 > 45 * 60: errs.append("time limit – the rest next run"); break
     key = L["v"] + "|" + L["t"]
     name = hashlib.md5(key.encode()).hexdigest()[:12] + ".mp3"
     if key in idx and os.path.exists("gananet/audio/" + idx[key]["f"]) and not L.get("redo"): continue
@@ -63,7 +71,7 @@ for L in lines:
         open("/tmp/a.pcm", "wb").write(pcm)
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "/tmp/a.pcm", "-b:a", "48k", "gananet/audio/" + name], check=True)
         idx[key] = {"f": name, "n": nq}; done += 1; print("ok", L["v"], L["t"][:40])
-        if done % 10 == 0: json.dump(idx, open("gananet/audio/index.json", "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+        if done % 10 == 0: save_push()
     except Exception as e:
         fail += 1; print("fail", L["t"][:40], e); errs.append(str(e)[:200])
         if fail > 5 and "all keys" in str(e): break      # today's quota is over – the rest tomorrow
