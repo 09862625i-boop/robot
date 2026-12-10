@@ -129,5 +129,34 @@
 "txt": "בא_big.txt",
 "mp3": "בא_big.mp3",
 "sec": 179
+},
+"p|בשלח|kid": {
+"kind": "p",
+"name": "בשלח",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "בשלח_kid.txt",
+"mp3": "בשלח_kid.mp3",
+"sec": 101
+},
+"p|בשלח|big": {
+"kind": "p",
+"name": "בשלח",
+"v": "big",
+"checked": 1,
+"txt": "בשלח_big.txt",
+"mp3": "בשלח_big.mp3",
+"sec": 246
+},
+"p|שלח|kid": {
+"kind": "p",
+"name": "שלח",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "שלח_kid.txt",
+"mp3": "שלח_kid.mp3",
+"sec": 238
 }
 }
