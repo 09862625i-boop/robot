@@ -158,5 +158,33 @@
 "txt": "שלח_kid.txt",
 "mp3": "שלח_kid.mp3",
 "sec": 238
+},
+"p|שלח|big": {
+"kind": "p",
+"name": "שלח",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "שלח_big.txt",
+"mp3": "שלח_big.mp3",
+"sec": 186
+},
+"h|ט\"ו בשבט|kid": {
+"kind": "h",
+"name": "ט\"ו בשבט",
+"v": "kid",
+"checked": 1,
+"txt": "ט_ו_בשבט_kid.txt",
+"mp3": "ט_ו_בשבט_kid.mp3",
+"sec": 283
+},
+"h|ט\"ו בשבט|big": {
+"kind": "h",
+"name": "ט\"ו בשבט",
+"v": "big",
+"checked": 1,
+"txt": "ט_ו_בשבט_big.txt",
+"mp3": "ט_ו_בשבט_big.mp3",
+"sec": 282
 }
 }
