@@ -214,5 +214,34 @@
 "txt": "משפטים_kid.txt",
 "mp3": "משפטים_kid.mp3",
 "sec": 247
+},
+"p|משפטים|big": {
+"kind": "p",
+"name": "משפטים",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "משפטים_big.txt",
+"mp3": "משפטים_big.mp3",
+"sec": 234
+},
+"p|תרומה|kid": {
+"kind": "p",
+"name": "תרומה",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "תרומה_kid.txt",
+"mp3": "תרומה_kid.mp3",
+"sec": 305
+},
+"p|תרומה|big": {
+"kind": "p",
+"name": "תרומה",
+"v": "big",
+"checked": 1,
+"txt": "תרומה_big.txt",
+"mp3": "תרומה_big.mp3",
+"sec": 289
 }
 }
