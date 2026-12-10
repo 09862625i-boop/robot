@@ -272,5 +272,33 @@
 "txt": "צו_kid.txt",
 "mp3": "צו_kid.mp3",
 "sec": 290
+},
+"p|צו|big": {
+"kind": "p",
+"name": "צו",
+"v": "big",
+"checked": 1,
+"txt": "צו_big.txt",
+"mp3": "צו_big.mp3",
+"sec": 260
+},
+"p|כי תשא|kid": {
+"kind": "p",
+"name": "כי תשא",
+"v": "kid",
+"checked": 1,
+"txt": "כי_תשא_kid.txt",
+"mp3": "כי_תשא_kid.mp3",
+"sec": 256
+},
+"p|כי תשא|big": {
+"kind": "p",
+"name": "כי תשא",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "כי_תשא_big.txt",
+"mp3": "כי_תשא_big.mp3",
+"sec": 244
 }
 }
