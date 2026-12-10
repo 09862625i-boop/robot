@@ -69,5 +69,35 @@
 "txt": "ויחי_big.txt",
 "mp3": "ויחי_big.mp3",
 "sec": 194
+},
+"p|שמות|kid": {
+"kind": "p",
+"name": "שמות",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "שמות_kid.txt",
+"mp3": "שמות_kid.mp3",
+"sec": 276
+},
+"p|שמות|big": {
+"kind": "p",
+"name": "שמות",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "שמות_big.txt",
+"mp3": "שמות_big.mp3",
+"sec": 300
+},
+"p|וארא|kid": {
+"kind": "p",
+"name": "וארא",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "וארא_kid.txt",
+"mp3": "וארא_kid.mp3",
+"sec": 269
 }
 }
