@@ -186,5 +186,33 @@
 "txt": "ט_ו_בשבט_big.txt",
 "mp3": "ט_ו_בשבט_big.mp3",
 "sec": 282
+},
+"p|יתרו|kid": {
+"kind": "p",
+"name": "יתרו",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "יתרו_kid.txt",
+"mp3": "יתרו_kid.mp3",
+"sec": 297
+},
+"p|יתרו|big": {
+"kind": "p",
+"name": "יתרו",
+"v": "big",
+"checked": 1,
+"txt": "יתרו_big.txt",
+"mp3": "יתרו_big.mp3",
+"sec": 291
+},
+"p|משפטים|kid": {
+"kind": "p",
+"name": "משפטים",
+"v": "kid",
+"checked": 1,
+"txt": "משפטים_kid.txt",
+"mp3": "משפטים_kid.mp3",
+"sec": 247
 }
 }
