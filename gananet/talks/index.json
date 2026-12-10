@@ -243,5 +243,34 @@
 "txt": "תרומה_big.txt",
 "mp3": "תרומה_big.mp3",
 "sec": 289
+},
+"p|תצוה|kid": {
+"kind": "p",
+"name": "תצוה",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "תצוה_kid.txt",
+"mp3": "תצוה_kid.mp3",
+"sec": 276
+},
+"p|תצוה|big": {
+"kind": "p",
+"name": "תצוה",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "תצוה_big.txt",
+"mp3": "תצוה_big.mp3",
+"sec": 269
+},
+"p|צו|kid": {
+"kind": "p",
+"name": "צו",
+"v": "kid",
+"checked": 1,
+"txt": "צו_kid.txt",
+"mp3": "צו_kid.mp3",
+"sec": 290
 }
 }
