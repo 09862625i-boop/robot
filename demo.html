@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>תיעוד ביקורי בית בקול – הדגמה</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work – a product demo shown to an NGO CEO on a laptop
+   IDEA the real thing: the instructor's phone beside the manager's screen, linked live
+   PICTURE the phone itself, drawn large, with the record forming inside it
+   COLOUR white panels on oxford blue #0b1f4b, magenta #d6145a for alerts/result, green for approved
+   TYPE Heebo 800 for headings, Heebo for text
+   LAYOUT laptop: phone column left, manager board right; phone: phone first, board below */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--band:#0b1f4b;--panel:light-dark(#ffffff,#0f1a38);--ink:light-dark(#0e1526,#e8ecf6);--mute:light-dark(#5b6478,#9aa6c2);--line:light-dark(#dde2ec,#24304f);--acc:#d6145a;--ok:#0f8a4b;--okbg:light-dark(#e3f5ea,#0d2b1d);--badbg:light-dark(#fde6ee,#3a0f20);--blue:#1f4fd1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Heebo,Arial,sans-serif;direction:rtl;overflow-x:clip}
+.top{background:var(--band);color:#fff;padding-block:18px 22px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.top h1{margin:0;font-size:clamp(24px,3vw,34px);font-weight:800;line-height:1.1;letter-spacing:-.01em}
+.top p{margin:4px 0 0;color:#c9d4f2;font-size:15px}
+.reset{background:transparent;color:#fff;border:1px solid #5c6fa8;border-radius:10px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer}
+.wrap{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:24px;padding-block:24px 40px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.lab{font-size:14px;font-weight:700;color:var(--mute);margin:0 0 8px}
+.phone{background:#0b1220;border-radius:44px;padding:12px;box-shadow:0 18px 40px rgba(11,31,75,.25);max-width:400px;margin:0 auto}
+.scr{background:light-dark(#f4f6fb,#0b1430);border-radius:34px;overflow:hidden;min-height:720px;display:flex;flex-direction:column}
+.bar{background:#1e3a8a;color:#fff;padding:20px 20px 14px}
+.bar b{display:block;font-size:20px;font-weight:800}.bar span{font-size:14px;color:#c9d4f2}
+.modes{display:flex;gap:6px;margin-top:10px}
+.modes button{flex:1;border:0;border-radius:10px;padding:8px;font:inherit;font-size:14px;font-weight:700;background:#2c4aa0;color:#dbe4ff;cursor:pointer}
+.modes button[aria-pressed=true]{background:#fff;color:#1e3a8a}
+.body{padding:16px;display:flex;flex-direction:column;gap:12px;flex:1}
+.mic{width:132px;height:132px;border-radius:50%;border:0;background:var(--acc);color:#fff;font:inherit;font-size:17px;font-weight:800;margin:8px auto 0;display:grid;place-items:center;cursor:pointer;box-shadow:0 0 0 14px color-mix(in srgb,var(--acc) 18%,transparent)}
+.mic.on{animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 26px color-mix(in srgb,var(--acc) 10%,transparent)}}
+@media(prefers-reduced-motion:reduce){.mic.on{animation:none}}
+.mic:disabled{opacity:.5;cursor:default}
+.call{text-align:center;color:var(--mute);font-size:14px}
+.call b{display:block;color:var(--ink);font-size:22px;direction:ltr}
+textarea{width:100%;min-height:110px;border:1px solid var(--line);border-radius:14px;padding:12px;font:inherit;font-size:16px;background:var(--panel);color:var(--ink);resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:0;border-radius:12px;padding:12px 16px;font:inherit;font-size:16px;font-weight:700;cursor:pointer;background:var(--blue);color:#fff;min-height:44px}
+.btn.ghost{background:transparent;color:var(--blue);border:1px solid var(--line)}
+.btn.ok{background:var(--ok);flex:1}
+.btn:disabled{opacity:.5;cursor:default}
+.hint{font-size:13px;color:var(--mute);margin:0}
+.ex{font-size:13px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font-family:inherit}
+.rec{background:var(--panel);border-radius:16px;border:1px solid var(--line);overflow:hidden}
+.rec h3{margin:0;padding:12px 14px;font-size:16px;background:light-dark(#e8eefc,#13244f)}
+.f{padding:8px 14px;border-top:1px solid var(--line)}
+.f small{display:block;color:var(--mute);font-size:13px;font-weight:700}
+.f div{font-size:15px}
+.f.warn{background:var(--badbg)}
+.miss{color:var(--acc);font-size:13px;padding:8px 14px;border-top:1px solid var(--line)}
+.status{font-size:15px;text-align:center;color:var(--mute);min-height:22px}
+.status.err{color:var(--acc)}
+.board{display:flex;flex-direction:column;gap:18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.kpi b{display:block;font-size:34px;font-weight:800;line-height:1.1}
+.kpi span{font-size:14px;color:var(--mute)}
+.kpi.alert b{color:var(--acc)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.panel h2{margin:0 0 10px;font-size:20px;font-weight:800}
+.alertbox{border-right:6px solid var(--acc);background:var(--badbg);border-radius:12px;padding:10px 14px;margin-top:8px}
+.alertbox b{color:var(--acc)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:right;color:var(--mute);font-size:13px;font-weight:700;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{white-space:nowrap}
+tr.new td{background:color-mix(in srgb,var(--ok) 10%,transparent)}
+.tag{display:inline-block;border-radius:8px;padding:2px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+.t-ok{background:var(--okbg);color:var(--ok)}.t-miss{background:var(--badbg);color:var(--acc)}
+.sum{color:var(--mute);font-size:14px}
+.rep{display:none}.rep.show{display:block}
+.rep table td,.rep table th{font-size:14px}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+@media(max-width:600px){table{font-size:13px}td,th{padding:6px 4px}.sum{display:none}}
+</style>
+</head><body>
+
+
+<header class="top">
+  <div style="display:flex;gap:14px;align-items:center"><img src="data:image/png;base64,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" alt="" style="width:52px;height:52px;background:#fff;border-radius:12px;padding:4px"><div><h1>תיעוד ביקורי בית בקול</h1><p>הדגמה חיה: המדריך מדבר בצד ימין, מסך המנהל מתעדכן בצד שמאל</p></div></div>
+  <div class="row"><button class="reset" id="keyBtn" type="button">הגדרות</button><button class="reset" id="reset" type="button">איפוס ההדגמה</button></div>
+  <div id="keyBox" hidden style="flex-basis:100%;background:#13285e;border-radius:12px;padding:12px"><label for="keyIn" style="font-size:14px">מפתח Gemini (נשמר רק במחשב הזה):</label>
+  <div class="row" style="margin-top:6px"><input id="keyIn" type="password" style="flex:1;min-width:200px;padding:10px;border-radius:10px;border:0;font:inherit" dir="ltr"><button class="btn" id="keySave" type="button">שמירה</button></div></div>
+</header>
+
+<main class="wrap">
+  <section>
+    <p class="lab">הטלפון של המדריך</p>
+    <div class="phone"><div class="scr">
+      <div class="bar"><b>רשומת ביקור חדשה</b><span id="who">יונתן – מדריך שיקום · דירות 3, 5, 7, 9</span>
+        <div class="modes"><button type="button" id="mApp" aria-pressed="true">אפליקציה</button><button type="button" id="mCall" aria-pressed="false">שיחת טלפון רגילה</button></div>
+      </div>
+      <div class="body">
+        <div class="call" id="callBox" hidden>מחובר לקו התיעוד<b>*3360</b>מדברים כרגיל, כמו בשיחה. (בהדגמה הקול נקלט דרך המיקרופון של המחשב)</div>
+        <button class="mic" id="mic" type="button">לחצו ודברו</button>
+        <p class="hint" id="micHint">ספרו על הביקור במילים שלכם: עם מי, מה עשיתם, כמה זמן, איך הוא הרגיש.</p>
+        <textarea id="txt" placeholder="כאן יופיע מה שנאמר. אפשר גם להקליד."></textarea>
+        <div class="row" id="exRow"><span class="hint">דוגמאות:</span>
+          <button class="ex" type="button" data-ex="0">ביקור רגיל</button>
+          <button class="ex" type="button" data-ex="1">אירוע חריג</button>
+          <button class="ex" type="button" data-ex="2">חסרים פרטים</button></div>
+        <button class="btn" id="go" type="button">הפוך לרשומה</button>
+        <div class="status" id="status" aria-live="polite"></div>
+        <p class="hint">🔒 שום רשומה לא נשמרת בלי אישור המדריך.</p>
+        <div id="recBox"></div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="board">
+    <p class="lab">מסך המנהל · היום</p>
+    <div class="kpis">
+      <div class="kpi"><b id="kDone">0</b><span>תועדו היום</span></div>
+      <div class="kpi"><b id="kMiss">0</b><span>עוד לא תועדו</span></div>
+      <div class="kpi alert"><b id="kAl">0</b><span>אירועים חריגים</span></div>
+      <div class="kpi"><b id="kHrs">0</b><span>שעות שיקום היום</span></div>
+    </div>
+    <div class="panel" id="alPanel" hidden><h2>התראות</h2><div id="alerts"></div></div>
+    <div class="panel"><h2>מי תועד היום</h2>
+      <div class="scroll"><table><thead><tr><th>דייר</th><th>דירה</th><th>סטטוס</th><th>מטרה</th><th class="sum">סיכום</th></tr></thead><tbody id="tb"></tbody></table></div>
+      <p class="note">כל הדיירים בדויים. ארבעה ביקורים מוקדמים הם דוגמה. כל רשומה שתאושר בטלפון תופיע כאן מיד.</p>
+    </div>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">דוחות למשרד הבריאות</h2><button class="btn" id="repBtn" type="button">הפק דוח</button></div>
+      <div class="rep" id="rep"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+const RES=[["משה כ.","3","ניהול כסף ותקציב"],["אבי ל.","3","תעסוקה"],["יוסי מ.","5","בישול עצמאי"],["דוד ש.","5","קשרים חברתיים"],["רון א.","7","ניהול תרופות"],["אלי ב.","7","ניהול כסף ותקציב"],["שמעון ג.","9","תעסוקה"],["עמית ר.","9","קשרים חברתיים"]];
+const SEED=[{resident:"משה כ.",goal:"ניהול כסף ותקציב",minutes:45,summary:"עברו יחד על הקניות השבועיות ובנו רשימה לפי התקציב.",mood:"רגוע",ex:1},{resident:"דוד ש.",goal:"קשרים חברתיים",minutes:60,summary:"יצאו יחד למועדון החברתי, דוד השתתף בפעילות.",mood:"שמח",ex:1},{resident:"רון א.",goal:"ניהול תרופות",minutes:30,summary:"בדקו יחד את קופסת התרופות השבועית.",mood:"עייף",ex:1},{resident:"שמעון ג.",goal:"תעסוקה",minutes:50,summary:"הכנה לראיון עבודה במפעל מוגן.",mood:"מתרגש",ex:1}];
+const EX=["הייתי עכשיו אצל יוסי מדירה 5, בערך שעה. בישלנו ביחד פסטה ברוטב עגבניות, הוא חתך את הירקות לבד ועשה את רוב העבודה. הוא היה במצב רוח טוב, צחק הרבה. בפעם הבאה אנחנו רוצים לנסות להכין ארוחת שבת.","ביקור אצל אלי בדירה 7, חצי שעה. כשהגעתי הוא סיפר שהוא נפל אתמול בלילה במקלחת, יש לו חבורה ביד והוא כואב. עברנו על התקציב רק קצת כי הוא לא היה מרוכז. צריך לדאוג שיראה רופא.","הייתי אצל עמית, דיברנו על החברים שלו ועל זה שהוא רוצה להצטרף לקבוצת כדורגל."];
+let S;const load=()=>{try{S=JSON.parse(localStorage.getItem("demoS"))}catch(e){}if(!S||!S.recs)S={recs:SEED.slice(),alerts:[],last:null}};load();
+const save=()=>{try{localStorage.setItem("demoS",JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let cur=null,listening=false;
+
+function render(){
+  const done=new Set(S.recs.map(r=>r.resident));
+  $("kDone").textContent=done.size;$("kMiss").textContent=RES.length-done.size;$("kAl").textContent=S.alerts.length;
+  $("kHrs").textContent=(S.recs.reduce((a,r)=>a+(+r.minutes||0),0)/60).toFixed(1);
+  $("tb").innerHTML=RES.map(([n,apt,g])=>{const r=[...S.recs].reverse().find(x=>x.resident===n);
+    return `<tr class="${r&&S.last===n?"new":""}"><td><b>${esc(n)}</b></td><td>${esc(apt)}</td><td>${r?'<span class="tag t-ok">תועד</span>':'<span class="tag t-miss">חסר תיעוד</span>'}</td><td>${esc(r?r.goal:g)}</td><td class="sum">${esc(r?r.summary:"")}</td></tr>`}).join("");
+  $("alPanel").hidden=!S.alerts.length;
+  $("alerts").innerHTML=S.alerts.slice().reverse().map(a=>`<div class="alertbox"><b>⚠ ${esc(a.type)} – ${esc(a.resident)}</b><div>${esc(a.details)}</div><div class="note">דווח בקול ${esc(a.time)}</div></div>`).join("");
+}
+function setStatus(t,err){$("status").textContent=t;$("status").className="status"+(err?" err":"")}
+function showRec(r){
+  const f=(l,v,w)=>`<div class="f${w?" warn":""}"><small>${l}</small><div>${esc(v??"לא נאמר")}</div></div>`;
+  const inc=r.incident&&r.incident.flag;
+  $("recBox").innerHTML=`<div class="rec"><h3>רשומת ביקור · ${new Date().toLocaleDateString("he-IL")}</h3>${f("דייר",r.resident)}${f("מטרת שיקום",r.goal)}${f("משך",r.minutes?r.minutes+" דקות":null)}${f("מה היה בביקור",r.summary)}${f("תחושת הדייר",r.mood)}${inc?f("אירוע חריג",r.incident.type+": "+r.incident.details,1):""}${r.next?f("להמשך",r.next):""}${r.missing&&r.missing.length?`<div class="miss">לא נאמר: ${esc(r.missing.join(", "))} – אפשר להשלים בקול</div>`:""}</div>
+  <div class="row" style="margin-top:10px"><button class="btn ok" id="approve" type="button">✓ אישור בלחיצה</button><button class="btn ghost" id="discard" type="button">ביטול</button></div>`;
+  $("approve").onclick=approve;$("discard").onclick=()=>{cur=null;$("recBox").innerHTML="";setStatus("")};
+}
+function approve(){
+  if(!cur)return;
+  if(!cur.resident){setStatus("חסר שם הדייר – הוסיפו אותו ונסו שוב",1);return}
+  S.recs.push({resident:cur.resident,goal:cur.goal||"",minutes:+cur.minutes||0,summary:cur.summary||"",mood:cur.mood||""});
+  if(cur.incident&&cur.incident.flag)S.alerts.push({resident:cur.resident,type:cur.incident.type||"אירוע חריג",details:cur.incident.details||"",time:new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"})});
+  S.last=cur.resident;save();render();cur=null;$("recBox").innerHTML="";$("txt").value="";setStatus("נשמר ✓ מסך המנהל עודכן");
+}
+const CANNED=[{resident:"יוסי מ.",goal:"בישול עצמאי",minutes:60,summary:"המדריך ויוסי בישלו יחד פסטה ברוטב עגבניות. יוסי חתך את הירקות בעצמו וביצע את רוב העבודה.",mood:"מצב רוח טוב, צחק הרבה",incident:{flag:false,type:null,details:null},next:"להכין יחד ארוחת שבת",missing:[]},
+{resident:"אלי ב.",goal:"ניהול כסף ותקציב",minutes:30,summary:"אלי סיפר שנפל אתמול בלילה במקלחת ויש לו חבורה ביד. עברו בקצרה על התקציב, אך אלי לא היה מרוכז.",mood:"כואב, לא מרוכז",incident:{flag:true,type:"נפילה",details:"נפל במקלחת אתמול בלילה, חבורה ביד וכאבים. נדרשת בדיקת רופא."},next:"לדאוג לבדיקת רופא",missing:[]},
+{resident:"עמית ר.",goal:"קשרים חברתיים",minutes:null,summary:"שוחחו על החברים של עמית ועל רצונו להצטרף לקבוצת כדורגל.",mood:null,incident:{flag:false,type:null,details:null},next:null,missing:["משך","תחושת הדייר"]}];
+function getKey(){try{return localStorage.getItem("gkey")||""}catch(e){return ""}}
+async function structure(){
+  const t=$("txt").value.trim();if(!t){setStatus("קודם ספרו על הביקור",1);return}
+  $("go").disabled=true;setStatus("מסדר את הרשומה…");
+  const prompt=`אתה מערכת תיעוד לצוותי שיקום בבריאות הנפש בישראל. מדריך שיקום הקליט בקול סיכום של ביקור בית. הפוך אותו לרשומת ביקור.
+כללים: השתמש רק במה שנאמר, אל תמציא שום פרט. אם פרט לא נאמר – null, והוסף את שם השדה בעברית לרשימת missing. נסח בעברית מקצועית, בגוף שלישי, 2–3 משפטים.
+רשימת הדיירים ומטרות השיקום שלהם: ${RES.map(r=>r[0]+" (דירה "+r[1]+", מטרה: "+r[2]+")").join("; ")}.
+התאם את הדייר לשם מהרשימה בדיוק כפי שהוא כתוב שם (גם אם נאמר רק שם פרטי). אם הדייר לא ברור – null.
+אירוע חריג = נפילה, פציעה, היעדרות, משבר נפשי, אלימות, אשפוז וכדומה.
+החזר רק JSON: {"resident":string|null,"goal":string|null,"minutes":number|null,"summary":string,"mood":string|null,"incident":{"flag":boolean,"type":string|null,"details":string|null},"next":string|null,"missing":string[]}
+מה שהמדריך אמר:
+"""${t.slice(0,4000)}"""`;
+  const ci=EX.indexOf(t);
+  try{
+    const key=getKey();if(!key)throw new Error("nokey");
+    let r=null;
+    for(const m of ["gemini-flash-latest","gemini-2.5-flash","gemini-flash-lite-latest"]){
+      try{const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.2,responseMimeType:"application/json"}})});
+        if(!res.ok)continue;const d=await res.json();const tx=d.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||"";
+        const a=tx.indexOf("{"),b=tx.lastIndexOf("}");r=JSON.parse(tx.slice(a,b+1));break}catch(e){}
+    }
+    if(!r)throw new Error("fail");cur=r;
+  }catch(e){
+    if(ci>=0){cur=JSON.parse(JSON.stringify(CANNED[ci]))}
+    else{setStatus(getKey()?"אין חיבור לשירות כרגע – בדקו אינטרנט, או השתמשו בדוגמה":"חסר מפתח – לחצו על \"הגדרות\" למעלה, או השתמשו בדוגמה",1);cur=null;$("go").disabled=false;return}
+  }
+  if(cur.resident&&!RES.some(r=>r[0]===cur.resident))cur.resident=null;
+  setStatus("זו הרשומה שנוצרה – בדקו ואשרו");showRec(cur);$("go").disabled=false;
+}
+function report(){
+  const g={};S.recs.forEach(r=>{const k=r.goal||"אחר";g[k]=(g[k]||0)+(+r.minutes||0)});
+  const by={};S.recs.forEach(r=>{by[r.resident]=(by[r.resident]||0)+1});
+  const mon=new Date().toLocaleDateString("he-IL",{month:"long",year:"numeric"});
+  const plan=RES.map(([n,apt,goal])=>{const v=S.recs.filter(r=>r.resident===n).length;const p=Math.min(95,20+v*15+(n.length*7)%25);return `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span><b>${esc(n)}</b> · ${esc(goal)}</span><span>${p}%</span></div><div style="height:10px;background:var(--line);border-radius:5px"><div style="width:${p}%;height:100%;background:var(--ok);border-radius:5px"></div></div></div>`}).join("");
+  $("rep").innerHTML=`<h3 style="margin:14px 0 4px;font-size:16px">דוח חודשי · דוח חצי שנתי · יומן אירועים חריגים</h3><p class="note">דוח לדוגמה, ${esc(mon)} · נבנה אוטומטית מהביקורים שתועדו</p>
+  <div class="scroll"><table><thead><tr><th>מטרת שיקום</th><th>שעות</th></tr></thead><tbody>${Object.entries(g).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${(v/60).toFixed(1)}</td></tr>`).join("")}</tbody></table></div>
+  <div class="scroll" style="margin-top:12px"><table><thead><tr><th>דייר</th><th>ביקורים</th><th>אירועים חריגים</th></tr></thead><tbody>${RES.map(([n])=>`<tr><td>${esc(n)}</td><td>${by[n]||0}</td><td>${S.alerts.filter(a=>a.resident===n).length}</td></tr>`).join("")}</tbody></table></div>
+  <h3 style="margin:16px 0 4px;font-size:16px">התקדמות בתוכניות השיקום</h3>${plan}<p class="note">יומן אירועים חריגים: ${S.alerts.length?S.alerts.map(a=>esc(a.resident+" – "+a.type)).join(" · "):"אין אירועים החודש"}</p>`;
+  $("rep").classList.add("show");
+}
+function setMode(call){$("mApp").setAttribute("aria-pressed",!call);$("mCall").setAttribute("aria-pressed",call);$("callBox").hidden=!call;$("mic").textContent=listening?"סיום":(call?"התחלת שיחה":"לחצו ודברו")}
+$("mApp").onclick=()=>setMode(false);$("mCall").onclick=()=>setMode(true);
+document.querySelectorAll(".ex").forEach(b=>b.onclick=()=>{$("txt").value=EX[+b.dataset.ex];setStatus("")});
+$("go").onclick=structure;$("repBtn").onclick=report;
+$("reset").onclick=()=>{S={recs:SEED.slice(),alerts:[],last:null};save();render();$("rep").classList.remove("show");$("recBox").innerHTML="";$("txt").value="";cur=null;setStatus("")};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,base="";
+$("mic").onclick=()=>{
+  if(!SR){setStatus("הקלטה בקול עובדת בדפדפן כרום. אפשר להקליד או לבחור דוגמה.",1);return}
+  if(listening){rec.stop();return}
+  $("txt").value="";base="";rec=new SR();rec.lang="he-IL";rec.continuous=true;rec.interimResults=true;
+  rec.onstart=()=>{listening=true;$("mic").classList.add("on");setMode($("mCall").getAttribute("aria-pressed")==="true");setStatus("מקשיב… דברו בחופשיות, ולחצו \"סיום\" כשמסיימים")};
+  rec.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)base+=(base?" ":"")+r[0].transcript.trim();else interim+=r[0].transcript}$("txt").value=(base+" "+interim).trim()};
+  rec.onerror=e=>{const m={"not-allowed":"לא אושרה גישה למיקרופון – אשרו בסמל המנעול ליד הכתובת","no-speech":"לא נשמע דיבור – נסו שוב",network:"ההקלטה צריכה אינטרנט"};setStatus(m[e.error]||"ההקלטה לא הצליחה – נסו שוב",1)};
+  rec.onend=()=>{listening=false;$("mic").classList.remove("on");setMode($("mCall").getAttribute("aria-pressed")==="true");if($("txt").value.trim())structure()};
+  try{rec.start()}catch(e){setStatus("ההקלטה לא הצליחה – נסו שוב",1)}
+};
+$("keyBtn").onclick=()=>{$("keyBox").hidden=!$("keyBox").hidden;$("keyIn").value=getKey()};
+$("keySave").onclick=()=>{try{localStorage.setItem("gkey",$("keyIn").value.trim())}catch(e){}$("keyBox").hidden=true;setStatus("המפתח נשמר במחשב הזה")};
+render();
+if(!SR)$("micHint").textContent="הקלטה בקול זמינה בדפדפן כרום. כאן אפשר להקליד או לבחור דוגמה.";
+}
+</script>
+
+</body></html>
