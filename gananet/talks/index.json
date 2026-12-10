@@ -99,5 +99,35 @@
 "txt": "וארא_kid.txt",
 "mp3": "וארא_kid.mp3",
 "sec": 269
+},
+"p|וארא|big": {
+"kind": "p",
+"name": "וארא",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "וארא_big.txt",
+"mp3": "וארא_big.mp3",
+"sec": 257
+},
+"p|בא|kid": {
+"kind": "p",
+"name": "בא",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "בא_kid.txt",
+"mp3": "בא_kid.mp3",
+"sec": 224
+},
+"p|בא|big": {
+"kind": "p",
+"name": "בא",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "בא_big.txt",
+"mp3": "בא_big.mp3",
+"sec": 179
 }
 }
