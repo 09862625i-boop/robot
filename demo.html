@@ -170,33 +170,38 @@ const CANNED=[{resident:"יוסי מ.",goal:"בישול עצמאי",minutes:60,s
 {resident:"אלי ב.",goal:"ניהול כסף ותקציב",minutes:30,summary:"אלי סיפר שנפל אתמול בלילה במקלחת ויש לו חבורה ביד. עברו בקצרה על התקציב, אך אלי לא היה מרוכז.",mood:"כואב, לא מרוכז",incident:{flag:true,type:"נפילה",details:"נפל במקלחת אתמול בלילה, חבורה ביד וכאבים. נדרשת בדיקת רופא."},next:"לדאוג לבדיקת רופא",missing:[]},
 {resident:"עמית ר.",goal:"קשרים חברתיים",minutes:null,summary:"שוחחו על החברים של עמית ועל רצונו להצטרף לקבוצת כדורגל.",mood:null,incident:{flag:false,type:null,details:null},next:null,missing:["משך","תחושת הדייר"]}];
 function getKey(){try{return localStorage.getItem("gkey")||""}catch(e){return ""}}
-async function structure(){
-  const t=$("txt").value.trim();if(!t){setStatus("קודם ספרו על הביקור",1);return}
-  $("go").disabled=true;setStatus("מסדר את הרשומה…");
-  const prompt=`אתה מערכת תיעוד לצוותי שיקום בבריאות הנפש בישראל. מדריך שיקום הקליט בקול סיכום של ביקור בית. הפוך אותו לרשומת ביקור.
+let lastErr="";
+async function gem(parts){
+  const key=getKey();if(!key){lastErr="nokey";return null}
+  for(const m of ["gemini-flash-latest","gemini-2.5-flash","gemini-flash-lite-latest"]){
+    try{const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts}],generationConfig:{temperature:0.2,responseMimeType:"application/json"}})});
+      if(!res.ok){lastErr="HTTP "+res.status;continue}const d=await res.json();const tx=d.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||"";
+      const a=tx.indexOf("{"),b=tx.lastIndexOf("}");return JSON.parse(tx.slice(a,b+1))}catch(e){lastErr=String(e.message||e)}
+  }
+  return null;
+}
+const RULES=()=>`אתה מערכת תיעוד לצוותי שיקום בבריאות הנפש בישראל. מדריך שיקום סיפר בקול על ביקור בית. הפוך את דבריו לרשומת ביקור.
 כללים: השתמש רק במה שנאמר, אל תמציא שום פרט. אם פרט לא נאמר – null, והוסף את שם השדה בעברית לרשימת missing. נסח בעברית מקצועית, בגוף שלישי, 2–3 משפטים.
 רשימת הדיירים ומטרות השיקום שלהם: ${RES.map(r=>r[0]+" (דירה "+r[1]+", מטרה: "+r[2]+")").join("; ")}.
 התאם את הדייר לשם מהרשימה בדיוק כפי שהוא כתוב שם (גם אם נאמר רק שם פרטי). אם הדייר לא ברור – null.
 אירוע חריג = נפילה, פציעה, היעדרות, משבר נפשי, אלימות, אשפוז וכדומה.
-החזר רק JSON: {"resident":string|null,"goal":string|null,"minutes":number|null,"summary":string,"mood":string|null,"incident":{"flag":boolean,"type":string|null,"details":string|null},"next":string|null,"missing":string[]}
-מה שהמדריך אמר:
-"""${t.slice(0,4000)}"""`;
-  const ci=EX.indexOf(t);
-  try{
-    const key=getKey();if(!key)throw new Error("nokey");
-    let r=null;
-    for(const m of ["gemini-flash-latest","gemini-2.5-flash","gemini-flash-lite-latest"]){
-      try{const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.2,responseMimeType:"application/json"}})});
-        if(!res.ok)continue;const d=await res.json();const tx=d.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||"";
-        const a=tx.indexOf("{"),b=tx.lastIndexOf("}");r=JSON.parse(tx.slice(a,b+1));break}catch(e){}
-    }
-    if(!r)throw new Error("fail");cur=r;
-  }catch(e){
-    if(ci>=0){cur=JSON.parse(JSON.stringify(CANNED[ci]))}
-    else{setStatus(getKey()?"אין חיבור לשירות כרגע – בדקו אינטרנט, או השתמשו בדוגמה":"חסר מפתח – לחצו על \"הגדרות\" למעלה, או השתמשו בדוגמה",1);cur=null;$("go").disabled=false;return}
-  }
-  if(cur.resident&&!RES.some(r=>r[0]===cur.resident))cur.resident=null;
-  setStatus("זו הרשומה שנוצרה – בדקו ואשרו");showRec(cur);$("go").disabled=false;
+החזר רק JSON: {"transcript":string,"resident":string|null,"goal":string|null,"minutes":number|null,"summary":string,"mood":string|null,"incident":{"flag":boolean,"type":string|null,"details":string|null},"next":string|null,"missing":string[]}`;
+function done(r){cur=r;if(cur.resident&&!RES.some(x=>x[0]===cur.resident))cur.resident=null;setStatus("זו הרשומה שנוצרה – בדקו ואשרו");showRec(cur);$("go").disabled=false}
+function fail(){setStatus(getKey()?"לא הצלחתי להתחבר לג'מיני ("+lastErr+") – בדקו אינטרנט או מפתח, או השתמשו בדוגמה":"חסר מפתח – לחצו על \"הגדרות\" למעלה, או השתמשו בדוגמה",1);cur=null;$("go").disabled=false}
+async function structure(){
+  const t=$("txt").value.trim();if(!t){setStatus("קודם ספרו על הביקור",1);return}
+  $("go").disabled=true;setStatus("מסדר את הרשומה…");
+  const r=await gem([{text:RULES()+"\nב-transcript החזר את הטקסט כפי שהוא.\nמה שהמדריך אמר:\n\"\"\""+t.slice(0,4000)+"\"\"\""}]);
+  if(r)return done(r);
+  const ci=EX.indexOf(t);if(ci>=0)return done(JSON.parse(JSON.stringify(CANNED[ci])));
+  fail();
+}
+async function fromAudio(blob){
+  $("go").disabled=true;setStatus("מתמלל ומסדר את הרשומה…");
+  const b64=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(",")[1]);fr.readAsDataURL(blob)});
+  const r=await gem([{text:RULES()+"\nההקלטה מצורפת. ב-transcript כתוב תמלול מדויק בעברית של מה שנאמר."},{inline_data:{mime_type:(blob.type||"audio/webm").split(";")[0],data:b64}}]);
+  if(!r)return fail();
+  if(r.transcript)$("txt").value=r.transcript;done(r);
 }
 function report(){
   const g={};S.recs.forEach(r=>{const k=r.goal||"אחר";g[k]=(g[k]||0)+(+r.minutes||0)});
@@ -214,21 +219,21 @@ $("mApp").onclick=()=>setMode(false);$("mCall").onclick=()=>setMode(true);
 document.querySelectorAll(".ex").forEach(b=>b.onclick=()=>{$("txt").value=EX[+b.dataset.ex];setStatus("")});
 $("go").onclick=structure;$("repBtn").onclick=report;
 $("reset").onclick=()=>{S={recs:SEED.slice(),alerts:[],last:null};save();render();$("rep").classList.remove("show");$("recBox").innerHTML="";$("txt").value="";cur=null;setStatus("")};
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,base="";
-$("mic").onclick=()=>{
-  if(!SR){setStatus("הקלטה בקול עובדת בדפדפן כרום. אפשר להקליד או לבחור דוגמה.",1);return}
-  if(listening){rec.stop();return}
-  $("txt").value="";base="";rec=new SR();rec.lang="he-IL";rec.continuous=true;rec.interimResults=true;
-  rec.onstart=()=>{listening=true;$("mic").classList.add("on");setMode($("mCall").getAttribute("aria-pressed")==="true");setStatus("מקשיב… דברו בחופשיות, ולחצו \"סיום\" כשמסיימים")};
-  rec.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)base+=(base?" ":"")+r[0].transcript.trim();else interim+=r[0].transcript}$("txt").value=(base+" "+interim).trim()};
-  rec.onerror=e=>{const m={"not-allowed":"לא אושרה גישה למיקרופון – אשרו בסמל המנעול ליד הכתובת","no-speech":"לא נשמע דיבור – נסו שוב",network:"ההקלטה צריכה אינטרנט"};setStatus(m[e.error]||"ההקלטה לא הצליחה – נסו שוב",1)};
-  rec.onend=()=>{listening=false;$("mic").classList.remove("on");setMode($("mCall").getAttribute("aria-pressed")==="true");if($("txt").value.trim())structure()};
-  try{rec.start()}catch(e){setStatus("ההקלטה לא הצליחה – נסו שוב",1)}
+let mr=null,chunks=[],tick=null,t0=0;
+$("mic").onclick=async()=>{
+  if(listening){mr&&mr.state!=="inactive"&&mr.stop();return}
+  if(!navigator.mediaDevices||!window.MediaRecorder){setStatus("הדפדפן לא תומך בהקלטה – אפשר להקליד או לבחור דוגמה",1);return}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){setStatus("לא אושרה גישה למיקרופון – אשרו בסמל המנעול ליד הכתובת",1);return}
+  chunks=[];mr=new MediaRecorder(stream);
+  mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  mr.onstop=()=>{stream.getTracks().forEach(x=>x.stop());clearInterval(tick);listening=false;$("mic").classList.remove("on");setMode($("mCall").getAttribute("aria-pressed")==="true");
+    const blob=new Blob(chunks,{type:mr.mimeType||"audio/webm"});if(blob.size<2000){setStatus("לא נקלט קול – נסו שוב",1);return}fromAudio(blob)};
+  mr.start();listening=true;t0=Date.now();$("txt").value="";$("mic").classList.add("on");setMode($("mCall").getAttribute("aria-pressed")==="true");
+  const upd=()=>{const s=Math.round((Date.now()-t0)/1000);setStatus("מקליט… "+Math.floor(s/60)+":"+String(s%60).padStart(2,"0")+" – לחצו \"סיום\" כשמסיימים")};upd();tick=setInterval(upd,500);
 };
 $("keyBtn").onclick=()=>{$("keyBox").hidden=!$("keyBox").hidden;$("keyIn").value=getKey()};
 $("keySave").onclick=()=>{try{localStorage.setItem("gkey",$("keyIn").value.trim())}catch(e){}$("keyBox").hidden=true;setStatus("המפתח נשמר במחשב הזה")};
 render();
-if(!SR)$("micHint").textContent="הקלטה בקול זמינה בדפדפן כרום. כאן אפשר להקליד או לבחור דוגמה.";
 }
 </script>
 
