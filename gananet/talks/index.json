@@ -46,6 +46,28 @@
 "name": "ויגש",
 "v": "big",
 "checked": 1,
-"txt": "ויגש_big.txt"
+"txt": "ויגש_big.txt",
+"mp3": "ויגש_big.mp3",
+"sec": 251
+},
+"p|ויחי|kid": {
+"kind": "p",
+"name": "ויחי",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "ויחי_kid.txt",
+"mp3": "ויחי_kid.mp3",
+"sec": 182
+},
+"p|ויחי|big": {
+"kind": "p",
+"name": "ויחי",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "ויחי_big.txt",
+"mp3": "ויחי_big.mp3",
+"sec": 194
 }
 }
