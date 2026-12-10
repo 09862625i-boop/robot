@@ -300,5 +300,22 @@
 "txt": "כי_תשא_big.txt",
 "mp3": "כי_תשא_big.mp3",
 "sec": 244
+},
+"p|ויקהל|kid": {
+"kind": "p",
+"name": "ויקהל",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "ויקהל_kid.txt",
+"mp3": "ויקהל_kid.mp3",
+"sec": 234
+},
+"p|ויקהל|big": {
+"kind": "p",
+"name": "ויקהל",
+"v": "big",
+"checked": 1,
+"txt": "ויקהל_big.txt"
 }
 }
