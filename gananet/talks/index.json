@@ -538,5 +538,32 @@
 "txt": "שבועות_kid.txt",
 "mp3": "שבועות_kid.mp3",
 "sec": 264
+},
+"h|שבועות|big": {
+"kind": "h",
+"name": "שבועות",
+"v": "big",
+"checked": 1,
+"txt": "שבועות_big.txt",
+"mp3": "שבועות_big.mp3",
+"sec": 301
+},
+"p|נשא|kid": {
+"kind": "p",
+"name": "נשא",
+"v": "kid",
+"checked": 1,
+"txt": "נשא_kid.txt",
+"mp3": "נשא_kid.mp3",
+"sec": 267
+},
+"p|נשא|big": {
+"kind": "p",
+"name": "נשא",
+"v": "big",
+"checked": 1,
+"txt": "נשא_big.txt",
+"mp3": "נשא_big.mp3",
+"sec": 282
 }
 }
