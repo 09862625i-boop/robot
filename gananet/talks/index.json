@@ -480,5 +480,34 @@
 "txt": "בהר_kid.txt",
 "mp3": "בהר_kid.mp3",
 "sec": 299
+},
+"p|בהר|big": {
+"kind": "p",
+"name": "בהר",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "בהר_big.txt",
+"mp3": "בהר_big.mp3",
+"sec": 294
+},
+"h|ל\"ג בעומר|kid": {
+"kind": "h",
+"name": "ל\"ג בעומר",
+"v": "kid",
+"checked": 1,
+"txt": "ל_ג_בעומר_kid.txt",
+"mp3": "ל_ג_בעומר_kid.mp3",
+"sec": 268
+},
+"h|ל\"ג בעומר|big": {
+"kind": "h",
+"name": "ל\"ג בעומר",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "ל_ג_בעומר_big.txt",
+"mp3": "ל_ג_בעומר_big.mp3",
+"sec": 248
 }
 }
