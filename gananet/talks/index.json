@@ -393,5 +393,35 @@
 "txt": "שמיני_big.txt",
 "mp3": "שמיני_big.mp3",
 "sec": 312
+},
+"p|תזריע|kid": {
+"kind": "p",
+"name": "תזריע",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "תזריע_kid.txt",
+"mp3": "תזריע_kid.mp3",
+"sec": 295
+},
+"p|תזריע|big": {
+"kind": "p",
+"name": "תזריע",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "תזריע_big.txt",
+"mp3": "תזריע_big.mp3",
+"sec": 273
+},
+"h|פסח|kid": {
+"kind": "h",
+"name": "פסח",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "פסח_kid.txt",
+"mp3": "פסח_kid.mp3",
+"sec": 282
 }
 }
