@@ -565,5 +565,23 @@
 "txt": "נשא_big.txt",
 "mp3": "נשא_big.mp3",
 "sec": 282
+},
+"p|חוקת|kid": {
+"kind": "p",
+"name": "חוקת",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "חוקת_kid.txt",
+"mp3": "חוקת_kid.mp3",
+"sec": 219
+},
+"p|חוקת|big": {
+"kind": "p",
+"name": "חוקת",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "חוקת_big.txt"
 }
 }
