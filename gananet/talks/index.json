@@ -338,5 +338,32 @@
 "txt": "פקודי_big.txt",
 "mp3": "פקודי_big.mp3",
 "sec": 243
+},
+"p|ויקרא|kid": {
+"kind": "p",
+"name": "ויקרא",
+"v": "kid",
+"checked": 1,
+"txt": "ויקרא_kid.txt",
+"mp3": "ויקרא_kid.mp3",
+"sec": 267
+},
+"p|ויקרא|big": {
+"kind": "p",
+"name": "ויקרא",
+"v": "big",
+"checked": 1,
+"txt": "ויקרא_big.txt",
+"mp3": "ויקרא_big.mp3",
+"sec": 275
+},
+"h|פורים|kid": {
+"kind": "h",
+"name": "פורים",
+"v": "kid",
+"checked": 1,
+"txt": "פורים_kid.txt",
+"mp3": "פורים_kid.mp3",
+"sec": 275
 }
 }
