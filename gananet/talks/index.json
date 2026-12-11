@@ -423,5 +423,33 @@
 "txt": "פסח_kid.txt",
 "mp3": "פסח_kid.mp3",
 "sec": 282
+},
+"h|פסח|big": {
+"kind": "h",
+"name": "פסח",
+"v": "big",
+"checked": 1,
+"txt": "פסח_big.txt",
+"mp3": "פסח_big.mp3",
+"sec": 270
+},
+"p|אחרי מות|kid": {
+"kind": "p",
+"name": "אחרי מות",
+"v": "kid",
+"checked": 1,
+"txt": "אחרי_מות_kid.txt",
+"mp3": "אחרי_מות_kid.mp3",
+"sec": 262
+},
+"p|אחרי מות|big": {
+"kind": "p",
+"name": "אחרי מות",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "אחרי_מות_big.txt",
+"mp3": "אחרי_מות_big.mp3",
+"sec": 292
 }
 }
