@@ -509,5 +509,34 @@
 "txt": "ל_ג_בעומר_big.txt",
 "mp3": "ל_ג_בעומר_big.mp3",
 "sec": 248
+},
+"p|במדבר|kid": {
+"kind": "p",
+"name": "במדבר",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "במדבר_kid.txt",
+"mp3": "במדבר_kid.mp3",
+"sec": 270
+},
+"p|במדבר|big": {
+"kind": "p",
+"name": "במדבר",
+"v": "big",
+"checked": 1,
+"txt": "במדבר_big.txt",
+"mp3": "במדבר_big.mp3",
+"sec": 232
+},
+"h|שבועות|kid": {
+"kind": "h",
+"name": "שבועות",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "שבועות_kid.txt",
+"mp3": "שבועות_kid.mp3",
+"sec": 264
 }
 }
