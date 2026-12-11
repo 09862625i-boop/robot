@@ -451,5 +451,34 @@
 "txt": "אחרי_מות_big.txt",
 "mp3": "אחרי_מות_big.mp3",
 "sec": 292
+},
+"p|אמור|kid": {
+"kind": "p",
+"name": "אמור",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "אמור_kid.txt",
+"mp3": "אמור_kid.mp3",
+"sec": 243
+},
+"p|אמור|big": {
+"kind": "p",
+"name": "אמור",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "אמור_big.txt",
+"mp3": "אמור_big.mp3",
+"sec": 263
+},
+"p|בהר|kid": {
+"kind": "p",
+"name": "בהר",
+"v": "kid",
+"checked": 1,
+"txt": "בהר_kid.txt",
+"mp3": "בהר_kid.mp3",
+"sec": 299
 }
 }
