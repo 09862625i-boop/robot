@@ -316,6 +316,27 @@
 "name": "ויקהל",
 "v": "big",
 "checked": 1,
-"txt": "ויקהל_big.txt"
+"txt": "ויקהל_big.txt",
+"mp3": "ויקהל_big.mp3",
+"sec": 267
+},
+"p|פקודי|kid": {
+"kind": "p",
+"name": "פקודי",
+"v": "kid",
+"checked": 1,
+"txt": "פקודי_kid.txt",
+"mp3": "פקודי_kid.mp3",
+"sec": 240
+},
+"p|פקודי|big": {
+"kind": "p",
+"name": "פקודי",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "פקודי_big.txt",
+"mp3": "פקודי_big.mp3",
+"sec": 243
 }
 }
