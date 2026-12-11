@@ -365,5 +365,33 @@
 "txt": "פורים_kid.txt",
 "mp3": "פורים_kid.mp3",
 "sec": 275
+},
+"h|פורים|big": {
+"kind": "h",
+"name": "פורים",
+"v": "big",
+"checked": 1,
+"txt": "פורים_big.txt",
+"mp3": "פורים_big.mp3",
+"sec": 244
+},
+"p|שמיני|kid": {
+"kind": "p",
+"name": "שמיני",
+"v": "kid",
+"checked": 1,
+"txt": "שמיני_kid.txt",
+"mp3": "שמיני_kid.mp3",
+"sec": 258
+},
+"p|שמיני|big": {
+"kind": "p",
+"name": "שמיני",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "שמיני_big.txt",
+"mp3": "שמיני_big.mp3",
+"sec": 312
 }
 }
