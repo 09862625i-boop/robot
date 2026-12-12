@@ -807,5 +807,33 @@
 "txt": "כי_תצא_kid.txt",
 "mp3": "כי_תצא_kid.mp3",
 "sec": 221
+},
+"p|כי תצא|big": {
+"kind": "p",
+"name": "כי תצא",
+"v": "big",
+"checked": 1,
+"txt": "כי_תצא_big.txt",
+"mp3": "כי_תצא_big.mp3",
+"sec": 261
+},
+"p|כי תבוא|kid": {
+"kind": "p",
+"name": "כי תבוא",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "כי_תבוא_kid.txt",
+"mp3": "כי_תבוא_kid.mp3",
+"sec": 240
+},
+"p|כי תבוא|big": {
+"kind": "p",
+"name": "כי תבוא",
+"v": "big",
+"checked": 1,
+"txt": "כי_תבוא_big.txt",
+"mp3": "כי_תבוא_big.mp3",
+"sec": 287
 }
 }
