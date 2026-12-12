@@ -719,5 +719,35 @@
 "txt": "ואתחנן_big.txt",
 "mp3": "ואתחנן_big.mp3",
 "sec": 252
+},
+"p|עקב|kid": {
+"kind": "p",
+"name": "עקב",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "עקב_kid.txt",
+"mp3": "עקב_kid.mp3",
+"sec": 267
+},
+"p|עקב|big": {
+"kind": "p",
+"name": "עקב",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "עקב_big.txt",
+"mp3": "עקב_big.mp3",
+"sec": 259
+},
+"p|ראה|kid": {
+"kind": "p",
+"name": "ראה",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "ראה_kid.txt",
+"mp3": "ראה_kid.mp3",
+"sec": 238
 }
 }
