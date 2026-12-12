@@ -865,5 +865,23 @@
 "txt": "וילך_kid.txt",
 "mp3": "וילך_kid.mp3",
 "sec": 284
+},
+"p|וילך|big": {
+"kind": "p",
+"name": "וילך",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "וילך_big.txt",
+"mp3": "וילך_big.mp3",
+"sec": 248
+},
+"p|האזינו|kid": {
+"kind": "p",
+"name": "האזינו",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "האזינו_kid.txt"
 }
 }
