@@ -690,5 +690,34 @@
 "txt": "דברים_kid.txt",
 "mp3": "דברים_kid.mp3",
 "sec": 255
+},
+"p|דברים|big": {
+"kind": "p",
+"name": "דברים",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "דברים_big.txt",
+"mp3": "דברים_big.mp3",
+"sec": 252
+},
+"p|ואתחנן|kid": {
+"kind": "p",
+"name": "ואתחנן",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "ואתחנן_kid.txt",
+"mp3": "ואתחנן_kid.mp3",
+"sec": 262
+},
+"p|ואתחנן|big": {
+"kind": "p",
+"name": "ואתחנן",
+"v": "big",
+"checked": 1,
+"txt": "ואתחנן_big.txt",
+"mp3": "ואתחנן_big.mp3",
+"sec": 252
 }
 }
