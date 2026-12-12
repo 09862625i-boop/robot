@@ -174,9 +174,9 @@ let lastErr="";
 async function gem(parts){
   const key=getKey();if(!key){lastErr="nokey";return null}
   for(const m of ["gemini-flash-latest","gemini-2.5-flash","gemini-flash-lite-latest"]){
-    try{const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts}],generationConfig:{temperature:0.2,responseMimeType:"application/json"}})});
-      if(!res.ok){lastErr="HTTP "+res.status;continue}const d=await res.json();const tx=d.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||"";
-      const a=tx.indexOf("{"),b=tx.lastIndexOf("}");return JSON.parse(tx.slice(a,b+1))}catch(e){lastErr=String(e.message||e)}
+    try{const ac=new AbortController();const to=setTimeout(()=>ac.abort(),25000);const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent",{signal:ac.signal,method:"POST",headers:{"content-type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts}],generationConfig:{temperature:0.2,responseMimeType:"application/json"}})});
+      clearTimeout(to);if(!res.ok){lastErr="HTTP "+res.status;continue}const d=await res.json();const tx=d.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||"";
+      const a=tx.indexOf("{"),b=tx.lastIndexOf("}");return JSON.parse(tx.slice(a,b+1))}catch(e){lastErr=e.name==="AbortError"?"אין תשובה תוך 25 שניות":String(e.message||e)}
   }
   return null;
 }
