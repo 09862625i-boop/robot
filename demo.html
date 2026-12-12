@@ -173,31 +173,35 @@ function getKey(){try{return localStorage.getItem("gkey")||""}catch(e){return ""
 let lastErr="";
 async function gem(parts){
   const key=getKey();if(!key){lastErr="nokey";return null}
-  for(const m of ["gemini-flash-latest","gemini-2.5-flash","gemini-flash-lite-latest"]){
-    try{const ac=new AbortController();const to=setTimeout(()=>ac.abort(),25000);const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent",{signal:ac.signal,method:"POST",headers:{"content-type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts}],generationConfig:{temperature:0.2,responseMimeType:"application/json"}})});
+  const tries=[["gemini-flash-latest",{thinkingBudget:0}],["gemini-flash-latest",null],["gemini-flash-lite-latest",null],["gemini-2.5-flash",{thinkingBudget:0}]];
+  for(const [m,th] of tries){
+    try{const ac=new AbortController();const to=setTimeout(()=>ac.abort(),45000);
+      const gc={temperature:0.2,responseMimeType:"application/json"};if(th)gc.thinkingConfig=th;
+      const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent",{signal:ac.signal,method:"POST",headers:{"content-type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts}],generationConfig:gc})});
       clearTimeout(to);if(!res.ok){lastErr="HTTP "+res.status;continue}const d=await res.json();const tx=d.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||"";
-      const a=tx.indexOf("{"),b=tx.lastIndexOf("}");return JSON.parse(tx.slice(a,b+1))}catch(e){lastErr=e.name==="AbortError"?"אין תשובה תוך 25 שניות":String(e.message||e)}
+      const i1=tx.indexOf("{"),i2=tx.lastIndexOf("}");return JSON.parse(tx.slice(i1,i2+1))}catch(e){lastErr=e.name==="AbortError"?"אין תשובה תוך 45 שניות":String(e.message||e)}
   }
   return null;
 }
+let waitT=null;function waitMsg(msg){const t0=Date.now();clearInterval(waitT);const u=()=>setStatus(msg+" "+Math.round((Date.now()-t0)/1000)+" שניות");u();waitT=setInterval(u,1000)}
 const RULES=()=>`אתה מערכת תיעוד לצוותי שיקום בבריאות הנפש בישראל. מדריך שיקום סיפר בקול על ביקור בית. הפוך את דבריו לרשומת ביקור.
 כללים: השתמש רק במה שנאמר, אל תמציא שום פרט. אם פרט לא נאמר – null, והוסף את שם השדה בעברית לרשימת missing. נסח בעברית מקצועית, בגוף שלישי, 2–3 משפטים.
 רשימת הדיירים ומטרות השיקום שלהם: ${RES.map(r=>r[0]+" (דירה "+r[1]+", מטרה: "+r[2]+")").join("; ")}.
 התאם את הדייר לשם מהרשימה בדיוק כפי שהוא כתוב שם (גם אם נאמר רק שם פרטי). אם הדייר לא ברור – null.
 אירוע חריג = נפילה, פציעה, היעדרות, משבר נפשי, אלימות, אשפוז וכדומה.
 החזר רק JSON: {"transcript":string,"resident":string|null,"goal":string|null,"minutes":number|null,"summary":string,"mood":string|null,"incident":{"flag":boolean,"type":string|null,"details":string|null},"next":string|null,"missing":string[]}`;
-function done(r){cur=r;if(cur.resident&&!RES.some(x=>x[0]===cur.resident))cur.resident=null;setStatus("זו הרשומה שנוצרה – בדקו ואשרו");showRec(cur);$("go").disabled=false}
-function fail(){setStatus(getKey()?"לא הצלחתי להתחבר לג'מיני ("+lastErr+") – בדקו אינטרנט או מפתח, או השתמשו בדוגמה":"חסר מפתח – לחצו על \"הגדרות\" למעלה, או השתמשו בדוגמה",1);cur=null;$("go").disabled=false}
+function done(r){clearInterval(waitT);cur=r;if(cur.resident&&!RES.some(x=>x[0]===cur.resident))cur.resident=null;setStatus("זו הרשומה שנוצרה – בדקו ואשרו");showRec(cur);$("go").disabled=false}
+function fail(){clearInterval(waitT);setStatus(getKey()?"לא הצלחתי להתחבר לג'מיני ("+lastErr+") – בדקו אינטרנט או מפתח, או השתמשו בדוגמה":"חסר מפתח – לחצו על \"הגדרות\" למעלה, או השתמשו בדוגמה",1);cur=null;$("go").disabled=false}
 async function structure(){
   const t=$("txt").value.trim();if(!t){setStatus("קודם ספרו על הביקור",1);return}
-  $("go").disabled=true;setStatus("מסדר את הרשומה…");
+  $("go").disabled=true;waitMsg("מסדר את הרשומה…");
   const r=await gem([{text:RULES()+"\nב-transcript החזר את הטקסט כפי שהוא.\nמה שהמדריך אמר:\n\"\"\""+t.slice(0,4000)+"\"\"\""}]);
   if(r)return done(r);
   const ci=EX.indexOf(t);if(ci>=0)return done(JSON.parse(JSON.stringify(CANNED[ci])));
   fail();
 }
 async function fromAudio(blob){
-  $("go").disabled=true;setStatus("מתמלל ומסדר את הרשומה…");
+  $("go").disabled=true;waitMsg("מתמלל ומסדר את הרשומה…");
   const b64=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(",")[1]);fr.readAsDataURL(blob)});
   const r=await gem([{text:RULES()+"\nההקלטה מצורפת. ב-transcript כתוב תמלול מדויק בעברית של מה שנאמר."},{inline_data:{mime_type:(blob.type||"audio/webm").split(";")[0],data:b64}}]);
   if(!r)return fail();
@@ -224,7 +228,7 @@ $("mic").onclick=async()=>{
   if(listening){mr&&mr.state!=="inactive"&&mr.stop();return}
   if(!navigator.mediaDevices||!window.MediaRecorder){setStatus("הדפדפן לא תומך בהקלטה – אפשר להקליד או לבחור דוגמה",1);return}
   let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){setStatus("לא אושרה גישה למיקרופון – אשרו בסמל המנעול ליד הכתובת",1);return}
-  chunks=[];mr=new MediaRecorder(stream);
+  chunks=[];try{mr=new MediaRecorder(stream,{audioBitsPerSecond:24000})}catch(e){mr=new MediaRecorder(stream)}
   mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   mr.onstop=()=>{stream.getTracks().forEach(x=>x.stop());clearInterval(tick);listening=false;$("mic").classList.remove("on");setMode($("mCall").getAttribute("aria-pressed")==="true");
     const blob=new Blob(chunks,{type:mr.mimeType||"audio/webm"});if(blob.size<2000){setStatus("לא נקלט קול – נסו שוב",1);return}fromAudio(blob)};
