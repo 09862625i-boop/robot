@@ -631,5 +631,34 @@
 "txt": "פינחס_kid.txt",
 "mp3": "פינחס_kid.mp3",
 "sec": 269
+},
+"p|פינחס|big": {
+"kind": "p",
+"name": "פינחס",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "פינחס_big.txt",
+"mp3": "פינחס_big.mp3",
+"sec": 279
+},
+"p|מטות|kid": {
+"kind": "p",
+"name": "מטות",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "מטות_kid.txt",
+"mp3": "מטות_kid.mp3",
+"sec": 240
+},
+"p|מטות|big": {
+"kind": "p",
+"name": "מטות",
+"v": "big",
+"checked": 1,
+"txt": "מטות_big.txt",
+"mp3": "מטות_big.mp3",
+"sec": 293
 }
 }
