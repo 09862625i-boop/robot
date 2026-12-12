@@ -749,5 +749,34 @@
 "txt": "ראה_kid.txt",
 "mp3": "ראה_kid.mp3",
 "sec": 238
+},
+"p|ראה|big": {
+"kind": "p",
+"name": "ראה",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "ראה_big.txt",
+"mp3": "ראה_big.mp3",
+"sec": 227
+},
+"h|ראש השנה|kid": {
+"kind": "h",
+"name": "ראש השנה",
+"v": "kid",
+"checked": 1,
+"txt": "ראש_השנה_kid.txt",
+"mp3": "ראש_השנה_kid.mp3",
+"sec": 282
+},
+"h|ראש השנה|big": {
+"kind": "h",
+"name": "ראש השנה",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "ראש_השנה_big.txt",
+"mp3": "ראש_השנה_big.mp3",
+"sec": 232
 }
 }
