@@ -582,6 +582,26 @@
 "v": "big",
 "fixed": 1,
 "checked": 1,
-"txt": "חוקת_big.txt"
+"txt": "חוקת_big.txt",
+"mp3": "חוקת_big.mp3",
+"sec": 260
+},
+"p|בלק|kid": {
+"kind": "p",
+"name": "בלק",
+"v": "kid",
+"checked": 1,
+"txt": "בלק_kid.txt",
+"mp3": "בלק_kid.mp3",
+"sec": 233
+},
+"p|בלק|big": {
+"kind": "p",
+"name": "בלק",
+"v": "big",
+"checked": 1,
+"txt": "בלק_big.txt",
+"mp3": "בלק_big.mp3",
+"sec": 258
 }
 }
