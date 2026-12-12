@@ -778,5 +778,34 @@
 "txt": "ראש_השנה_big.txt",
 "mp3": "ראש_השנה_big.mp3",
 "sec": 232
+},
+"p|שופטים|kid": {
+"kind": "p",
+"name": "שופטים",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "שופטים_kid.txt",
+"mp3": "שופטים_kid.mp3",
+"sec": 307
+},
+"p|שופטים|big": {
+"kind": "p",
+"name": "שופטים",
+"v": "big",
+"checked": 1,
+"txt": "שופטים_big.txt",
+"mp3": "שופטים_big.mp3",
+"sec": 277
+},
+"p|כי תצא|kid": {
+"kind": "p",
+"name": "כי תצא",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "כי_תצא_kid.txt",
+"mp3": "כי_תצא_kid.mp3",
+"sec": 221
 }
 }
