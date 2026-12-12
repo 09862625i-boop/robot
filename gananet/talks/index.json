@@ -603,5 +603,33 @@
 "txt": "בלק_big.txt",
 "mp3": "בלק_big.mp3",
 "sec": 258
+},
+"p|נח|kid": {
+"kind": "p",
+"name": "נח",
+"v": "kid",
+"checked": 1,
+"txt": "נח_kid.txt",
+"mp3": "נח_kid.mp3",
+"sec": 283
+},
+"p|נח|big": {
+"kind": "p",
+"name": "נח",
+"v": "big",
+"checked": 1,
+"txt": "נח_big.txt",
+"mp3": "נח_big.mp3",
+"sec": 292
+},
+"p|פינחס|kid": {
+"kind": "p",
+"name": "פינחס",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "פינחס_kid.txt",
+"mp3": "פינחס_kid.mp3",
+"sec": 269
 }
 }
