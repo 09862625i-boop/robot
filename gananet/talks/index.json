@@ -835,5 +835,35 @@
 "txt": "כי_תבוא_big.txt",
 "mp3": "כי_תבוא_big.mp3",
 "sec": 287
+},
+"p|נצבים|kid": {
+"kind": "p",
+"name": "נצבים",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "נצבים_kid.txt",
+"mp3": "נצבים_kid.mp3",
+"sec": 209
+},
+"p|נצבים|big": {
+"kind": "p",
+"name": "נצבים",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "נצבים_big.txt",
+"mp3": "נצבים_big.mp3",
+"sec": 272
+},
+"p|וילך|kid": {
+"kind": "p",
+"name": "וילך",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "וילך_kid.txt",
+"mp3": "וילך_kid.mp3",
+"sec": 284
 }
 }
