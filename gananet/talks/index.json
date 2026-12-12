@@ -660,5 +660,35 @@
 "txt": "מטות_big.txt",
 "mp3": "מטות_big.mp3",
 "sec": 293
+},
+"p|מסעי|kid": {
+"kind": "p",
+"name": "מסעי",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "מסעי_kid.txt",
+"mp3": "מסעי_kid.mp3",
+"sec": 260
+},
+"p|מסעי|big": {
+"kind": "p",
+"name": "מסעי",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "מסעי_big.txt",
+"mp3": "מסעי_big.mp3",
+"sec": 249
+},
+"p|דברים|kid": {
+"kind": "p",
+"name": "דברים",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "דברים_kid.txt",
+"mp3": "דברים_kid.mp3",
+"sec": 255
 }
 }
