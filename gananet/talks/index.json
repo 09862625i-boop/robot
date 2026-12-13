@@ -898,5 +898,32 @@
 "8b4c9480fbca5d39b4a9f2958d055088",
 "e8f51ec3c8f55cc065d1bc544d35cef9",
 "f581756c43eac1947968b8edfe0d034e"
-]
+],
+"p|האזינו|big": {
+"kind": "p",
+"name": "האזינו",
+"v": "big",
+"checked": 1,
+"txt": "האזינו_big.txt",
+"mp3": "האזינו_big.mp3",
+"sec": 221
+},
+"h|יום כיפור|kid": {
+"kind": "h",
+"name": "יום כיפור",
+"v": "kid",
+"checked": 1,
+"txt": "יום_כיפור_kid.txt",
+"mp3": "יום_כיפור_kid.mp3",
+"sec": 251
+},
+"h|יום כיפור|big": {
+"kind": "h",
+"name": "יום כיפור",
+"v": "big",
+"checked": 1,
+"txt": "יום_כיפור_big.txt",
+"mp3": "יום_כיפור_big.mp3",
+"sec": 310
+}
 }
