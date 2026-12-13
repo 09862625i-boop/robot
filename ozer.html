@@ -5039,12 +5039,13 @@ if(window.ROBI_KIND === "ozer"){
 
   // ---------- Gemini (the keys that are already in Eliezer) ----------
   async function gem(prompt, search, sys){
-    const ks = getKeys(); let last = "";
+    const ks = getKeys(); let last = "", quota = 0, tries = 0;
     if(!ks || !ks.length) throw new Error("אין מפתחות ג'מיני");
     const start = Math.floor(Math.random() * ks.length);
-    for(const m of SMART_MODELS.slice(0, 5)){
-      for(let j = 0; j < Math.min(ks.length, 6); j++){
-        const k = ks[(start + j) % ks.length];
+    const models = SMART_MODELS.filter(m => !(typeof isDead === "function" && isDead(m)));
+    for(const m of models){
+      for(let j = 0; j < ks.length; j++){          // every key, not just a few
+        const k = ks[(start + j) % ks.length]; tries++;
         try{
           const body = {contents:[{role:"user", parts:[{text: prompt}]}],
             ...(search ? {tools:[{google_search:{}}]} : {}),
@@ -5052,7 +5053,13 @@ if(window.ROBI_KIND === "ozer"){
             generationConfig: /gemini-3/.test(m) ? {thinkingConfig:{thinkingLevel:"low"}} : {}};
           const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", {method:"POST", headers:{"content-type":"application/json", "x-goog-api-key": k}, body: JSON.stringify(body)});
           const d = await r.json();
-          if(d.error){ last = d.error.message || ""; if(d.error.code === 503 || d.error.code === 404) break; continue; }
+          if(d.error){
+            last = d.error.message || "";
+            if(/no longer available|is not found|not supported for generateContent/i.test(last)){ try{ setDead(m); }catch(e){} break; }
+            if(d.error.code === 404) break;
+            if(d.error.code === 429 || /quota|exhaust/i.test(last)) quota++;
+            continue;
+          }
           const c = d.candidates && d.candidates[0];
           const t = ((c && c.content && c.content.parts) || []).map(x => x.text || "").join("").trim();
           const src = ((c && c.groundingMetadata && c.groundingMetadata.groundingChunks) || []).map(g => g.web).filter(Boolean);
@@ -5060,7 +5067,7 @@ if(window.ROBI_KIND === "ozer"){
         }catch(e){ last = e.message; }
       }
     }
-    throw new Error(/quota|exhaust|429/i.test(last) ? "המכסה היומית של ג'מיני נגמרה – נסה שוב מחר" : (last || "ג'מיני לא ענה"));
+    throw new Error(quota && quota >= tries - 2 ? "המכסה היומית של ג'מיני נגמרה בכל " + ks.length + " המפתחות – נסה שוב מחר" : "ג'מיני לא ענה (" + String(last).slice(0, 120) + ")");
   }
 
   // ---------- a full-screen page ----------
