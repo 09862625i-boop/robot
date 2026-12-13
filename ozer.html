@@ -5067,7 +5067,7 @@ if(window.ROBI_KIND === "ozer"){
         }catch(e){ last = e.message; }
       }
     }
-    throw new Error(quota && quota >= tries - 2 ? "המכסה היומית של ג'מיני נגמרה בכל " + ks.length + " המפתחות – נסה שוב מחר" : "ג'מיני לא ענה (" + String(last).slice(0, 120) + ")");
+    throw new Error((quota && quota >= tries - 2 ? "ג'מיני חסם את החיפוש בכל " + ks.length + " המפתחות." : "ג'מיני לא ענה.") + "\nהסיבה (לשלוח לקלוד): " + String(last).slice(0, 220));
   }
 
   // ---------- a full-screen page ----------
@@ -5172,7 +5172,18 @@ if(window.ROBI_KIND === "ozer"){
       SS("jobsList", old.slice(0, 60));
       draw(box);
       tst(added ? "נמצאו " + added + " משרות חדשות" : "לא נמצאו משרות חדשות – אלה המשרות שכבר היו");
-    }catch(e){ box.innerHTML = '<div style="padding:16px;color:#a00">❌ ' + esc(e.message) + '</div>'; }
+    }catch(e){ box.innerHTML = '<div style="padding:12px;color:#a00;white-space:pre-line;font-size:15px">❌ ' + esc(e.message) + '</div>' + siteLinks(); }
+  }
+  // when Gemini can't search – ready searches on the job sites themselves
+  function siteLinks(){
+    const q = encodeURIComponent("מנהל דיור אוטיזם"), q2 = encodeURIComponent("רכז דיור מוגבלויות");
+    const L = [["AllJobs – מנהל דיור", "https://www.alljobs.co.il/SearchResultsGuest.aspx?page=1&position=&type=&freetxt=" + q],
+      ["דרושים IL – מנהל דיור", "https://www.drushim.co.il/jobs/search/" + q + "/"],
+      ["ג'ובמאסטר – רכז דיור", "https://www.jobmaster.co.il/jobs/?q=" + q2],
+      ["אלו\"ט – דרושים", "https://www.alut.org.il/"],
+      ["אקים – דרושים", "https://www.akim.org.il/"]];
+    return '<div style="margin-top:10px;font-size:16px">בינתיים אפשר לחפש ישר באתרים:</div>' +
+      L.map(x => '<a href="' + x[1] + '" target="_blank" style="display:block;margin-top:8px;padding:12px;border-radius:12px;background:#e7f0ff;color:#123;text-decoration:none;font-size:17px">🔗 ' + x[0] + '</a>').join("");
   }
 
   async function chooseCv(){
