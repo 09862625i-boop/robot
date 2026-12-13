@@ -1178,6 +1178,27 @@
 "v": "kid",
 "fixed": 1,
 "checked": 1,
-"txt": "קרח_kid.txt"
+"txt": "קרח_kid.txt",
+"mp3": "קרח_kid.mp3",
+"sec": 267
+},
+"p|קרח|big": {
+"kind": "p",
+"name": "קרח",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "קרח_big.txt",
+"mp3": "קרח_big.mp3",
+"sec": 259
+},
+"p|וזאת הברכה|kid": {
+"kind": "p",
+"name": "וזאת הברכה",
+"v": "kid",
+"checked": 1,
+"txt": "וזאת_הברכה_kid.txt",
+"mp3": "וזאת_הברכה_kid.mp3",
+"sec": 277
 }
 }
