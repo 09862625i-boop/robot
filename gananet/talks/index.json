@@ -955,5 +955,33 @@
 "txt": "בראשית_kid.txt",
 "mp3": "בראשית_kid.mp3",
 "sec": 287
+},
+"p|בראשית|big": {
+"kind": "p",
+"name": "בראשית",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "בראשית_big.txt",
+"mp3": "בראשית_big.mp3",
+"sec": 248
+},
+"p|לך לך|kid": {
+"kind": "p",
+"name": "לך לך",
+"v": "kid",
+"checked": 1,
+"txt": "לך_לך_kid.txt",
+"mp3": "לך_לך_kid.mp3",
+"sec": 259
+},
+"p|לך לך|big": {
+"kind": "p",
+"name": "לך לך",
+"v": "big",
+"checked": 1,
+"txt": "לך_לך_big.txt",
+"mp3": "לך_לך_big.mp3",
+"sec": 284
 }
 }
