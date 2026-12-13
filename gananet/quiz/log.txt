@@ -1,0 +1,6 @@
+2026-12-13T18:07 recorded=38 questions_ready=19 sets=4/189
+   gemini-3.1-flash-tts-preview 429 {   "error": {     "code": 429,     "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error,
+   gemini-2.5-flash-preview-tts 429 {   "error": {     "code": 429,     "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error,
+   gemini-2.5-pro-preview-tts 429 {   "error": {     "code": 429,     "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error,
+   בראשית|9-12: Expecting ',' delimiter: line 27 column 273 (char 2141)
+   נח|6-8: all keys/models failed
