@@ -4,9 +4,10 @@
 "name": "חנוכה",
 "v": "kid",
 "txt": "חנוכה_kid.txt",
-"sec": 315,
+"sec": 314,
 "checked": 1,
-"claude_fixed": 1
+"claude_fixed": 1,
+"mp3": "חנוכה_kid.mp3"
 },
 "h|חנוכה|big": {
 "kind": "h",
@@ -415,8 +416,9 @@
 "fixed": 1,
 "checked": 1,
 "txt": "תזריע_big.txt",
-"sec": 273,
-"claude_fixed": 1
+"sec": 175,
+"claude_fixed": 1,
+"mp3": "תזריע_big.mp3"
 },
 "h|פסח|kid": {
 "kind": "h",
@@ -886,7 +888,9 @@
 "v": "kid",
 "fixed": 1,
 "checked": 1,
-"txt": "האזינו_kid.txt"
+"txt": "האזינו_kid.txt",
+"mp3": "האזינו_kid.mp3",
+"sec": 218
 },
 "_fixes": [
 "3f4cda807b66ceb7fad91cbb739672c1",
