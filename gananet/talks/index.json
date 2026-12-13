@@ -1151,5 +1151,33 @@
 "txt": "בחוקותי_big.txt",
 "mp3": "בחוקותי_big.mp3",
 "sec": 262
+},
+"p|בהעלותך|kid": {
+"kind": "p",
+"name": "בהעלותך",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "בהעלותך_kid.txt",
+"mp3": "בהעלותך_kid.mp3",
+"sec": 274
+},
+"p|בהעלותך|big": {
+"kind": "p",
+"name": "בהעלותך",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "בהעלותך_big.txt",
+"mp3": "בהעלותך_big.mp3",
+"sec": 227
+},
+"p|קרח|kid": {
+"kind": "p",
+"name": "קרח",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "קרח_kid.txt"
 }
 }
