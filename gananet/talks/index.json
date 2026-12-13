@@ -1124,5 +1124,32 @@
 "txt": "קדושים_kid.txt",
 "mp3": "קדושים_kid.mp3",
 "sec": 274
+},
+"p|קדושים|big": {
+"kind": "p",
+"name": "קדושים",
+"v": "big",
+"checked": 1,
+"txt": "קדושים_big.txt",
+"mp3": "קדושים_big.mp3",
+"sec": 235
+},
+"p|בחוקותי|kid": {
+"kind": "p",
+"name": "בחוקותי",
+"v": "kid",
+"checked": 1,
+"txt": "בחוקותי_kid.txt",
+"mp3": "בחוקותי_kid.mp3",
+"sec": 288
+},
+"p|בחוקותי|big": {
+"kind": "p",
+"name": "בחוקותי",
+"v": "big",
+"checked": 1,
+"txt": "בחוקותי_big.txt",
+"mp3": "בחוקותי_big.mp3",
+"sec": 262
 }
 }
