@@ -1042,5 +1042,33 @@
 "txt": "תולדות_big.txt",
 "mp3": "תולדות_big.mp3",
 "sec": 307
+},
+"p|ויצא|kid": {
+"kind": "p",
+"name": "ויצא",
+"v": "kid",
+"checked": 1,
+"txt": "ויצא_kid.txt",
+"mp3": "ויצא_kid.mp3",
+"sec": 295
+},
+"p|ויצא|big": {
+"kind": "p",
+"name": "ויצא",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "ויצא_big.txt",
+"mp3": "ויצא_big.mp3",
+"sec": 303
+},
+"p|וישלח|kid": {
+"kind": "p",
+"name": "וישלח",
+"v": "kid",
+"checked": 1,
+"txt": "וישלח_kid.txt",
+"mp3": "וישלח_kid.mp3",
+"sec": 256
 }
 }
