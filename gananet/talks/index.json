@@ -925,5 +925,35 @@
 "txt": "יום_כיפור_big.txt",
 "mp3": "יום_כיפור_big.mp3",
 "sec": 310
+},
+"h|סוכות|kid": {
+"kind": "h",
+"name": "סוכות",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "סוכות_kid.txt",
+"mp3": "סוכות_kid.mp3",
+"sec": 274
+},
+"h|סוכות|big": {
+"kind": "h",
+"name": "סוכות",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "סוכות_big.txt",
+"mp3": "סוכות_big.mp3",
+"sec": 265
+},
+"p|בראשית|kid": {
+"kind": "p",
+"name": "בראשית",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "בראשית_kid.txt",
+"mp3": "בראשית_kid.mp3",
+"sec": 287
 }
 }
