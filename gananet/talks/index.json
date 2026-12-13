@@ -1097,5 +1097,32 @@
 "txt": "וישב_big.txt",
 "mp3": "וישב_big.mp3",
 "sec": 303
+},
+"p|מצורע|kid": {
+"kind": "p",
+"name": "מצורע",
+"v": "kid",
+"checked": 1,
+"txt": "מצורע_kid.txt",
+"mp3": "מצורע_kid.mp3",
+"sec": 278
+},
+"p|מצורע|big": {
+"kind": "p",
+"name": "מצורע",
+"v": "big",
+"checked": 1,
+"txt": "מצורע_big.txt",
+"mp3": "מצורע_big.mp3",
+"sec": 274
+},
+"p|קדושים|kid": {
+"kind": "p",
+"name": "קדושים",
+"v": "kid",
+"checked": 1,
+"txt": "קדושים_kid.txt",
+"mp3": "קדושים_kid.mp3",
+"sec": 274
 }
 }
