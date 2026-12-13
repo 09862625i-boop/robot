@@ -983,5 +983,35 @@
 "txt": "לך_לך_big.txt",
 "mp3": "לך_לך_big.mp3",
 "sec": 284
+},
+"p|וירא|kid": {
+"kind": "p",
+"name": "וירא",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "וירא_kid.txt",
+"mp3": "וירא_kid.mp3",
+"sec": 244
+},
+"p|וירא|big": {
+"kind": "p",
+"name": "וירא",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "וירא_big.txt",
+"mp3": "וירא_big.mp3",
+"sec": 264
+},
+"p|חיי שרה|kid": {
+"kind": "p",
+"name": "חיי שרה",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "חיי_שרה_kid.txt",
+"mp3": "חיי_שרה_kid.mp3",
+"sec": 266
 }
 }
