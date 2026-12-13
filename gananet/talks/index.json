@@ -1070,5 +1070,32 @@
 "txt": "וישלח_kid.txt",
 "mp3": "וישלח_kid.mp3",
 "sec": 256
+},
+"p|וישלח|big": {
+"kind": "p",
+"name": "וישלח",
+"v": "big",
+"checked": 1,
+"txt": "וישלח_big.txt",
+"mp3": "וישלח_big.mp3",
+"sec": 271
+},
+"p|וישב|kid": {
+"kind": "p",
+"name": "וישב",
+"v": "kid",
+"checked": 1,
+"txt": "וישב_kid.txt",
+"mp3": "וישב_kid.mp3",
+"sec": 265
+},
+"p|וישב|big": {
+"kind": "p",
+"name": "וישב",
+"v": "big",
+"checked": 1,
+"txt": "וישב_big.txt",
+"mp3": "וישב_big.mp3",
+"sec": 303
 }
 }
