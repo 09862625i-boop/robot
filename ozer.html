@@ -5028,5 +5028,336 @@ if(window.ROBI_KIND === "ozer"){
   };
 }
 </script>
+<script>
+// ================= 💼 מחפש עבודה + 🌤 מזג אוויר – גרסה 165 =================
+if(window.ROBI_KIND === "ozer"){
+(function(){
+  const LS = (k, d) => { try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } };
+  const SS = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const tst = m => { try{ toast(m); }catch(e){ alert(m); } };
+
+  // ---------- Gemini (the keys that are already in Eliezer) ----------
+  async function gem(prompt, search, sys){
+    const ks = getKeys(); let last = "";
+    if(!ks || !ks.length) throw new Error("אין מפתחות ג'מיני");
+    const start = Math.floor(Math.random() * ks.length);
+    for(const m of SMART_MODELS.slice(0, 5)){
+      for(let j = 0; j < Math.min(ks.length, 6); j++){
+        const k = ks[(start + j) % ks.length];
+        try{
+          const body = {contents:[{role:"user", parts:[{text: prompt}]}],
+            ...(search ? {tools:[{google_search:{}}]} : {}),
+            ...(sys ? {systemInstruction:{parts:[{text: sys}]}} : {}),
+            generationConfig: /gemini-3/.test(m) ? {thinkingConfig:{thinkingLevel:"low"}} : {}};
+          const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", {method:"POST", headers:{"content-type":"application/json", "x-goog-api-key": k}, body: JSON.stringify(body)});
+          const d = await r.json();
+          if(d.error){ last = d.error.message || ""; if(d.error.code === 503 || d.error.code === 404) break; continue; }
+          const c = d.candidates && d.candidates[0];
+          const t = ((c && c.content && c.content.parts) || []).map(x => x.text || "").join("").trim();
+          const src = ((c && c.groundingMetadata && c.groundingMetadata.groundingChunks) || []).map(g => g.web).filter(Boolean);
+          if(t) return {t, src};
+        }catch(e){ last = e.message; }
+      }
+    }
+    throw new Error(/quota|exhaust|429/i.test(last) ? "המכסה היומית של ג'מיני נגמרה – נסה שוב מחר" : (last || "ג'מיני לא ענה"));
+  }
+
+  // ---------- a full-screen page ----------
+  function page(title, color){
+    document.querySelectorAll(".ozPg165").forEach(x => x.remove());
+    const o = document.createElement("div"); o.className = "ozPg165";
+    o.style.cssText = "position:fixed;inset:0;z-index:100800;background:#f4f6fb;display:flex;flex-direction:column;direction:rtl;font-family:Arial,sans-serif";
+    o.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:' + color + ';color:#fff">' +
+      '<button class="x" style="font-size:22px;background:none;border:0;color:#fff;padding:4px 8px">✕</button><b style="font-size:20px;flex:1">' + title + '</b></div>' +
+      '<div class="b" style="flex:1;overflow:auto;padding:12px"></div>';
+    o.querySelector(".x").onclick = () => o.remove();
+    document.body.appendChild(o);
+    return o.querySelector(".b");
+  }
+  const BTN = (bg, fg) => "padding:12px 14px;font-size:17px;border:0;border-radius:12px;background:" + bg + ";color:" + (fg || "#fff");
+
+  // =====================================================================
+  // 💼 מחפש עבודה
+  // =====================================================================
+  const DEF_PROFILE = "עוזיאל בריח, רעננה. טלפון 0587236165, מייל 09862625i@gmail.com.\n" +
+    "ניסיון: ניהול הפנימייה בישיבת בינות ברעננה (ניהול צוות, ספקים, מזון וקשר עם הורים), רכז חינוך, מנהל לוגיסטיקה 3 שנים, ניהול מדרשייה ערב לנערים, מורה ומחנך, מדריך בישיבת בני עקיבא.\n" +
+    "לימודים: סטודנט לתואר B.Ed במכללת תלפיות.\n" +
+    "מחפש: תפקיד ניהול או רכזות במסגרות דיור ומסגרות לאנשים עם אוטיזם ומוגבלויות.";
+  const profile = () => localStorage.getItem("jobProfile") || DEF_PROFILE;
+  const AREA = () => localStorage.getItem("jobArea") || "רעננה, הרצליה, כפר סבא, הוד השרון";
+  const keyOf = j => (String(j.title || "") + "|" + String(j.org || "")).replace(/\s+/g, " ").trim();
+  const sent = () => LS("jobsSent", []);
+  const hidden = () => LS("jobsHide", []);
+
+  function jobsPage(tab){
+    const b = page("💼 מחפש עבודה", "#1d4e89");
+    const cv = LS("jobCv", null);
+    b.innerHTML =
+      '<div style="background:#fff;border-radius:14px;padding:12px;margin-bottom:10px">' +
+        '<div style="font-size:16px">📄 קורות חיים: <b>' + (cv ? esc(cv.name) : "עוד לא נבחרו") + '</b></div>' +
+        '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="cvb" style="' + BTN("#e7f0ff", "#123") + '">📂 בחר קורות חיים מהדרייב</button>' +
+        '<button class="prf" style="' + BTN("#e7f0ff", "#123") + '">✏️ פרטים עליי</button></div></div>' +
+      '<div style="display:flex;gap:8px;margin-bottom:10px">' +
+        '<button class="t1" style="flex:1;' + BTN(tab === "sent" ? "#c9d6ea" : "#1d4e89", tab === "sent" ? "#123" : "#fff") + '">🔎 משרות</button>' +
+        '<button class="t2" style="flex:1;' + BTN(tab === "sent" ? "#1d4e89" : "#c9d6ea", tab === "sent" ? "#fff" : "#123") + '">📋 שלחתי (' + sent().length + ')</button></div>' +
+      '<div class="lst"></div>';
+    b.querySelector(".cvb").onclick = () => chooseCv();
+    b.querySelector(".prf").onclick = () => editProfile();
+    b.querySelector(".t1").onclick = () => jobsPage("jobs");
+    b.querySelector(".t2").onclick = () => jobsPage("sent");
+    const lst = b.querySelector(".lst");
+    if(tab === "sent"){
+      const s = sent();
+      lst.innerHTML = s.length ? s.map(x => '<div style="background:#fff;border-radius:12px;padding:10px;margin-bottom:8px"><b>' + esc(x.title) + '</b><br>' + esc(x.org) +
+        '<div style="color:#555;font-size:14px;margin-top:4px">📧 ' + esc(x.to) + ' · ' + esc(x.date) + '</div></div>').join("") :
+        '<div style="color:#666;text-align:center;padding:20px">עוד לא שלחת מועמדות</div>';
+      return;
+    }
+    lst.innerHTML = '<button class="go" style="width:100%;' + BTN("#27ae60") + ';font-size:19px;margin-bottom:10px">🔎 חפש משרות חדשות</button><div class="cards"></div>';
+    lst.querySelector(".go").onclick = () => search(lst.querySelector(".cards"));
+    draw(lst.querySelector(".cards"));
+  }
+
+  function draw(box){
+    const hid = hidden(), sn = sent().map(x => x.key);
+    const js = LS("jobsList", []).filter(j => !hid.includes(keyOf(j)));
+    if(!js.length){ box.innerHTML = '<div style="color:#666;text-align:center;padding:20px">לחץ על "חפש משרות חדשות" – ג\'מיני יחפש באינטרנט משרות שמתאימות לך.</div>'; return; }
+    box.innerHTML = "";
+    js.forEach(j => {
+      const k = keyOf(j), done = sn.includes(k);
+      const c = document.createElement("div");
+      c.style.cssText = "background:#fff;border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px #0002" + (done ? ";opacity:.6" : "");
+      c.innerHTML = '<div style="font-size:18px;font-weight:bold">' + esc(j.title) + '</div>' +
+        '<div style="font-size:16px;color:#1d4e89">' + esc(j.org) + (j.city ? " · " + esc(j.city) : "") + '</div>' +
+        (j.summary ? '<div style="font-size:15px;margin-top:6px;color:#333">' + esc(j.summary) + '</div>' : "") +
+        '<div style="font-size:14px;margin-top:6px;color:#555">' + (j.email ? "📧 " + esc(j.email) : "📧 אין מייל במודעה") + (j.phone ? " · 📞 " + esc(j.phone) : "") + '</div>' +
+        (done ? '<div style="margin-top:6px;color:#27ae60;font-weight:bold">✔ כבר שלחת</div>' : "") +
+        '<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">' +
+          '<button class="snd" style="' + BTN("#1d4e89") + '">📧 שלח מועמדות</button>' +
+          (j.link ? '<button class="lnk" style="' + BTN("#e7f0ff", "#123") + '">🔗 המודעה</button>' : "") +
+          (j.phone ? '<button class="tel" style="' + BTN("#e7f0ff", "#123") + '">📞</button>' : "") +
+          '<button class="hd" style="' + BTN("#eee", "#444") + '">✖ לא מתאים</button></div>';
+      c.querySelector(".snd").onclick = () => apply(j);
+      if(j.link) c.querySelector(".lnk").onclick = () => { try{ window.open(j.link, "_blank"); }catch(e){ location.href = j.link; } };
+      if(j.phone) c.querySelector(".tel").onclick = () => { location.href = "tel:" + String(j.phone).replace(/[^\d+]/g, ""); };
+      c.querySelector(".hd").onclick = () => { const h = hidden(); h.push(k); SS("jobsHide", h.slice(-300)); c.remove(); };
+      box.appendChild(c);
+    });
+  }
+
+  async function search(box){
+    box.innerHTML = '<div style="text-align:center;padding:24px;font-size:18px">⏳ ג\'מיני מחפש משרות באינטרנט...<br><span style="font-size:14px;color:#666">זה לוקח עד דקה</span></div>';
+    const q = "חפש באינטרנט משרות פתוחות ועדכניות (מהחודשיים האחרונים) לתפקידים: מנהל/ת דיור, מנהל/ת הוסטל, מנהל/ת מסגרת או בית, רכז/ת דיור, רכז/ת מסגרת – " +
+      "במסגרות לאנשים עם אוטיזם, מוגבלות שכלית התפתחותית או מוגבלויות, באזור: " + AREA() + ". " +
+      "חפש באתרי דרושים (AllJobs, דרושים IL, ג'ובמאסטר, ג'ובנט) ובדפי הדרושים של עמותות כמו אלו\"ט, אקים, שק\"ל, אנוש, בית אקשטיין, עלה, ועוד. " +
+      "החזר רק JSON תקין, בלי שום טקסט אחר: מערך של עד 10 אובייקטים בצורה " +
+      '{"title":"שם התפקיד","org":"הארגון","city":"עיר","summary":"משפט אחד על התפקיד","email":"מייל לשליחת קורות חיים אם מופיע במודעה, אחרת ריק","phone":"טלפון אם מופיע, אחרת ריק","link":"קישור למודעה"}. ' +
+      "אל תמציא מיילים, טלפונים או קישורים – רק מה שמופיע בחיפוש.";
+    try{
+      const {t, src} = await gem(q, true);
+      const m = t.replace(/```json|```/g, "").match(/\[[\s\S]*\]/);
+      let arr = []; try{ arr = JSON.parse(m ? m[0] : t); }catch(e){}
+      if(!Array.isArray(arr) || !arr.length){ box.innerHTML = '<div style="padding:16px;color:#a00">לא מצאתי משרות הפעם. נסה שוב בעוד כמה דקות.</div>'; return; }
+      arr.forEach((j, i) => { if(!j.link && src[i]) j.link = src[i].uri; });
+      const old = LS("jobsList", []), seen = new Set(old.map(keyOf)); let added = 0;
+      arr.slice().reverse().forEach(j => { if(j && j.title && !seen.has(keyOf(j))){ old.unshift(j); seen.add(keyOf(j)); added++; } });
+      SS("jobsList", old.slice(0, 60));
+      draw(box);
+      tst(added ? "נמצאו " + added + " משרות חדשות" : "לא נמצאו משרות חדשות – אלה המשרות שכבר היו");
+    }catch(e){ box.innerHTML = '<div style="padding:16px;color:#a00">❌ ' + esc(e.message) + '</div>'; }
+  }
+
+  async function chooseCv(){
+    const s = sheet("📂 בחר קורות חיים");
+    s.body.innerHTML = '<div style="padding:10px">⏳ מחפש בדרייב...</div>';
+    try{
+      let fs = [];
+      for(const q of ["קורות חיים", "קו\"ח", "CV", "resume"]){
+        try{ const r = await ozGas({action:"drive_find", q, max: 10}); (r.files || []).forEach(f => { if(!fs.some(x => x.id === f.id)) fs.push(f); }); }catch(e){ if(/קוד|כתובת/.test(e.message)) throw e; }
+      }
+      if(!fs.length){ s.body.innerHTML = '<div style="padding:10px">לא מצאתי בדרייב קובץ ששמו מכיל "קורות חיים" או CV.<br>תעלה את קורות החיים לדרייב עם השם "קורות חיים", ונסה שוב.</div>'; return; }
+      s.body.innerHTML = "";
+      fs.forEach(f => {
+        const b = document.createElement("button");
+        b.style.cssText = "display:block;width:100%;text-align:right;margin-bottom:8px;" + BTN("#f0f4fa", "#123");
+        b.innerHTML = "📄 " + esc(f.name) + '<br><span style="font-size:13px;color:#666">' + esc(f.folder || "") + " · " + esc(f.date || "") + "</span>";
+        b.onclick = () => { SS("jobCv", {id: f.id, name: f.name}); s.close(); tst("✔ נבחרו: " + f.name); jobsPage("jobs"); };
+        s.body.appendChild(b);
+      });
+    }catch(e){ s.body.innerHTML = '<div style="padding:10px;color:#a00">❌ ' + esc(e.message) + '</div>'; }
+  }
+
+  function editProfile(){
+    const s = sheet("✏️ פרטים עליי (נכנס למכתבים)");
+    s.body.innerHTML = '<textarea style="width:100%;height:220px;font-size:16px;direction:rtl;box-sizing:border-box">' + esc(profile()) + '</textarea>' +
+      '<div style="margin:8px 0 4px">אזור חיפוש:</div><input style="width:100%;font-size:16px;padding:8px;box-sizing:border-box" value="' + esc(AREA()) + '">' +
+      '<button style="width:100%;margin-top:10px;' + BTN("#27ae60") + '">💾 שמור</button>';
+    s.body.querySelector("button").onclick = () => {
+      localStorage.setItem("jobProfile", s.body.querySelector("textarea").value.trim() || DEF_PROFILE);
+      localStorage.setItem("jobArea", s.body.querySelector("input").value.trim() || "רעננה, הרצליה, כפר סבא, הוד השרון");
+      s.close(); tst("✔ נשמר");
+    };
+  }
+
+  async function apply(j){
+    const cv = LS("jobCv", null);
+    if(!cv){ tst("קודם בחר קורות חיים מהדרייב"); chooseCv(); return; }
+    const s = sheet("📧 מועמדות: " + j.title);
+    s.body.innerHTML = '<div style="padding:10px">⏳ ג\'מיני כותב מכתב מותאם...</div>';
+    let letter = "";
+    try{
+      const r = await gem("כתוב מייל קצר (6–10 שורות) בעברית, מנומס ומקצועי, של מועמדות לתפקיד הזה:\n" +
+        "תפקיד: " + j.title + "\nארגון: " + j.org + "\nעיר: " + (j.city || "") + "\nעל התפקיד: " + (j.summary || "") +
+        "\n\nהפרטים שלי:\n" + profile() +
+        "\n\nהדגש את הניסיון שהכי מתאים לתפקיד הזה. אל תמציא ניסיון שלא כתוב. ציין שקורות החיים מצורפים. סיים בחתימה עם שם וטלפון. כתוב רק את גוף המייל, בלי שורת נושא.", false);
+      letter = r.t.replace(/^נושא:.*\n/, "").trim();
+    }catch(e){ letter = "שלום רב,\n\nאני מעוניין להגיש מועמדות לתפקיד " + j.title + ".\nמצורפים קורות החיים שלי.\n\nבתודה,\nעוזיאל בריח\n0587236165"; tst("המכתב האוטומטי לא נכתב (" + e.message + ") – יש מכתב בסיסי"); }
+    s.body.innerHTML =
+      '<div style="font-size:15px">אל (מייל):</div><input class="to" style="width:100%;font-size:16px;padding:8px;box-sizing:border-box;direction:ltr" value="' + esc(j.email || "") + '" placeholder="כתובת מייל">' +
+      '<div style="font-size:15px;margin-top:8px">נושא:</div><input class="su" style="width:100%;font-size:16px;padding:8px;box-sizing:border-box" value="' + esc("מועמדות לתפקיד " + j.title + " – עוזיאל בריח") + '">' +
+      '<div style="font-size:15px;margin-top:8px">המכתב (אפשר לתקן):</div><textarea class="bd" style="width:100%;height:230px;font-size:16px;direction:rtl;box-sizing:border-box">' + esc(letter) + '</textarea>' +
+      '<div style="margin-top:6px;font-size:15px">📎 מצורף: <b>' + esc(cv.name) + '</b></div>' +
+      '<button class="ok" style="width:100%;margin-top:10px;' + BTN("#27ae60") + ';font-size:20px">✅ אשר ושלח</button>' +
+      '<div class="res" style="margin-top:8px;font-size:16px"></div>';
+    s.body.querySelector(".ok").onclick = async () => {
+      const to = s.body.querySelector(".to").value.trim(), res = s.body.querySelector(".res");
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)){ res.textContent = "❌ צריך כתובת מייל תקינה. אם אין במודעה – פתח את המודעה ותעתיק משם."; return; }
+      res.textContent = "⏳ שולח...";
+      try{
+        const r = await ozGas({action:"job_send", to, subject: s.body.querySelector(".su").value, body: s.body.querySelector(".bd").value, cvId: cv.id});
+        if(!r || !r.ok) throw new Error(JSON.stringify(r).slice(0, 150));
+        const l = sent(); l.unshift({key: keyOf(j), title: j.title, org: j.org, to, date: new Date().toLocaleDateString("he-IL")}); SS("jobsSent", l.slice(0, 200));
+        s.close(); tst("✔ נשלח ל-" + to); jobsPage("jobs");
+      }catch(e){ res.textContent = /unknown/.test(e.message) ? "❌ צריך לעדכן את הדוור (פריסה חדשה) – כתוב לקלוד" : "❌ לא נשלח: " + e.message; }
+    };
+  }
+
+  function sheet(title){
+    const o = document.createElement("div");
+    o.style.cssText = "position:fixed;inset:0;z-index:100950;background:#000a;display:flex;align-items:flex-end;justify-content:center;direction:rtl";
+    o.innerHTML = '<div style="background:#fff;border-radius:18px 18px 0 0;padding:14px;width:100%;max-height:88%;overflow:auto;box-sizing:border-box">' +
+      '<div style="display:flex;align-items:center"><b style="flex:1;font-size:18px">' + esc(title) + '</b><button class="x" style="font-size:22px;background:none;border:0">✕</button></div><div class="bb" style="margin-top:8px"></div></div>';
+    const close = () => o.remove();
+    o.querySelector(".x").onclick = close; o.onclick = e => { if(e.target === o) close(); };
+    document.body.appendChild(o);
+    return {body: o.querySelector(".bb"), close};
+  }
+
+  // =====================================================================
+  // 🌤 מזג אוויר + מד חום
+  // =====================================================================
+  const WC = c => c === 0 ? ["☀️","בהיר"] : c <= 2 ? ["🌤","מעונן חלקית"] : c === 3 ? ["☁️","מעונן"] : c <= 48 ? ["🌫","ערפל"] :
+    c <= 57 ? ["🌦","טפטוף"] : c <= 67 ? ["🌧","גשם"] : c <= 77 ? ["❄️","שלג"] : c <= 82 ? ["🌧","ממטרים"] : c <= 86 ? ["🌨","שלג"] : ["⛈","סופת רעמים"];
+  const fixedCity = () => LS("wCity", {name:"רעננה", lat:32.1848, lon:34.8713});
+  let gpsCity = null;
+  const city = () => (localStorage.getItem("wAuto") !== "off" && gpsCity) ? gpsCity : fixedCity();
+  // the real place of the phone (needs Eliezer 24+ with the location permission); falls back to the chosen city
+  function locate(){
+    return new Promise(res => {
+      if(localStorage.getItem("wAuto") === "off" || !navigator.geolocation) return res(null);
+      let done = false; const fin = v => { if(!done){ done = true; res(v); } };
+      setTimeout(() => fin(null), 12000);
+      try{ navigator.geolocation.getCurrentPosition(p => fin({name:"המיקום שלך", lat:+p.coords.latitude.toFixed(3), lon:+p.coords.longitude.toFixed(3)}), () => fin(null),
+        {enableHighAccuracy:false, timeout:11000, maximumAge:20 * 60e3}); }catch(e){ fin(null); }
+    });
+  }
+  const DAYS = ["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"];
+  async function getW(){
+    const g = await locate(); if(g) gpsCity = g;
+    const c = city();
+    const u = "https://api.open-meteo.com/v1/forecast?latitude=" + c.lat + "&longitude=" + c.lon +
+      "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code" +
+      "&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+      "&timezone=Asia%2FJerusalem&forecast_days=7";
+    const r = await fetch(u); if(!r.ok) throw new Error("שירות מזג האוויר לא ענה");
+    const d = await r.json(); SS("wLast", {at: Date.now(), d}); return d;
+  }
+  function thermo(t){
+    const lo = -5, hi = 45, p = Math.max(0, Math.min(1, (t - lo) / (hi - lo)));
+    const col = t < 10 ? "#2e86de" : t < 18 ? "#48c9b0" : t < 26 ? "#f5b041" : t < 32 ? "#eb984e" : "#e74c3c";
+    const top = 20, bot = 190, y = bot - p * (bot - top);
+    let ticks = ""; for(let v = 0; v <= 40; v += 10){ const yy = bot - (v - lo) / (hi - lo) * (bot - top); ticks += '<line x1="62" x2="72" y1="' + yy + '" y2="' + yy + '" stroke="#555"/><text x="76" y="' + (yy + 5) + '" font-size="13" fill="#333">' + v + '°</text>'; }
+    return '<svg viewBox="0 0 110 240" width="110" height="240"><rect x="38" y="12" width="24" height="190" rx="12" fill="#fff" stroke="#bbb" stroke-width="2"/>' +
+      '<rect x="44" y="' + y + '" width="12" height="' + (bot + 10 - y) + '" rx="6" fill="' + col + '"/>' +
+      '<circle cx="50" cy="212" r="22" fill="' + col + '" stroke="#bbb" stroke-width="2"/>' + ticks + '</svg>';
+  }
+  async function weatherPage(){
+    const b = page("🌤 מזג אוויר", "#2e86de");
+    b.innerHTML = '<div style="text-align:center;padding:30px;font-size:18px">⏳ טוען...</div>';
+    let d;
+    try{ d = await getW(); }catch(e){ const l = LS("wLast", null); if(l) d = l.d; else { b.innerHTML = '<div style="padding:16px;color:#a00">❌ ' + esc(e.message) + '</div>'; return; } }
+    try{ b.parentNode.querySelector("b").textContent = "🌤 מזג אוויר – " + city().name; }catch(e){}
+    const cu = d.current, [ic, tx] = WC(cu.weather_code);
+    const nowH = new Date().getHours(); const hi = d.hourly.time.findIndex(t => new Date(t) >= new Date(Date.now() - 3600e3));
+    let hours = ""; for(let i = Math.max(0, hi); i < Math.max(0, hi) + 12 && i < d.hourly.time.length; i++){
+      const w = WC(d.hourly.weather_code[i]); hours += '<div style="min-width:58px;text-align:center;background:#fff;border-radius:10px;padding:6px 2px">' +
+        '<div style="font-size:14px">' + d.hourly.time[i].slice(11, 16) + '</div><div style="font-size:22px">' + w[0] + '</div><div style="font-size:17px;font-weight:bold">' + Math.round(d.hourly.temperature_2m[i]) + '°</div>' +
+        (d.hourly.precipitation_probability[i] > 10 ? '<div style="font-size:12px;color:#2e86de">💧' + d.hourly.precipitation_probability[i] + '%</div>' : "") + '</div>'; }
+    let days = ""; d.daily.time.forEach((t, i) => { const w = WC(d.daily.weather_code[i]);
+      days += '<div style="display:flex;align-items:center;background:#fff;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:17px">' +
+        '<span style="width:70px">' + (i === 0 ? "היום" : DAYS[new Date(t).getDay()]) + '</span><span style="font-size:22px;width:40px">' + w[0] + '</span>' +
+        '<span style="flex:1;color:#555;font-size:15px">' + w[1] + (d.daily.precipitation_probability_max[i] > 10 ? " 💧" + d.daily.precipitation_probability_max[i] + "%" : "") + '</span>' +
+        '<b>' + Math.round(d.daily.temperature_2m_max[i]) + '°</b><span style="color:#888;margin-right:6px">' + Math.round(d.daily.temperature_2m_min[i]) + '°</span></div>'; });
+    b.innerHTML =
+      '<div style="display:flex;align-items:center;gap:8px;background:#fff;border-radius:16px;padding:10px">' + thermo(cu.temperature_2m) +
+        '<div style="flex:1"><div style="font-size:54px;font-weight:bold;line-height:1">' + Math.round(cu.temperature_2m) + '°</div>' +
+        '<div style="font-size:22px;margin-top:4px">' + ic + ' ' + tx + '</div>' +
+        '<div style="font-size:16px;color:#444;margin-top:8px">מרגיש כמו ' + Math.round(cu.apparent_temperature) + '°<br>💧 לחות ' + cu.relative_humidity_2m + '%<br>🌬 רוח ' + Math.round(cu.wind_speed_10m) + ' קמ"ש</div></div></div>' +
+      '<div style="font-weight:bold;margin:12px 0 6px;font-size:17px">⏰ השעות הקרובות</div><div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px">' + hours + '</div>' +
+      '<div style="font-weight:bold;margin:12px 0 6px;font-size:17px">📅 השבוע</div>' + days +
+      '<button class="cc" style="width:100%;margin-top:8px;' + BTN("#e7f0ff", "#123") + '">🏙 בחר עיר קבועה</button>' +
+      (localStorage.getItem("wAuto") === "off" ? '<button class="ga" style="width:100%;margin-top:8px;' + BTN("#e7f0ff", "#123") + '">📍 חזור למיקום שלי</button>' : "") +
+      (localStorage.getItem("wAuto") !== "off" && !gpsCity ? '<div style="font-size:14px;color:#777;margin-top:8px;text-align:center">המיקום של הטלפון לא זמין כרגע – מוצגת ' + esc(fixedCity().name) + '</div>' : "");
+    b.querySelector(".cc").onclick = changeCity;
+    const ga = b.querySelector(".ga"); if(ga) ga.onclick = () => { localStorage.setItem("wAuto", "on"); weatherPage(); };
+    chip(cu.temperature_2m);
+  }
+  function changeCity(){
+    const s = sheet("📍 איזו עיר?");
+    s.body.innerHTML = '<input style="width:100%;font-size:18px;padding:10px;box-sizing:border-box" placeholder="למשל: רעננה"><button class="f" style="width:100%;margin-top:8px;' + BTN("#2e86de") + '">חפש</button><div class="r" style="margin-top:8px"></div>';
+    s.body.querySelector(".f").onclick = async () => {
+      const q = s.body.querySelector("input").value.trim(), r = s.body.querySelector(".r"); if(!q) return;
+      r.textContent = "⏳...";
+      try{
+        const j = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?language=he&count=6&name=" + encodeURIComponent(q))).json();
+        const rs = j.results || []; if(!rs.length){ r.textContent = "לא מצאתי עיר כזאת"; return; }
+        r.innerHTML = ""; rs.forEach(x => { const b = document.createElement("button"); b.style.cssText = "display:block;width:100%;text-align:right;margin-bottom:6px;" + BTN("#f0f4fa", "#123");
+          b.textContent = x.name + (x.admin1 ? ", " + x.admin1 : "") + (x.country ? " (" + x.country + ")" : "");
+          b.onclick = () => { SS("wCity", {name: x.name, lat: x.latitude, lon: x.longitude}); localStorage.setItem("wAuto", "off"); s.close(); weatherPage(); }; r.appendChild(b); });
+      }catch(e){ r.textContent = "❌ " + e.message; }
+    };
+  }
+  // the small "מד חום" on the main screen – tap it for the full forecast
+  function chip(t){
+    let c = document.getElementById("ozTemp");
+    if(!c){ c = document.createElement("div"); c.id = "ozTemp";
+      c.style.cssText = "position:fixed;left:8px;top:64px;z-index:9000;background:#ffffffe8;border-radius:16px;padding:4px 10px;font-size:16px;font-weight:bold;box-shadow:0 1px 4px #0003;direction:ltr;cursor:pointer;color:#c0392b";
+      c.onclick = () => weatherPage(); document.body.appendChild(c); }
+    c.textContent = "🌡 " + Math.round(t) + "°";
+    c.style.color = t < 15 ? "#2e86de" : t < 26 ? "#d68910" : "#c0392b";
+  }
+  async function refreshChip(){
+    if(localStorage.getItem("wChip") === "off") { const c = document.getElementById("ozTemp"); if(c) c.remove(); return; }
+    try{ const l = LS("wLast", null); if(l && Date.now() - l.at < 30 * 60e3) chip(l.d.current.temperature_2m); else { const d = await getW(); chip(d.current.temperature_2m); } }catch(e){}
+  }
+  setTimeout(refreshChip, 3000); setInterval(refreshChip, 30 * 60e3);
+
+  window.jobsPage = jobsPage; window.weatherPage = weatherPage;
+
+  // ---------- menu ----------
+  const _menu = window.openChatMenu;
+  if(_menu) window.openChatMenu = function(){
+    _menu.apply(this, arguments);
+    const m = document.getElementById("chatMenu"); if(!m || m.querySelector('[data-jw]')) return;
+    const add = (txt, fn) => { const it = document.createElement("div"); it.dataset.jw = "1"; it.textContent = txt; it.onclick = ev => { ev.stopPropagation(); m.remove(); fn(); }; m.appendChild(it); };
+    add("💼 מחפש עבודה", () => jobsPage("jobs"));
+    add("🌤 מזג אוויר", () => weatherPage());
+    add(localStorage.getItem("wChip") === "off" ? "🌡 הצג מד חום במסך" : "🌡 הסתר מד חום מהמסך", () => { localStorage.setItem("wChip", localStorage.getItem("wChip") === "off" ? "on" : "off"); refreshChip(); });
+  };
+})();
+}
+</script>
+
 </body>
 </html>
