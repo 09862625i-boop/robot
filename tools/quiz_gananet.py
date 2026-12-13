@@ -12,7 +12,7 @@ call, push, PARASHOT, HAGIM, TXT, TTS = G["call"], G["push"], G["PARASHOT"], G["
 LIMIT = float(os.environ.get("QUIZ_MINUTES", "240")) * 60; T0 = time.time()
 try: talks = json.load(open("gananet/talks/index.json", encoding="utf-8"))
 except Exception: talks = {}
-if sum(1 for x in talks.values() if x.get("mp3")) < 2 * (len(PARASHOT) + len(HAGIM)):
+if sum(1 for k, x in talks.items() if k != "_fixes" and x.get("mp3")) < 2 * (len(PARASHOT) + len(HAGIM)):
     print("quiz: waiting until all the talks are recorded"); sys.exit(0)
 AGES = [("3-5", "kid", "ילדים בגיל 3–5: שאלות קלות מאוד, תשובה של מילה או שתיים"),
         ("6-8", "kid", "ילדים בגיל 6–8: שאלות פשוטות על הסיפור והדמויות"),

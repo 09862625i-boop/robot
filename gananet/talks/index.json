@@ -4,8 +4,9 @@
 "name": "חנוכה",
 "v": "kid",
 "txt": "חנוכה_kid.txt",
-"mp3": "חנוכה_kid.mp3",
-"sec": 315
+"sec": 315,
+"checked": 1,
+"claude_fixed": 1
 },
 "h|חנוכה|big": {
 "kind": "h",
@@ -38,8 +39,9 @@
 "v": "kid",
 "checked": 1,
 "txt": "ויגש_kid.txt",
-"mp3": "ויגש_kid.mp3",
-"sec": 273
+"sec": 270,
+"claude_fixed": 1,
+"mp3": "ויגש_kid.mp3"
 },
 "p|ויגש|big": {
 "kind": "p",
@@ -47,8 +49,9 @@
 "v": "big",
 "checked": 1,
 "txt": "ויגש_big.txt",
-"mp3": "ויגש_big.mp3",
-"sec": 251
+"sec": 246,
+"claude_fixed": 1,
+"mp3": "ויגש_big.mp3"
 },
 "p|ויחי|kid": {
 "kind": "p",
@@ -401,8 +404,9 @@
 "fixed": 1,
 "checked": 1,
 "txt": "תזריע_kid.txt",
-"mp3": "תזריע_kid.mp3",
-"sec": 295
+"sec": 165,
+"claude_fixed": 1,
+"mp3": "תזריע_kid.mp3"
 },
 "p|תזריע|big": {
 "kind": "p",
@@ -411,8 +415,8 @@
 "fixed": 1,
 "checked": 1,
 "txt": "תזריע_big.txt",
-"mp3": "תזריע_big.mp3",
-"sec": 273
+"sec": 273,
+"claude_fixed": 1
 },
 "h|פסח|kid": {
 "kind": "h",
@@ -883,5 +887,12 @@
 "fixed": 1,
 "checked": 1,
 "txt": "האזינו_kid.txt"
-}
+},
+"_fixes": [
+"3f4cda807b66ceb7fad91cbb739672c1",
+"5f740eefb1996ab3995d74ad13a47b3d",
+"8b4c9480fbca5d39b4a9f2958d055088",
+"e8f51ec3c8f55cc065d1bc544d35cef9",
+"f581756c43eac1947968b8edfe0d034e"
+]
 }

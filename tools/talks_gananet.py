@@ -81,6 +81,28 @@ try:
 except Exception as e: errs.append("order " + str(e)[:100])
 try: idx = json.load(open("gananet/talks/index.json", encoding="utf-8"))
 except Exception: idx = {}
+# ---- corrected texts from Claude (gananet/talks_fix/*.txt): replace, add niqqud if missing, re-record ----
+import hashlib
+done_fix = set(idx.get("_fixes", []))
+if os.path.isdir("gananet/talks_fix"):
+    for fn in sorted(os.listdir("gananet/talks_fix")):
+        if not fn.endswith(".txt"): continue
+        t = open("gananet/talks_fix/" + fn, encoding="utf-8").read().strip(); h = hashlib.md5(t.encode()).hexdigest()
+        if h in done_fix: continue
+        stem = fn[:-4]; v = stem.rsplit("_", 1)[1]; name = stem.rsplit("_", 1)[0].replace("_", " ")
+        key = next((k for k, e in idx.items() if k != "_fixes" and e.get("txt") == fn), None)
+        if not key: key = ("h" if name in HAGIM else "p") + "|" + name + "|" + v
+        try:
+            if len(re.findall(r"[\u0591-\u05C7]", t)) < len(t) * 0.15:     # no niqqud yet – add it
+                t = call(TXT, {"contents": [{"parts": [{"text": "הוסף ניקוד מלא ומדויק לכל מילה בטקסט הבא, לפי ההגייה הישראלית המקובלת בלימוד תורה. אל תשנה שום מילה. החזר רק את הטקסט המנוקד:\n" + t}]}], "generationConfig": {"temperature": 0}}, "text")
+            open("gananet/talks/" + fn, "w", encoding="utf-8").write(t)
+            e = idx.get(key, {"kind": key[0], "name": name, "v": v}); e["txt"] = fn; e.pop("mp3", None); e["checked"] = 1; e["claude_fixed"] = 1; idx[key] = e
+            done_fix.add(h); idx["_fixes"] = sorted(done_fix); print("fixed", key)
+        except Exception as ex: errs.append("fix " + fn + ": " + str(ex)[:100])
+    json.dump(idx, open("gananet/talks/index.json", "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+# corrected talks first in the recording queue
+fixed_names = {e["name"] for k, e in idx.items() if k != "_fixes" and e.get("claude_fixed") and not e.get("mp3")}
+items.sort(key=lambda x: 0 if x[1] in fixed_names else 1)
 slug = lambda n: re.sub(r"[^\w]+", "_", n).strip("_")
 wrote = rec = 0
 for kind, n in items:
@@ -116,9 +138,9 @@ for kind, n in items:
     break
 json.dump(idx, open("gananet/talks/index.json", "w", encoding="utf-8"), ensure_ascii=False, indent=0)
 with open("gananet/talks/log.txt", "a", encoding="utf-8") as fo:
-    fo.write(datetime.datetime.utcnow().isoformat()[:16] + f" keys={len(KEYS)} wrote={wrote} recorded={rec} done={sum(1 for x in idx.values() if x.get('mp3'))}/{len(items)*2}\n")
+    fo.write(datetime.datetime.utcnow().isoformat()[:16] + f" keys={len(KEYS)} wrote={wrote} recorded={rec} done={sum(1 for k, x in idx.items() if k != '_fixes' and x.get('mp3'))}/{len(items)*2}\n")
     for x in list(dict.fromkeys(errs))[:10]: fo.write("   " + x + "\n")
 push()
 # when all the talks are done: the year-round quizzes
-if os.path.exists("tools/quiz_gananet.py") and __name__ == "__main__" and sum(1 for x in idx.values() if x.get("mp3")) >= 2 * len(items) and time.time() - T0 < LIMIT:
+if os.path.exists("tools/quiz_gananet.py") and __name__ == "__main__" and sum(1 for k, x in idx.items() if k != "_fixes" and x.get("mp3")) >= 2 * len(items) and time.time() - T0 < LIMIT:
     subprocess.run([sys.executable, "tools/quiz_gananet.py"], env=dict(os.environ, QUIZ_MINUTES=str(int((LIMIT - (time.time() - T0)) / 60))))
