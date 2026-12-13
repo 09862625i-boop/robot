@@ -1013,5 +1013,34 @@
 "txt": "חיי_שרה_kid.txt",
 "mp3": "חיי_שרה_kid.mp3",
 "sec": 266
+},
+"p|חיי שרה|big": {
+"kind": "p",
+"name": "חיי שרה",
+"v": "big",
+"fixed": 1,
+"checked": 1,
+"txt": "חיי_שרה_big.txt",
+"mp3": "חיי_שרה_big.mp3",
+"sec": 252
+},
+"p|תולדות|kid": {
+"kind": "p",
+"name": "תולדות",
+"v": "kid",
+"fixed": 1,
+"checked": 1,
+"txt": "תולדות_kid.txt",
+"mp3": "תולדות_kid.mp3",
+"sec": 289
+},
+"p|תולדות|big": {
+"kind": "p",
+"name": "תולדות",
+"v": "big",
+"checked": 1,
+"txt": "תולדות_big.txt",
+"mp3": "תולדות_big.mp3",
+"sec": 307
 }
 }
