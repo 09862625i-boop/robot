@@ -5029,7 +5029,7 @@ if(window.ROBI_KIND === "ozer"){
 }
 </script>
 <script>
-// ================= 💼 מחפש עבודה + 🌤 מזג אוויר – גרסה 165 =================
+// ================= 🌤 מזג אוויר + מד חום – גרסה 171 =================
 if(window.ROBI_KIND === "ozer"){
 (function(){
   const LS = (k, d) => { try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } };
@@ -5086,173 +5086,6 @@ if(window.ROBI_KIND === "ozer"){
     return o.querySelector(".b");
   }
   const BTN = (bg, fg) => "padding:12px 14px;font-size:17px;border:0;border-radius:12px;background:" + bg + ";color:" + (fg || "#fff");
-
-  // =====================================================================
-  // 💼 מחפש עבודה
-  // =====================================================================
-  const DEF_PROFILE = "עוזיאל בריח, רעננה. טלפון 0587236165, מייל 09862625i@gmail.com.\n" +
-    "ניסיון: ניהול הפנימייה בישיבת בינות ברעננה (ניהול צוות, ספקים, מזון וקשר עם הורים), רכז חינוך, מנהל לוגיסטיקה 3 שנים, ניהול מדרשייה ערב לנערים, מורה ומחנך, מדריך בישיבת בני עקיבא.\n" +
-    "לימודים: סטודנט לתואר B.Ed במכללת תלפיות.\n" +
-    "מחפש: תפקיד ניהול או רכזות במסגרות דיור ומסגרות לאנשים עם אוטיזם ומוגבלויות.";
-  const profile = () => localStorage.getItem("jobProfile") || DEF_PROFILE;
-  const AREA = () => localStorage.getItem("jobArea") || "רעננה, הרצליה, כפר סבא, הוד השרון";
-  const keyOf = j => (String(j.title || "") + "|" + String(j.org || "")).replace(/\s+/g, " ").trim();
-  const sent = () => LS("jobsSent", []);
-  const hidden = () => LS("jobsHide", []);
-
-  function jobsPage(tab){
-    const b = page("💼 מחפש עבודה", "#1d4e89");
-    const cv = LS("jobCv", null);
-    b.innerHTML =
-      '<div style="background:#fff;border-radius:14px;padding:12px;margin-bottom:10px">' +
-        '<div style="font-size:16px">📄 קורות חיים: <b>' + (cv ? esc(cv.name) : "עוד לא נבחרו") + '</b></div>' +
-        '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="cvb" style="' + BTN("#e7f0ff", "#123") + '">📂 בחר קורות חיים מהדרייב</button>' +
-        '<button class="prf" style="' + BTN("#e7f0ff", "#123") + '">✏️ פרטים עליי</button></div></div>' +
-      '<div style="display:flex;gap:8px;margin-bottom:10px">' +
-        '<button class="t1" style="flex:1;' + BTN(tab === "sent" ? "#c9d6ea" : "#1d4e89", tab === "sent" ? "#123" : "#fff") + '">🔎 משרות</button>' +
-        '<button class="t2" style="flex:1;' + BTN(tab === "sent" ? "#1d4e89" : "#c9d6ea", tab === "sent" ? "#fff" : "#123") + '">📋 שלחתי (' + sent().length + ')</button></div>' +
-      '<div class="lst"></div>';
-    b.querySelector(".cvb").onclick = () => chooseCv();
-    b.querySelector(".prf").onclick = () => editProfile();
-    b.querySelector(".t1").onclick = () => jobsPage("jobs");
-    b.querySelector(".t2").onclick = () => jobsPage("sent");
-    const lst = b.querySelector(".lst");
-    if(tab === "sent"){
-      const s = sent();
-      lst.innerHTML = s.length ? s.map(x => '<div style="background:#fff;border-radius:12px;padding:10px;margin-bottom:8px"><b>' + esc(x.title) + '</b><br>' + esc(x.org) +
-        '<div style="color:#555;font-size:14px;margin-top:4px">📧 ' + esc(x.to) + ' · ' + esc(x.date) + '</div></div>').join("") :
-        '<div style="color:#666;text-align:center;padding:20px">עוד לא שלחת מועמדות</div>';
-      return;
-    }
-    lst.innerHTML = '<button class="go" style="width:100%;' + BTN("#27ae60") + ';font-size:19px;margin-bottom:10px">🔎 חפש משרות חדשות</button><div class="cards"></div>';
-    lst.querySelector(".go").onclick = () => search(lst.querySelector(".cards"));
-    draw(lst.querySelector(".cards"));
-  }
-
-  function draw(box){
-    const hid = hidden(), sn = sent().map(x => x.key);
-    const js = LS("jobsList", []).filter(j => !hid.includes(keyOf(j)));
-    if(!js.length){ box.innerHTML = '<div style="color:#666;text-align:center;padding:20px">לחץ על "חפש משרות חדשות" – ג\'מיני יחפש באינטרנט משרות שמתאימות לך.</div>'; return; }
-    box.innerHTML = "";
-    js.forEach(j => {
-      const k = keyOf(j), done = sn.includes(k);
-      const c = document.createElement("div");
-      c.style.cssText = "background:#fff;border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px #0002" + (done ? ";opacity:.6" : "");
-      c.innerHTML = '<div style="font-size:18px;font-weight:bold">' + esc(j.title) + '</div>' +
-        '<div style="font-size:16px;color:#1d4e89">' + esc(j.org) + (j.city ? " · " + esc(j.city) : "") + '</div>' +
-        (j.summary ? '<div style="font-size:15px;margin-top:6px;color:#333">' + esc(j.summary) + '</div>' : "") +
-        '<div style="font-size:14px;margin-top:6px;color:#555">' + (j.email ? "📧 " + esc(j.email) : "📧 אין מייל במודעה") + (j.phone ? " · 📞 " + esc(j.phone) : "") + '</div>' +
-        (done ? '<div style="margin-top:6px;color:#27ae60;font-weight:bold">✔ כבר שלחת</div>' : "") +
-        '<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">' +
-          '<button class="snd" style="' + BTN("#1d4e89") + '">📧 שלח מועמדות</button>' +
-          (j.link ? '<button class="lnk" style="' + BTN("#e7f0ff", "#123") + '">🔗 המודעה</button>' : "") +
-          (j.phone ? '<button class="tel" style="' + BTN("#e7f0ff", "#123") + '">📞</button>' : "") +
-          '<button class="hd" style="' + BTN("#eee", "#444") + '">✖ לא מתאים</button></div>';
-      c.querySelector(".snd").onclick = () => apply(j);
-      if(j.link) c.querySelector(".lnk").onclick = () => { try{ window.open(j.link, "_blank"); }catch(e){ location.href = j.link; } };
-      if(j.phone) c.querySelector(".tel").onclick = () => { location.href = "tel:" + String(j.phone).replace(/[^\d+]/g, ""); };
-      c.querySelector(".hd").onclick = () => { const h = hidden(); h.push(k); SS("jobsHide", h.slice(-300)); c.remove(); };
-      box.appendChild(c);
-    });
-  }
-
-  async function search(box){
-    box.innerHTML = '<div style="text-align:center;padding:24px;font-size:18px">⏳ ג\'מיני מחפש משרות באינטרנט...<br><span style="font-size:14px;color:#666">זה לוקח עד דקה</span></div>';
-    const q = "חפש באינטרנט משרות פתוחות ועדכניות (מהחודשיים האחרונים) לתפקידים: מנהל/ת דיור, מנהל/ת הוסטל, מנהל/ת מסגרת או בית, רכז/ת דיור, רכז/ת מסגרת – " +
-      "במסגרות לאנשים עם אוטיזם, מוגבלות שכלית התפתחותית או מוגבלויות, באזור: " + AREA() + ". " +
-      "חפש באתרי דרושים (AllJobs, דרושים IL, ג'ובמאסטר, ג'ובנט) ובדפי הדרושים של עמותות כמו אלו\"ט, אקים, שק\"ל, אנוש, בית אקשטיין, עלה, ועוד. " +
-      "החזר רק JSON תקין, בלי שום טקסט אחר: מערך של עד 10 אובייקטים בצורה " +
-      '{"title":"שם התפקיד","org":"הארגון","city":"עיר","summary":"משפט אחד על התפקיד","email":"מייל לשליחת קורות חיים אם מופיע במודעה, אחרת ריק","phone":"טלפון אם מופיע, אחרת ריק","link":"קישור למודעה"}. ' +
-      "אל תמציא מיילים, טלפונים או קישורים – רק מה שמופיע בחיפוש.";
-    try{
-      const {t, src} = await gem(q, true);
-      const m = t.replace(/```json|```/g, "").match(/\[[\s\S]*\]/);
-      let arr = []; try{ arr = JSON.parse(m ? m[0] : t); }catch(e){}
-      if(!Array.isArray(arr) || !arr.length){ box.innerHTML = '<div style="padding:16px;color:#a00">לא מצאתי משרות הפעם. נסה שוב בעוד כמה דקות.</div>'; return; }
-      arr.forEach((j, i) => { if(!j.link && src[i]) j.link = src[i].uri; });
-      const old = LS("jobsList", []), seen = new Set(old.map(keyOf)); let added = 0;
-      arr.slice().reverse().forEach(j => { if(j && j.title && !seen.has(keyOf(j))){ old.unshift(j); seen.add(keyOf(j)); added++; } });
-      SS("jobsList", old.slice(0, 60));
-      draw(box);
-      tst(added ? "נמצאו " + added + " משרות חדשות" : "לא נמצאו משרות חדשות – אלה המשרות שכבר היו");
-    }catch(e){ box.innerHTML = '<div style="padding:12px;color:#a00;white-space:pre-line;font-size:15px">❌ ' + esc(e.message) + '</div>' + siteLinks(); }
-  }
-  // when Gemini can't search – ready searches on the job sites themselves
-  function siteLinks(){
-    const q = encodeURIComponent("מנהל דיור אוטיזם"), q2 = encodeURIComponent("רכז דיור מוגבלויות");
-    const L = [["AllJobs – מנהל דיור", "https://www.alljobs.co.il/SearchResultsGuest.aspx?page=1&position=&type=&freetxt=" + q],
-      ["דרושים IL – מנהל דיור", "https://www.drushim.co.il/jobs/search/" + q + "/"],
-      ["ג'ובמאסטר – רכז דיור", "https://www.jobmaster.co.il/jobs/?q=" + q2],
-      ["אלו\"ט – דרושים", "https://www.alut.org.il/"],
-      ["אקים – דרושים", "https://www.akim.org.il/"]];
-    return '<div style="margin-top:10px;font-size:16px">בינתיים אפשר לחפש ישר באתרים:</div>' +
-      L.map(x => '<a href="' + x[1] + '" target="_blank" style="display:block;margin-top:8px;padding:12px;border-radius:12px;background:#e7f0ff;color:#123;text-decoration:none;font-size:17px">🔗 ' + x[0] + '</a>').join("");
-  }
-
-  async function chooseCv(){
-    const s = sheet("📂 בחר קורות חיים");
-    s.body.innerHTML = '<div style="padding:10px">⏳ מחפש בדרייב...</div>';
-    try{
-      let fs = [];
-      for(const q of ["קורות חיים", "קו\"ח", "CV", "resume"]){
-        try{ const r = await ozGas({action:"drive_find", q, max: 10}); (r.files || []).forEach(f => { if(!fs.some(x => x.id === f.id)) fs.push(f); }); }catch(e){ if(/קוד|כתובת/.test(e.message)) throw e; }
-      }
-      if(!fs.length){ s.body.innerHTML = '<div style="padding:10px">לא מצאתי בדרייב קובץ ששמו מכיל "קורות חיים" או CV.<br>תעלה את קורות החיים לדרייב עם השם "קורות חיים", ונסה שוב.</div>'; return; }
-      s.body.innerHTML = "";
-      fs.forEach(f => {
-        const b = document.createElement("button");
-        b.style.cssText = "display:block;width:100%;text-align:right;margin-bottom:8px;" + BTN("#f0f4fa", "#123");
-        b.innerHTML = "📄 " + esc(f.name) + '<br><span style="font-size:13px;color:#666">' + esc(f.folder || "") + " · " + esc(f.date || "") + "</span>";
-        b.onclick = () => { SS("jobCv", {id: f.id, name: f.name}); s.close(); tst("✔ נבחרו: " + f.name); jobsPage("jobs"); };
-        s.body.appendChild(b);
-      });
-    }catch(e){ s.body.innerHTML = '<div style="padding:10px;color:#a00">❌ ' + esc(e.message) + '</div>'; }
-  }
-
-  function editProfile(){
-    const s = sheet("✏️ פרטים עליי (נכנס למכתבים)");
-    s.body.innerHTML = '<textarea style="width:100%;height:220px;font-size:16px;direction:rtl;box-sizing:border-box">' + esc(profile()) + '</textarea>' +
-      '<div style="margin:8px 0 4px">אזור חיפוש:</div><input style="width:100%;font-size:16px;padding:8px;box-sizing:border-box" value="' + esc(AREA()) + '">' +
-      '<button style="width:100%;margin-top:10px;' + BTN("#27ae60") + '">💾 שמור</button>';
-    s.body.querySelector("button").onclick = () => {
-      localStorage.setItem("jobProfile", s.body.querySelector("textarea").value.trim() || DEF_PROFILE);
-      localStorage.setItem("jobArea", s.body.querySelector("input").value.trim() || "רעננה, הרצליה, כפר סבא, הוד השרון");
-      s.close(); tst("✔ נשמר");
-    };
-  }
-
-  async function apply(j){
-    const cv = LS("jobCv", null);
-    if(!cv){ tst("קודם בחר קורות חיים מהדרייב"); chooseCv(); return; }
-    const s = sheet("📧 מועמדות: " + j.title);
-    s.body.innerHTML = '<div style="padding:10px">⏳ ג\'מיני כותב מכתב מותאם...</div>';
-    let letter = "";
-    try{
-      const r = await gem("כתוב מייל קצר (6–10 שורות) בעברית, מנומס ומקצועי, של מועמדות לתפקיד הזה:\n" +
-        "תפקיד: " + j.title + "\nארגון: " + j.org + "\nעיר: " + (j.city || "") + "\nעל התפקיד: " + (j.summary || "") +
-        "\n\nהפרטים שלי:\n" + profile() +
-        "\n\nהדגש את הניסיון שהכי מתאים לתפקיד הזה. אל תמציא ניסיון שלא כתוב. ציין שקורות החיים מצורפים. סיים בחתימה עם שם וטלפון. כתוב רק את גוף המייל, בלי שורת נושא.", false);
-      letter = r.t.replace(/^נושא:.*\n/, "").trim();
-    }catch(e){ letter = "שלום רב,\n\nאני מעוניין להגיש מועמדות לתפקיד " + j.title + ".\nמצורפים קורות החיים שלי.\n\nבתודה,\nעוזיאל בריח\n0587236165"; tst("המכתב האוטומטי לא נכתב (" + e.message + ") – יש מכתב בסיסי"); }
-    s.body.innerHTML =
-      '<div style="font-size:15px">אל (מייל):</div><input class="to" style="width:100%;font-size:16px;padding:8px;box-sizing:border-box;direction:ltr" value="' + esc(j.email || "") + '" placeholder="כתובת מייל">' +
-      '<div style="font-size:15px;margin-top:8px">נושא:</div><input class="su" style="width:100%;font-size:16px;padding:8px;box-sizing:border-box" value="' + esc("מועמדות לתפקיד " + j.title + " – עוזיאל בריח") + '">' +
-      '<div style="font-size:15px;margin-top:8px">המכתב (אפשר לתקן):</div><textarea class="bd" style="width:100%;height:230px;font-size:16px;direction:rtl;box-sizing:border-box">' + esc(letter) + '</textarea>' +
-      '<div style="margin-top:6px;font-size:15px">📎 מצורף: <b>' + esc(cv.name) + '</b></div>' +
-      '<button class="ok" style="width:100%;margin-top:10px;' + BTN("#27ae60") + ';font-size:20px">✅ אשר ושלח</button>' +
-      '<div class="res" style="margin-top:8px;font-size:16px"></div>';
-    s.body.querySelector(".ok").onclick = async () => {
-      const to = s.body.querySelector(".to").value.trim(), res = s.body.querySelector(".res");
-      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)){ res.textContent = "❌ צריך כתובת מייל תקינה. אם אין במודעה – פתח את המודעה ותעתיק משם."; return; }
-      res.textContent = "⏳ שולח...";
-      try{
-        const r = await ozGas({action:"job_send", to, subject: s.body.querySelector(".su").value, body: s.body.querySelector(".bd").value, cvId: cv.id});
-        if(!r || !r.ok) throw new Error(JSON.stringify(r).slice(0, 150));
-        const l = sent(); l.unshift({key: keyOf(j), title: j.title, org: j.org, to, date: new Date().toLocaleDateString("he-IL")}); SS("jobsSent", l.slice(0, 200));
-        s.close(); tst("✔ נשלח ל-" + to); jobsPage("jobs");
-      }catch(e){ res.textContent = /unknown/.test(e.message) ? "❌ צריך לעדכן את הדוור (פריסה חדשה) – כתוב לקלוד" : "❌ לא נשלח: " + e.message; }
-    };
-  }
 
   function sheet(title){
     const o = document.createElement("div");
@@ -5364,7 +5197,7 @@ if(window.ROBI_KIND === "ozer"){
   }
   setTimeout(refreshChip, 3000); setInterval(refreshChip, 30 * 60e3);
 
-  window.jobsPage = jobsPage; window.weatherPage = weatherPage;
+  window.weatherPage = weatherPage;
 
   // ---------- menu ----------
   const _menu = window.openChatMenu;
@@ -5372,7 +5205,6 @@ if(window.ROBI_KIND === "ozer"){
     _menu.apply(this, arguments);
     const m = document.getElementById("chatMenu"); if(!m || m.querySelector('[data-jw]')) return;
     const add = (txt, fn) => { const it = document.createElement("div"); it.dataset.jw = "1"; it.textContent = txt; it.onclick = ev => { ev.stopPropagation(); m.remove(); fn(); }; m.appendChild(it); };
-    add("💼 מחפש עבודה", () => jobsPage("jobs"));
     add("🌤 מזג אוויר", () => weatherPage());
     add(localStorage.getItem("wChip") === "off" ? "🌡 הצג מד חום במסך" : "🌡 הסתר מד חום מהמסך", () => { localStorage.setItem("wChip", localStorage.getItem("wChip") === "off" ? "on" : "off"); refreshChip(); });
   };
