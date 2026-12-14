@@ -5279,11 +5279,13 @@ if(window.ROBI_KIND === "ozer"){
     const rows = await r.json(); if(!rows.length) throw new Error("לא מצאתי נסיעות של קו " + line + " בשעות הקרובות");
     const rides = {};
     rows.forEach(x => { if(x.gtfs_stop__lat == null) return; (rides[x.gtfs_ride_id] = rides[x.gtfs_ride_id] || []).push(x); });
-    let best = null;
+    let best = null, minFrom = 1e12, minTo = 1e12, nearName = "";
     Object.values(rides).forEach(st => {
       st.sort((a, b) => a.stop_sequence - b.stop_sequence);
       let i = -1, di = 1e12;
-      st.forEach((x, k) => { const d = dist(from, {lat: x.gtfs_stop__lat, lon: x.gtfs_stop__lon}); if(d < di){ di = d; i = k; } });
+      st.forEach((x, k) => { const d = dist(from, {lat: x.gtfs_stop__lat, lon: x.gtfs_stop__lon}); if(d < di){ di = d; i = k; }
+        const d2 = dist(to, {lat: x.gtfs_stop__lat, lon: x.gtfs_stop__lon}); if(d2 < minTo) minTo = d2; });
+      if(di < minFrom){ minFrom = di; nearName = st[i] ? st[i].gtfs_stop__name : ""; }
       if(i < 0 || di > 1500) return;
       let j = -1, dj = 1e12;
       for(let k = i + 1; k < st.length; k++){ const d = dist(to, {lat: st[k].gtfs_stop__lat, lon: st[k].gtfs_stop__lon}); if(d < dj){ dj = d; j = k; } }
@@ -5295,7 +5297,8 @@ if(window.ROBI_KIND === "ozer"){
       const score = (di + dj) * 1000 + key / 1000;
       if(!best || score < best.score) best = {score, a: st[i], b: st[j], di, dj, ti, tj, route: st[i].gtfs_route__route_long_name || ""};
     });
-    if(!best) throw new Error("קו " + line + " לא עובר ליד" + (onBus ? " המקום שלך ו" : " נקודת היציאה ו") + "ליד היעד (או שאין נסיעה בשעות הקרובות)");
+    if(!best) throw new Error("קו " + line + " לא עובר ליד" + (onBus ? " המקום שלך ו" : " נקודת היציאה ו") + "ליד היעד." +
+      "\n(לקלוד: " + Object.keys(rides).length + " נסיעות, " + rows.length + " שורות; התחנה הכי קרובה אליך " + km(minFrom) + (nearName ? " – " + nearName : "") + "; הכי קרובה ליעד " + km(minTo) + ")");
     const ride = (best.tj - best.ti) / 1000, walkEnd = best.dj / 1.25, walkStart = onBus ? 0 : best.di / 1.25;
     const wait = onBus ? 0 : Math.max(0, (best.ti - now) / 1000 - walkStart);
     return {ride, walkStart, walkEnd, wait, total: (onBus ? Math.max(0, (best.tj - now) / 1000) || ride : walkStart + wait + ride) + walkEnd,
@@ -5365,7 +5368,7 @@ if(window.ROBI_KIND === "ozer"){
     if(r.bus){ const B = r.bus;
       h += card("🚌", mins(B.total), B.onBus ? "קו " + esc(line) + " · לרדת ב: <b>" + esc(B.down) + "</b>" + (B.dj > 150 ? " · ועוד " + mins(B.walkEnd) + " הליכה" : "")
         : "קו " + esc(line) + " · לעלות ב: <b>" + esc(B.up) + "</b> (" + km(B.di) + ")<br>מגיע בערך ב-" + hhmm(B.upAt) + " · נסיעה " + mins(B.ride) + " · לרדת ב: <b>" + esc(B.down) + "</b>"); }
-    if(r.busErr) h += card("🚌", "—", esc(r.busErr));
+    if(r.busErr) h += card("🚌", "—", esc(r.busErr).replace(/\n/g, "<br>"));
     if(R.pedestrian) h += R.pedestrian.sec ? card("🚶", mins(R.pedestrian.sec), km(R.pedestrian.len)) : card("🚶", "—", esc(R.pedestrian.err));
     if(R.bicycle) h += R.bicycle.sec ? card("🚲", mins(R.bicycle.sec), km(R.bicycle.len)) : card("🚲", "—", esc(R.bicycle.err));
     if(r.bus) h += '<div style="font-size:13px;color:#777;margin-bottom:8px">זמן האוטובוס לפי לוח הזמנים של משרד התחבורה לשעה הזו – הערכה.</div>';
