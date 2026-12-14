@@ -10,3 +10,10 @@
    gemini-2.5-pro-preview-tts 429 {   "error": {     "code": 429,     "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error,
    err The read operation timed out
    וישלח|6-8: all keys/models failed
+2026-12-14T19:31 recorded=89 questions_ready=155 sets=32/189
+   gemini-3.1-flash-tts-preview 429 {   "error": {     "code": 429,     "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error,
+   gemini-2.5-flash-preview-tts 429 {   "error": {     "code": 429,     "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error,
+   gemini-2.5-pro-preview-tts 429 {   "error": {     "code": 429,     "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error,
+   err The read operation timed out
+   מקץ|6-8: Expecting ',' delimiter: line 9 column 151 (char 473)
+   ויגש|9-12: all keys/models failed
