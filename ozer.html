@@ -5257,12 +5257,18 @@ if(window.ROBI_KIND === "ozer"){
   async function place(txt, near){
     txt = String(txt || "").trim();
     if(!txt || ME.test(txt)) return await here();
+    const pm = txt.match(/^@(-?[\d.]+),(-?[\d.]+)\|(.*)$/); if(pm) return {lat: +pm[1], lon: +pm[2], label: pm[3]};
     const r = await call({action: "tt_geo", q: txt, lat: near && near.lat, lon: near && near.lon});
     if(!r.ok) throw new Error("חיפוש הכתובת נכשל: " + (r.err || ""));
     if(!r.results || !r.results.length) throw new Error('לא מצאתי את "' + txt + '"');
-    const x = r.results[0];
-    return {lat: x.lat, lon: x.lon, label: (x.name ? x.name + ", " : "") + x.address, city: x.city};
+    const all = r.results.map(x => ({lat: x.lat, lon: x.lon, label: (x.name ? x.name + ", " : "") + x.address, city: x.city}));
+    // the same name exists in many places (מורשה in Jerusalem and צומת מורשה near here) – take the one closest to me
+    let ref = near; if(!ref){ try{ ref = await here(); }catch(e){} }
+    if(ref) all.sort((a, b) => dist(ref, a) - dist(ref, b));
+    const p = all[0]; p.alts = all.slice(1); return p;
   }
+  // a typed place that is already a chosen point ("@32.1,34.8|name")
+  
 
   // ---------- 🚌 a known bus line: when will I get there (Ministry of Transport timetable, via "הסדנא לידע ציבורי") ----------
   async function bus(line, from, to, onBus){
@@ -5366,7 +5372,13 @@ if(window.ROBI_KIND === "ozer"){
     h += '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="wz" style="flex:1;' + BTN("#33ccff", "#023") + '">🚗 פתח בוויז</button>' +
          '<button class="tr" style="flex:1;' + BTN("#e7f0ff", "#123") + '">🚌 תחבורה ציבורית</button>' +
          '<button class="sp" style="flex:1;' + BTN("#e7f0ff", "#123") + '">🔊 הקרא</button></div>';
+    const alts = (r.to.alts || []).slice(0, 4);
+    if(alts.length) h += '<div style="margin-top:12px;font-size:15px;color:#555">לא המקום הנכון? בחר:</div>' + alts.map((a, i) => '<button class="alt" data-i="' + i + '" style="display:block;width:100%;text-align:right;margin-top:6px;' + BTN("#fff", "#123") + ';border:1px solid #ccc;font-size:15px">🏁 ' + esc(a.label) + '</button>').join("");
     box.innerHTML = h;
+    box.querySelectorAll(".alt").forEach(bt => bt.onclick = () => {
+      const a = alts[+bt.dataset.i], pg = box.parentNode, inp = pg.querySelector(".to");
+      if(inp){ inp.value = "@" + a.lat + "," + a.lon + "|" + a.label; pg.querySelector(".go").click(); }
+    });
     const go = u => { try{ location.href = u; }catch(e){} };
     box.querySelector(".wz").onclick = () => go("https://waze.com/ul?ll=" + r.to.lat + "," + r.to.lon + "&navigate=yes");
     box.querySelector(".tr").onclick = () => go("https://www.google.com/maps/dir/?api=1&origin=" + r.from.lat + "," + r.from.lon + "&destination=" + r.to.lat + "," + r.to.lon + "&travelmode=transit");
