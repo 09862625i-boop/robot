@@ -5286,7 +5286,7 @@ if(window.ROBI_KIND === "ozer"){
   async function bus(line, from, to, onBus){
     const now = Date.now(), iso = t => new Date(t).toISOString();
     const u = "https://open-bus-stride-api.hasadna.org.il/gtfs_ride_stops/list?limit=5000&gtfs_route__route_short_name=" + encodeURIComponent(line) +
-      "&arrival_time_from=" + encodeURIComponent(iso(now - (onBus ? 90 : 10) * 60e3)) + "&arrival_time_to=" + encodeURIComponent(iso(now + 150 * 60e3)) + "&order_by=arrival_time%20asc";
+      "&arrival_time_from=" + encodeURIComponent(iso(now - (onBus ? 300 : 10) * 60e3)) + "&arrival_time_to=" + encodeURIComponent(iso(now + 150 * 60e3)) + "&order_by=arrival_time%20asc";
     const r = await fetch(u); if(!r.ok) throw new Error("מאגר האוטובוסים לא ענה (" + r.status + ")");
     const rows = await r.json(); if(!rows.length) throw new Error("לא מצאתי נסיעות של קו " + line + " בשעות הקרובות");
     const rides = {};
@@ -5318,12 +5318,47 @@ if(window.ROBI_KIND === "ozer"){
       up: best.a.gtfs_stop__name, down: best.b.gtfs_stop__name, upAt: best.ti, route: best.route, di: best.di, dj: best.dj, onBus};
   }
 
+  // ---------- 🚌 I'm ON the bus: my phone's GPS is the bus's GPS. Find where I am on the line's route, and drive (with today's traffic) to the stop near the destination ----------
+  async function onBoard(line, here, to){
+    const now = Date.now(), iso = t => new Date(t).toISOString();
+    const u = "https://open-bus-stride-api.hasadna.org.il/gtfs_ride_stops/list?limit=8000&gtfs_route__route_short_name=" + encodeURIComponent(line) +
+      "&arrival_time_from=" + encodeURIComponent(iso(now - 12 * 3600e3)) + "&arrival_time_to=" + encodeURIComponent(iso(now + 12 * 3600e3));
+    const r = await fetch(u); if(!r.ok) throw new Error("מאגר האוטובוסים לא ענה (" + r.status + ")");
+    const rows = await r.json(); if(!rows.length) throw new Error("לא מצאתי את קו " + line + " במאגר של היום");
+    const rides = {};
+    rows.forEach(x => { if(x.gtfs_stop__lat != null) (rides[x.gtfs_ride_id] = rides[x.gtfs_ride_id] || []).push(x); });
+    let best = null;
+    Object.values(rides).forEach(st => {
+      st.sort((a, b) => a.stop_sequence - b.stop_sequence);
+      if(st.length < 2) return;
+      // where am I on this route: the nearest stop, and whether I'm already past it
+      let i = -1, di = 1e12;
+      st.forEach((x, k) => { const d = dist(here, {lat: x.gtfs_stop__lat, lon: x.gtfs_stop__lon}); if(d < di){ di = d; i = k; } });
+      if(i < 0 || di > 25000) return;
+      let j = -1, dj = 1e12;
+      for(let k = i; k < st.length; k++){ const d = dist(to, {lat: st[k].gtfs_stop__lat, lon: st[k].gtfs_stop__lon}); if(d < dj){ dj = d; j = k; } }
+      if(j < 0) return;
+      const score = di + dj * 2;
+      if(!best || score < best.score) best = {score, st, i, j, di, dj};
+    });
+    if(!best) throw new Error("לא מצאתי את המסלול של קו " + line + " ליד המקום שלך");
+    const S = best.st[best.j], far = best.dj > 2000;
+    const rr = await call({action: "tt_route", from: here.lat + "," + here.lon, to: S.gtfs_stop__lat + "," + S.gtfs_stop__lon, modes: ["car"]});
+    const c = rr.routes && rr.routes.car;
+    if(!c || !c.sec) throw new Error("לא הצלחתי לחשב את הדרך עד התחנה");
+    const left = Math.max(0, best.j - best.i - 1), walkEnd = far ? 0 : best.dj / 1.25;
+    const ride = c.sec * 1.12 + left * 25;            // a bus is a bit slower than a car, and stops on the way
+    return {onBus: true, far, ride, walkEnd, total: ride + walkEnd, down: S.gtfs_stop__name, dj: best.dj, downAt: now + ride * 1000,
+      stopsLeft: left, delay: c.delay || 0, last: best.st[best.st.length - 1].gtfs_stop__name, route: S.gtfs_route__route_long_name || ""};
+  }
+
   async function compute(o){
     const from = await place(o.from), to = await place(o.to, from);
     const res = {from, to};
     const modes = (o.modes && o.modes.length ? o.modes : ["car", "pedestrian"]).filter(m => m !== "bus");
     if(modes.length){ const r = await call({action: "tt_route", from: from.lat + "," + from.lon, to: to.lat + "," + to.lon, modes}); res.routes = r.routes || {}; }
-    if(o.line){ try{ res.bus = await bus(String(o.line).replace(/[^\dא-ת]/g, ""), from, to, !!o.onBus); }catch(e){ res.busErr = e.message; } }
+    if(o.line){ const L = String(o.line).replace(/[^\dא-ת]/g, "");
+      try{ res.bus = o.onBus ? await onBoard(L, from, to) : await bus(L, from, to, false); }catch(e){ res.busErr = e.message; } }
     return res;
   }
 
@@ -5334,7 +5369,7 @@ if(window.ROBI_KIND === "ozer"){
     if(c && c.sec) p.push("ברכב " + mins(c.sec) + ", " + km(c.len) + (c.delay > 90 ? ", כולל " + mins(c.delay) + " עיכוב בגלל פקקים" : ", בלי פקקים מיוחדים"));
     if(r.bus && r.bus.far){ const B = r.bus; p.push("קו " + line + " לא עובר ליד היעד. הכי קרוב הוא מגיע לתחנה " + B.down + ", " + km(B.dj) + " מהיעד, בערך ב-" + hhmm(B.downAt) + ". התחנה האחרונה שלו: " + B.last); }
     else if(r.bus){ const B = r.bus;
-      p.push(B.onBus ? "בקו " + line + ": עוד בערך " + mins(B.total) + " עד היעד. לרדת בתחנה " + B.down + (B.dj > 150 ? " ומשם " + mins(B.walkEnd) + " הליכה" : "")
+      p.push(B.onBus ? "בקו " + line + ": עוד בערך " + mins(B.total) + " עד היעד, כלומר בערך ב-" + hhmm(B.downAt + B.walkEnd * 1000) + (B.delay > 90 ? ", כולל פקקים של " + mins(B.delay) : "") + ". לרדת בתחנה " + B.down + (B.dj > 150 ? " ומשם " + mins(B.walkEnd) + " הליכה" : "")
         : "בקו " + line + ": לעלות בתחנה " + B.up + " (" + km(B.di) + " ממך), האוטובוס מגיע בערך ב-" + hhmm(B.upAt) + ", נסיעה " + mins(B.ride) + ", לרדת ב" + B.down + ". בסך הכול בערך " + mins(B.total)); }
     if(r.busErr) p.push("לגבי האוטובוס: " + r.busErr);
     if(w && w.sec) p.push("ברגל " + mins(w.sec));
@@ -5382,12 +5417,12 @@ if(window.ROBI_KIND === "ozer"){
     if(r.bus && r.bus.far){ const B = r.bus;
       h += card("🚌", "לא מגיע ליעד", "קו " + esc(line) + (B.route ? " (" + esc(B.route.split("<->").pop().split("-")[0]) + ")" : "") + " לא עובר ליד היעד.<br>הכי קרוב: תחנה <b>" + esc(B.down) + "</b> – " + km(B.dj) + " מהיעד, בערך ב-" + hhmm(B.downAt) + ".<br>התחנה האחרונה: " + esc(B.last));
     } else if(r.bus){ const B = r.bus;
-      h += card("🚌", mins(B.total), B.onBus ? "קו " + esc(line) + " · לרדת ב: <b>" + esc(B.down) + "</b>" + (B.dj > 150 ? " · ועוד " + mins(B.walkEnd) + " הליכה" : "")
+      h += card("🚌", mins(B.total), B.onBus ? "קו " + esc(line) + " · לרדת ב: <b>" + esc(B.down) + "</b> (בערך ב-" + hhmm(B.downAt) + ")" + (B.stopsLeft ? " · עוד " + B.stopsLeft + " תחנות" : "") + (B.delay > 90 ? ' · <b style="color:#c0392b">פקקים: +' + mins(B.delay) + "</b>" : "") + (B.dj > 150 ? " · ועוד " + mins(B.walkEnd) + " הליכה" : "")
         : "קו " + esc(line) + " · לעלות ב: <b>" + esc(B.up) + "</b> (" + km(B.di) + ")<br>מגיע בערך ב-" + hhmm(B.upAt) + " · נסיעה " + mins(B.ride) + " · לרדת ב: <b>" + esc(B.down) + "</b>"); }
     if(r.busErr) h += card("🚌", "—", esc(r.busErr).replace(/\n/g, "<br>"));
     if(R.pedestrian) h += R.pedestrian.sec ? card("🚶", mins(R.pedestrian.sec), km(R.pedestrian.len)) : card("🚶", "—", esc(R.pedestrian.err));
     if(R.bicycle) h += R.bicycle.sec ? card("🚲", mins(R.bicycle.sec), km(R.bicycle.len)) : card("🚲", "—", esc(R.bicycle.err));
-    if(r.bus) h += '<div style="font-size:13px;color:#777;margin-bottom:8px">זמן האוטובוס לפי לוח הזמנים של משרד התחבורה לשעה הזו – הערכה.</div>';
+    if(r.bus) h += '<div style="font-size:13px;color:#777;margin-bottom:8px">זמן האוטובוס הוא הערכה' + (r.bus && r.bus.onBus ? ' – לפי המקום שלך עכשיו, מסלול הקו והפקקים בכביש' : ' – לפי לוח הזמנים של משרד התחבורה') + '.</div>';
     h += '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="wz" style="flex:1;' + BTN("#33ccff", "#023") + '">🚗 פתח בוויז</button>' +
          '<button class="tr" style="flex:1;' + BTN("#e7f0ff", "#123") + '">🚌 תחבורה ציבורית</button>' +
          '<button class="sp" style="flex:1;' + BTN("#e7f0ff", "#123") + '">🔊 הקרא</button></div>';
@@ -5402,6 +5437,88 @@ if(window.ROBI_KIND === "ozer"){
     box.querySelector(".wz").onclick = () => go("https://waze.com/ul?ll=" + r.to.lat + "," + r.to.lon + "&navigate=yes");
     box.querySelector(".tr").onclick = () => go("https://www.google.com/maps/dir/?api=1&origin=" + r.from.lat + "," + r.from.lon + "&destination=" + r.to.lat + "," + r.to.lon + "&travelmode=transit");
     box.querySelector(".sp").onclick = () => { try{ speechSynthesis.cancel(); speak(spoken(r, line)); }catch(e){} };
+  }
+
+  // =====================================================================
+  // 🚏 מתי האוטובוס מגיע לתחנה
+  // =====================================================================
+  const STRIDE = "https://open-bus-stride-api.hasadna.org.il";
+  const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  // bus stops on the map (OpenStreetMap – its stops carry the official stop number)
+  async function osmStops(q, me){
+    const name = String(q || "").replace(/["\\]/g, "").trim();
+    const sel = name ? '["name"~"' + name.split(/\s+/).join(".*") + '"]' : "";
+    const rad = name ? 20000 : 500;
+    const ql = '[out:json][timeout:20];node(around:' + rad + ',' + me.lat + ',' + me.lon + ')["highway"="bus_stop"]' + sel + ';out 30;';
+    const r = await fetch("https://overpass-api.de/api/interpreter?data=" + encodeURIComponent(ql));
+    if(!r.ok) throw new Error("מאגר התחנות לא ענה (" + r.status + ")");
+    const j = await r.json();
+    return (j.elements || []).filter(e => e.tags && e.tags.ref).map(e => ({code: e.tags.ref, name: e.tags.name || ("תחנה " + e.tags.ref), lat: e.lat, lon: e.lon, d: dist(me, {lat: e.lat, lon: e.lon})}))
+      .sort((a, b) => a.d - b.d);
+  }
+  async function stopId(code){
+    const r = await fetch(STRIDE + "/gtfs_stops/list?limit=1&code=" + encodeURIComponent(code) + "&date_from=" + today() + "&date_to=" + today());
+    const j = r.ok ? await r.json() : [];
+    if(!j.length) throw new Error("לא מצאתי את תחנה " + code + " במאגר של היום");
+    return j[0];
+  }
+  async function arrivals(code, line){
+    const st = await stopId(code), now = Date.now(), iso = t => new Date(t).toISOString();
+    const u = STRIDE + "/gtfs_ride_stops/list?limit=300&gtfs_stop_ids=" + st.id + "&arrival_time_from=" + encodeURIComponent(iso(now - 3 * 60e3)) +
+      "&arrival_time_to=" + encodeURIComponent(iso(now + 120 * 60e3)) + "&order_by=arrival_time%20asc" + (line ? "&gtfs_route__route_short_name=" + encodeURIComponent(line) : "");
+    const r = await fetch(u); if(!r.ok) throw new Error("מאגר האוטובוסים לא ענה (" + r.status + ")");
+    const rows = await r.json();
+    const seen = new Set();
+    const list = rows.map(x => ({line: x.gtfs_route__route_short_name || "?", to: String(x.gtfs_route__route_long_name || "").split("<->").pop().split("-")[0].trim(), t: new Date(x.arrival_time).getTime(), ride: x.gtfs_ride_id}))
+      .filter(x => { if(seen.has(x.ride)) return false; seen.add(x.ride); return true; }).sort((a, b) => a.t - b.t);
+    return {stop: st, list};
+  }
+  const inMin = t => { const m = Math.round((t - Date.now()) / 60000); return m <= 0 ? "עכשיו" : "בעוד " + m + " דק'"; };
+  function stopSpoken(res, line){
+    if(!res.list.length) return "בתחנה " + res.stop.name + " לא מתוכנן " + (line ? "קו " + line : "אף אוטובוס") + " בשעתיים הקרובות.";
+    return "בתחנה " + res.stop.name + ": " + res.list.slice(0, 5).map(x => "קו " + x.line + (x.to ? " ל" + x.to : "") + " " + inMin(x.t)).join(", ") + ". לפי לוח הזמנים.";
+  }
+  async function findStop(q){
+    q = String(q || "").trim();
+    if(/^\d{3,6}$/.test(q)){ const s = await stopId(q); return [{code: q, name: s.name, d: null}]; }
+    const me = await here();
+    const st = await osmStops(q, me);
+    if(!st.length) throw new Error(q ? 'לא מצאתי תחנה בשם "' + q + '" באזור' : "לא מצאתי תחנה קרובה אליך");
+    return st;
+  }
+  function stopPage(){
+    const b = page("🚏 מתי האוטובוס מגיע", "#d35400");
+    const last = (() => { try{ return JSON.parse(localStorage.getItem("stLast") || "{}"); }catch(e){ return {}; } })();
+    b.innerHTML = '<div style="background:#fff;border-radius:14px;padding:12px">' +
+      '<div>תחנה – שם או מספר (ריק = התחנה הכי קרובה אליי):</div><input class="sq" style="' + IN + '" placeholder="למשל: אחוזה/ויצמן או 31245" value="' + esc(last.q || "") + '">' +
+      '<div style="margin-top:10px">קו (לא חובה):</div><input class="sl" inputmode="numeric" style="' + IN + '" placeholder="כל הקווים" value="' + esc(last.line || "") + '">' +
+      '<button class="go" style="width:100%;margin-top:12px;' + BTN("#d35400") + ';font-size:20px">🚏 הצג</button></div><div class="res" style="margin-top:12px"></div>';
+    const res = b.querySelector(".res");
+    const showStop = async (s, line) => {
+      res.innerHTML = '<div style="text-align:center;padding:20px;font-size:18px">⏳ בודק...</div>';
+      try{
+        const a = await arrivals(s.code, line);
+        let h = '<div style="font-size:18px;font-weight:bold;margin-bottom:8px">🚏 ' + esc(a.stop.name) + ' <span style="color:#777;font-size:15px">(' + esc(s.code) + (s.d != null ? " · " + km(s.d) + " ממך" : "") + ')</span></div>';
+        h += a.list.length ? a.list.slice(0, 15).map(x => '<div style="display:flex;align-items:center;gap:10px;background:#fff;border-radius:12px;padding:10px;margin-bottom:6px">' +
+          '<div style="min-width:52px;text-align:center;background:#d35400;color:#fff;border-radius:8px;padding:6px;font-size:20px;font-weight:bold">' + esc(x.line) + '</div>' +
+          '<div style="flex:1;font-size:15px;color:#444">' + esc(x.to) + '</div><div style="text-align:left"><b style="font-size:18px">' + inMin(x.t) + '</b><br><span style="color:#777;font-size:14px">' + hhmm(x.t) + '</span></div></div>').join("")
+          : '<div style="padding:12px">אין אוטובוסים מתוכננים לתחנה הזו בשעתיים הקרובות.</div>';
+        h += '<div style="font-size:13px;color:#777;margin-top:6px">לפי לוח הזמנים של משרד התחבורה.</div><button class="sp" style="width:100%;margin-top:8px;' + BTN("#e7f0ff", "#123") + '">🔊 הקרא</button>';
+        res.innerHTML = h;
+        res.querySelector(".sp").onclick = () => { try{ speechSynthesis.cancel(); speak(stopSpoken(a, line)); }catch(e){} };
+      }catch(e){ res.innerHTML = '<div style="padding:12px;color:#a00;font-size:17px">❌ ' + esc(e.message) + '</div>'; }
+    };
+    b.querySelector(".go").onclick = async () => {
+      const q = b.querySelector(".sq").value.trim(), line = b.querySelector(".sl").value.trim();
+      try{ localStorage.setItem("stLast", JSON.stringify({q, line})); }catch(e){}
+      res.innerHTML = '<div style="text-align:center;padding:20px;font-size:18px">⏳ מחפש תחנה...</div>';
+      try{
+        const st = await findStop(q);
+        if(st.length === 1 || (!q && st[0])) return showStop(st[0], line);
+        res.innerHTML = '<div style="margin-bottom:6px">איזו תחנה?</div>' + st.slice(0, 8).map((s, i) => '<button data-i="' + i + '" style="display:block;width:100%;text-align:right;margin-bottom:6px;' + BTN("#fff", "#123") + ';border:1px solid #ccc">🚏 ' + esc(s.name) + ' <span style="color:#777">(' + esc(s.code) + (s.d != null ? " · " + km(s.d) : "") + ')</span></button>').join("");
+        res.querySelectorAll("button").forEach(x => x.onclick = () => showStop(st[+x.dataset.i], line));
+      }catch(e){ res.innerHTML = '<div style="padding:12px;color:#a00;font-size:17px">❌ ' + esc(e.message) + '</div>'; }
+    };
   }
 
   // =====================================================================
@@ -5431,7 +5548,7 @@ if(window.ROBI_KIND === "ozer"){
     }catch(e){ b.innerHTML = '<div style="padding:14px;color:#a00;font-size:17px">❌ ' + esc(e.message) + '</div>'; }
   }
 
-  window.travelPage = travelPage; window.newsPage = newsPage;
+  window.travelPage = travelPage; window.newsPage = newsPage; window.stopPage = stopPage;
 
   // ---------- voice: "how long to get to...", "what's the news" ----------
   const addTools = () => {
@@ -5441,13 +5558,18 @@ if(window.ROBI_KIND === "ozer"){
       parameters: {type: "OBJECT", properties: {from: {type: "STRING"}, to: {type: "STRING"}, line: {type: "STRING"}, on_bus: {type: "BOOLEAN"}, modes: {type: "ARRAY", items: {type: "STRING"}}}, required: ["to"]}});
     window.OZER_TOOLS.push({name: "news_brief", description: "מהדורת חדשות עדכנית מישראל (מהשעות האחרונות), כמו קריין. השתמש כשמבקשים 'מה החדשות', 'מה קורה בארץ', 'תקריא לי חדשות'. החזר את הטקסט והקרא אותו כמו שהוא.",
       parameters: {type: "OBJECT", properties: {}}});
-    window.OZER_ASYNC_NAMES.push("travel_time", "news_brief");
+    window.OZER_TOOLS.push({name: "bus_arrivals", description: "מתי האוטובוסים מגיעים לתחנה. השתמש כשמבקשים 'מתי מגיע קו 29 לתחנה שלי', 'מה מגיע לתחנה הקרובה', 'מתי האוטובוס מגיע לתחנה 31245'. stop: שם התחנה או מספר התחנה (ריק = התחנה הכי קרובה לעוזיאל). line: מספר קו אם נאמר.",
+      parameters: {type: "OBJECT", properties: {stop: {type: "STRING"}, line: {type: "STRING"}}}});
+    window.OZER_ASYNC_NAMES.push("travel_time", "news_brief", "bus_arrivals");
     const old = window.OZER_ASYNC;
     window.OZER_ASYNC = async fc => {
       const a = fc.args || {};
       if(fc.name === "travel_time"){
         try{ const r = await compute({from: a.from, to: a.to, line: a.line, onBus: !!a.on_bus, modes: a.modes && a.modes.length ? a.modes : ["car", "pedestrian"]});
           return spoken(r, a.line); }catch(e){ return "לא הצלחתי לחשב: " + e.message; }
+      }
+      if(fc.name === "bus_arrivals"){
+        try{ const st = await findStop(a.stop); return stopSpoken(await arrivals(st[0].code, a.line), a.line); }catch(e){ return "לא הצלחתי: " + e.message; }
       }
       if(fc.name === "news_brief"){
         try{ return "הקרא את זה בדיוק כמו שהוא:\n" + await newsText(); }catch(e){ return "לא הצלחתי להביא חדשות: " + e.message; }
@@ -5464,6 +5586,7 @@ if(window.ROBI_KIND === "ozer"){
     const m = document.getElementById("chatMenu"); if(!m || m.querySelector('[data-tn]')) return;
     const add = (txt, fn) => { const it = document.createElement("div"); it.dataset.tn = "1"; it.textContent = txt; it.onclick = ev => { ev.stopPropagation(); m.remove(); fn(); }; m.appendChild(it); };
     add("🧭 כמה זמן להגיע", travelPage);
+    add("🚏 מתי האוטובוס מגיע", stopPage);
     add("📰 חדשות", newsPage);
   };
 })();
