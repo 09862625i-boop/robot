@@ -893,9 +893,11 @@
 "sec": 218
 },
 "_fixes": [
+"0f6bd5adca86724a6bc8ec9a3b34cfc4",
 "3f4cda807b66ceb7fad91cbb739672c1",
 "5f740eefb1996ab3995d74ad13a47b3d",
 "8b4c9480fbca5d39b4a9f2958d055088",
+"8c26b61378e90c33a1f3aed35ebdcbb3",
 "e8f51ec3c8f55cc065d1bc544d35cef9",
 "f581756c43eac1947968b8edfe0d034e"
 ],
@@ -1140,8 +1142,9 @@
 "v": "kid",
 "checked": 1,
 "txt": "בחוקותי_kid.txt",
-"mp3": "בחוקותי_kid.mp3",
-"sec": 288
+"sec": 289,
+"claude_fixed": 1,
+"mp3": "בחוקותי_kid.mp3"
 },
 "p|בחוקותי|big": {
 "kind": "p",
@@ -1149,8 +1152,9 @@
 "v": "big",
 "checked": 1,
 "txt": "בחוקותי_big.txt",
-"mp3": "בחוקותי_big.mp3",
-"sec": 262
+"sec": 263,
+"claude_fixed": 1,
+"mp3": "בחוקותי_big.mp3"
 },
 "p|בהעלותך|kid": {
 "kind": "p",

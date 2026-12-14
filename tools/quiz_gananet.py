@@ -28,6 +28,23 @@ def ask(name, kind, who):
 os.makedirs("gananet/quiz", exist_ok=True)
 try: Q = json.load(open("gananet/quiz/index.json", encoding="utf-8"))
 except Exception: Q = {}
+# ---- small text corrections from Claude (gananet/quiz_fix.json) ----
+try: FD = set(json.load(open("gananet/quiz/fixes_done.json", encoding="utf-8")))
+except Exception: FD = set()
+try:
+    for fx in json.load(open("gananet/quiz_fix.json", encoding="utf-8")):
+        fid = fx["key"] + "|" + str(fx["i"]) + "|" + fx["field"] + "|" + fx["new"]
+        if fid in FD or fx["key"] not in Q: continue
+        x = Q[fx["key"]]["qs"][fx["i"]]
+        if fx["old"] in str(x.get(fx["field"], "")):
+            x[fx["field"]] = x[fx["field"]].replace(fx["old"], fx["new"])
+            if fx.get("rerecord"):      # spoken text changed – record again
+                for k in ("qf", "af"): x.pop(k, None)
+        FD.add(fid)
+    json.dump(sorted(FD), open("gananet/quiz/fixes_done.json", "w", encoding="utf-8"), ensure_ascii=False)
+    json.dump(Q, open("gananet/quiz/index.json", "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+except FileNotFoundError: pass
+except Exception as ex: G["errs"].append("quiz fix: " + str(ex)[:100])
 slug = lambda n: re.sub(r"[^\w]+", "_", n).strip("_")
 def rec(text, v, f):
     if os.path.exists("gananet/quiz/" + f): return f
