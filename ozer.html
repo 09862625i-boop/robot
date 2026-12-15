@@ -6289,6 +6289,187 @@ if(window.ROBI_KIND === "ozer"){
   };
 })();
 }
+// ================= 👂 "אליעזר" קולי, 😴 מצב שינה, ❄️ מזגן, 📵 סינון שיחות =================
+if(window.ROBI_KIND === "ozer"){
+(function(){
+  const RP = () => window.RobiPhone || {};
+  const X = () => { try{ return JSON.parse(localStorage.getItem("ozExtra") || "{}"); }catch(e){ return {}; } };
+  const setX = o => localStorage.setItem("ozExtra", JSON.stringify(o));
+  const P = () => { try{ return JSON.parse(localStorage.getItem("ozProfile") || "{}"); }catch(e){ return {}; } };
+  const say = t => { try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "he-IL"; try{ pickVoice(u); }catch(e){} speechSynthesis.speak(u); }catch(e){} try{ toast(t); }catch(e){} };
+  const dist = (a, b, c, d) => { const R = 6371000, r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.sqrt(x * x + y * y) * R; };
+  const mins = s => { const [h, m] = String(s || "0:0").split(":").map(Number); return h * 60 + (m || 0); };
+  function inQuiet(){ const c = P(), n = new Date(), t = n.getHours() * 60 + n.getMinutes(), f = mins(c.from || "21:00"), e = mins(c.to || "07:00"); return f <= e ? (t >= f && t < e) : (t >= f || t < e); }
+
+  // ---------- ❄️ air conditioner ----------
+  let acWait = null;
+  window.onAc = (tries, err) => {
+    const on = acWait && acWait.on; acWait = null;
+    let m;
+    if(err === "noir") m = "לא מצאתי בטלפון משדר אינפרא-אדום";
+    else if(err === "busy") m = "אני עוד מנסה, רגע";
+    else if(err) m = "הייתה בעיה בשליחה: " + err;
+    else if(tries > 0) m = on ? "המזגן נדלק" : "המזגן כבה";
+    else m = "ניסיתי 12 פעמים ולא שמעתי צפצוף מהמזגן. תקרב את הטלפון למזגן, תכוון אליו, ותגיד לי שוב";
+    say(m); const st = document.querySelector(".ozAcSt"); if(st) st.textContent = m;
+  };
+  window.acPower = function(on){
+    if(!RP().acPower){ say("צריך קודם להתקין את האפליקציה החדשה של אליעזר"); return "noapp"; }
+    const x = X(), r = RP().acPower(!!on, x.acTemp || 24, x.acMode == null ? 1 : x.acMode, 12);
+    if(r === "nomic"){ say("חסר אישור למיקרופון"); return r; }
+    acWait = {on: !!on}; say(on ? "מדליק את המזגן" : "מכבה את המזגן");
+    const st = document.querySelector(".ozAcSt"); if(st) st.textContent = "⏳ שולח ומקשיב לצפצוף...";
+    return "ok";
+  };
+  function acPanel(){
+    document.querySelectorAll(".ozAc").forEach(e => e.remove());
+    const x = X(), t = x.acTemp || 24, md = x.acMode == null ? 1 : x.acMode;
+    const o = document.createElement("div"); o.className = "ozAc";
+    o.style.cssText = "position:fixed;inset:0;z-index:100800;background:#eef6fb;display:flex;flex-direction:column;direction:rtl;font-family:Arial,sans-serif";
+    const B = (c, tx, bg) => '<button class="' + c + '" style="flex:1;min-height:80px;font-size:24px;border:0;border-radius:18px;background:' + bg + ';color:#fff">' + tx + '</button>';
+    o.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#1e6091;color:#fff"><button class="x" style="font-size:22px;background:none;border:0;color:#fff">✕</button><b style="font-size:20px;flex:1">❄️ מזגן</b></div>' +
+      '<div style="padding:14px;display:flex;flex-direction:column;gap:14px">' +
+      '<div style="font-size:16px;color:#333">מכוונים את הטלפון למזגן. אחרי כל שליחה אליעזר <b>מקשיב לצפצוף</b> – אם לא שמע, שולח שוב (עד 12 פעמים).</div>' +
+      '<div style="display:flex;gap:10px">' + B("on", "🟢 הדלק", "#2a9d8f") + B("off", "🔴 כבה", "#c0392b") + '</div>' +
+      '<div style="display:flex;align-items:center;justify-content:center;gap:14px;font-size:22px;background:#fff;border-radius:14px;padding:10px"><button class="dn" style="font-size:28px;width:56px;height:56px;border-radius:50%;border:0;background:#ddd">−</button><b class="tv">' + t + '°</b><button class="up" style="font-size:28px;width:56px;height:56px;border-radius:50%;border:0;background:#ddd">+</button></div>' +
+      '<div style="display:flex;gap:8px">' + [[1, "❄️ קירור"], [4, "🔥 חימום"]].map(([v, n]) => '<button data-m="' + v + '" style="flex:1;padding:12px;font-size:18px;border-radius:12px;border:2px solid #1e6091;background:' + (md == v ? "#1e6091;color:#fff" : "#fff") + '">' + n + '</button>').join("") + '</div>' +
+      '<div class="ozAcSt" style="font-size:18px;text-align:center;min-height:30px"></div>' +
+      '<div style="font-size:13px;color:#777">הטמפרטורה והמצב נשלחים יחד עם ההדלקה. אומרים גם: "אליעזר, תדליק את המזגן".</div></div>';
+    document.body.appendChild(o);
+    o.querySelector(".x").onclick = () => o.remove();
+    o.querySelector(".on").onclick = () => window.acPower(true);
+    o.querySelector(".off").onclick = () => window.acPower(false);
+    const chg = d => { const y = X(); y.acTemp = Math.max(16, Math.min(30, (y.acTemp || 24) + d)); setX(y); o.querySelector(".tv").textContent = y.acTemp + "°"; };
+    o.querySelector(".up").onclick = () => chg(1); o.querySelector(".dn").onclick = () => chg(-1);
+    o.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { const y = X(); y.acMode = +b.dataset.m; setX(y); acPanel(); });
+  }
+  window.acPanel = acPanel;
+
+  // ---------- 👂 commands after "אליעזר" (work also without Gemini) ----------
+  let waitCmd = 0, pendCall = null;
+  window.onWake = function(t){
+    t = String(t || "").replace(/^[,\s]+/, "");
+    if(!t){ waitCmd = Date.now(); say("כן?"); return; }
+    doCmd(t);
+  };
+  function doCmd(t){
+    if(pendCall){ const p = pendCall; pendCall = null;
+      if(/^(כן|נכון|בטח|יאללה)/.test(t)){ const r = RP().call ? RP().call(p.num) : "no"; say(r === "ok" ? "מחייג ל" + p.name : "החיוג לא הצליח"); return; }
+      if(/^(לא|עזוב|בטל)/.test(t)){ say("בסדר, לא מתקשר"); return; }
+    }
+    if(/מזגן/.test(t)){
+      if(/(כבה|תכבה|סגור|תסגור|תפסיק)/.test(t)) return window.acPower(false);
+      const m = t.match(/(\d\d)/); if(m){ const y = X(); y.acTemp = Math.max(16, Math.min(30, +m[1])); setX(y); }
+      if(/(חימום|חמם|תחמם)/.test(t)){ const y = X(); y.acMode = 4; setX(y); } else if(/(קירור|קרר|תקרר)/.test(t)){ const y = X(); y.acMode = 1; setX(y); }
+      return window.acPower(true);
+    }
+    let m = t.match(/(?:תתקשר|התקשר|תחייג|חייג|תצלצל)\s+(?:ל|אל\s+)?(.+)/);
+    if(m){
+      const who = m[1].replace(/^ל(?=[א-ת]{2})/, "").trim();
+      let r = ""; try{ r = RP().findContact ? RP().findContact(who) : ""; }catch(e){}
+      const line = String(r || "").split("\n")[0], [nm, num] = line.split("|");
+      if(!num){ say("לא מצאתי את " + who + " באנשי הקשר"); return; }
+      pendCall = {name: nm || who, num}; say("להתקשר ל" + (nm || who) + "? תגיד: אליעזר כן"); setTimeout(() => pendCall = null, 30000); return;
+    }
+    m = t.match(/(?:ווייז|וויז|תנווט|נווט|קח אותי|תיקח אותי)\s*(?:ל|אל|עד)?\s*(.*)/);
+    if(m){ const pl = m[1].trim(); if(!pl){ say("לאן לנווט? תגיד: אליעזר נווט לכתובת"); return; } try{ RP().navigate(pl); }catch(e){} say("מנווט ל" + pl); return; }
+    if(/(מה השעה|השעה)/.test(t)){ const d = new Date(); say("השעה " + d.getHours() + " ו" + d.getMinutes() + " דקות"); return; }
+    if(/(אוטובוס|רכבת|קו\s*\d|תחנה)/.test(t)){ try{ window.dispatchPage(t); }catch(e){} say("פותח את המוקדנית"); return; }
+    if(/(שקט|תשתוק|די)/.test(t)){ try{ speechSynthesis.cancel(); }catch(e){} return; }
+    if(/(תפסיק להקשיב|כבה הקשבה|לך לישון)/.test(t)){ const y = X(); y.noWakeTonight = new Date().toDateString(); setX(y); try{ RP().wakeListen(false); }catch(e){} say("בסדר, אני מפסיק להקשיב הלילה"); return; }
+    try{ if(typeof isLive === "function" && isLive() && liveReady){ liveSendText(t); return; } }catch(e){}
+    say("לא הבנתי. אפשר לבקש: מזגן, להתקשר, לנווט, אוטובוס, או מה השעה");
+  }
+
+  // ---------- 😴 when to listen: driving, or sleep mode (home + quiet hours + charging) ----------
+  let here = null;
+  const pos = () => { try{ navigator.geolocation.getCurrentPosition(p => here = p.coords, () => {}, {maximumAge: 300000, timeout: 20000}); }catch(e){} };
+  function shouldListen(){
+    const x = X();
+    if(window.driveOn) return true;
+    if(!x.sleepWake || !x.home || x.noWakeTonight === new Date().toDateString()) return false;
+    if(!inQuiet()) return false;
+    let ch = false; try{ ch = RP().isCharging(); }catch(e){}
+    if(!ch) return false;
+    return !here || dist(here.latitude, here.longitude, x.home.lat, x.home.lon) < 200;
+  }
+  let listening = false;
+  function tick(){
+    if(!RP().wakeListen) return;
+    const want = shouldListen();
+    if(want !== listening){ listening = want; try{ RP().wakeListen(want); }catch(e){} }
+    if(new Date().getHours() === 12){ const x = X(); if(x.noWakeTonight){ delete x.noWakeTonight; setX(x); } }
+    mailCalls();
+  }
+  setInterval(tick, 20000); setInterval(pos, 300000); setTimeout(() => { pos(); tick(); }, 9000);
+
+  // ---------- 📵 evening email with today's blocked calls ----------
+  function mailCalls(){
+    const x = X(), d = new Date();
+    if(!x.callOn || d.getHours() < 20 || x.callMail === d.toDateString() || !RP().callGuardLog) return;
+    let a = []; try{ a = JSON.parse(RP().callGuardLog()); }catch(e){}
+    const st = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    a = a.filter(c => c.t >= st);
+    x.callMail = d.toDateString(); setX(x);
+    if(!a.length || typeof postMail !== "function") return;
+    const body = "שיחות שאליעזר ניתק היום:\n\n" + a.map(c => new Date(c.t).toLocaleTimeString("he-IL", {hour: "2-digit", minute: "2-digit"}) + " – " + c.n).join("\n") +
+      "\n\nמכיר מספר? בהתראה בטלפון לוחצים 'זה בסדר', או באליעזר: תפריט ← פרופיל חכם ← סינון שיחות.";
+    postMail("📵 שיחות שנחסמו היום (" + a.length + ")", body);
+  }
+
+  // ---------- extra boxes inside 🔕 פרופיל חכם ----------
+  const _pp = window.profilePanel;
+  if(_pp) window.profilePanel = function(){
+    _pp.apply(this, arguments);
+    const o = document.querySelector(".ozProf"); if(!o) return;
+    const sv = o.querySelector(".sv"); if(!sv) return;
+    const x = X(), has = !!RP().callGuardSet;
+    let role = false; try{ role = RP().callGuardRoleOk(); }catch(e){}
+    let log = []; try{ log = JSON.parse(RP().callGuardLog()).slice(-8).reverse(); }catch(e){}
+    const box = h => { const d = document.createElement("div"); d.style.cssText = "background:#fff;border-radius:14px;padding:12px;margin-bottom:10px;font-size:17px"; d.innerHTML = h; sv.parentNode.insertBefore(d, sv); return d; };
+    const sw = (k, on, t) => '<label style="display:flex;align-items:center;gap:10px;font-size:18px;font-weight:bold"><input type="checkbox" data-x="' + k + '"' + (on ? " checked" : "") + ' style="width:24px;height:24px">' + t + '</label>';
+    box(sw("callOn", x.callOn, "📵 סינון שיחות") +
+      '<div style="font-size:15px;color:#555;margin:6px 0">אנשי קשר – מצלצלים רגיל. <b>מספר לא מוכר – מנותק מיד</b>, ותקפוץ התראה עם "זה בסדר" / "ספאם". מספר חסוי – מנותק, אבל אם מתקשר <b>שוב תוך 3 דקות</b> – מצלצל. בערב מגיע מייל עם רשימת השיחות שנותקו.</div>' +
+      sw("dayPrivate", x.dayPrivate !== false, '<span style="font-size:16px">☎️ בין 08:00 ל-16:00 – מספר חסוי מצלצל</span>') +
+      (has && !role ? '<button class="cr" style="width:100%;margin-top:8px;padding:12px;font-size:17px;border:0;border-radius:12px;background:#2c3e50;color:#fff">🔓 תן לאליעזר לסנן שיחות</button><div style="font-size:14px;color:#888;margin-top:4px">בחלון שייפתח – לבחור "אליעזר" (אפליקציה לזיהוי וסינון שיחות).</div>' : "") +
+      (has && role ? '<div style="margin-top:6px;color:#27ae60">✅ יש אישור לסינון שיחות</div>' : "") +
+      (log.length ? '<div style="margin-top:8px;font-size:15px"><b>נותקו לאחרונה:</b>' + log.map(c => '<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><span style="flex:1">' + new Date(c.t).toLocaleString("he-IL", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"}) + " – " + c.n + '</span>' + (c.n !== "חסוי" ? '<button data-ok="' + c.n + '" style="border:0;background:#e8f5e9;border-radius:8px;padding:4px 8px">✅ זה בסדר</button>' : "") + '</div>').join("") + '</div>' : ""));
+    box(sw("sleepWake", x.sleepWake, "😴 מצב שינה – \"אליעזר\" שומע אותך") +
+      '<div style="font-size:15px;color:#555;margin:6px 0">בשעות השקט, <b>כשהטלפון בבית ובטעינה</b> ואליעזר פתוח – אפשר להגיד "אליעזר, תכבה את המזגן" בלי לגעת. בנסיעה זה עובד תמיד. "אליעזר, תפסיק להקשיב" – מכבה עד הלילה הבא.</div>' +
+      (x.home ? '🏠 הבית שמור. ' : '⚠️ עוד לא שמרת איפה הבית. ') + '<button class="hm" style="margin-top:6px;padding:10px;font-size:16px;border:0;border-radius:12px;background:#8e44ad;color:#fff">🏠 אני בבית עכשיו – זה הבית</button>');
+    const cr = o.querySelector(".cr"); if(cr) cr.onclick = () => { try{ RP().callGuardAskRole(); }catch(e){} setTimeout(() => window.profilePanel(), 6000); };
+    o.querySelectorAll("[data-ok]").forEach(b => b.onclick = () => { try{ RP().callGuardOk(b.dataset.ok); }catch(e){} b.textContent = "✔"; toast("✅ המספר יצלצל מעכשיו"); });
+    o.querySelector(".hm").onclick = () => navigator.geolocation.getCurrentPosition(p => { const y = X(); y.home = {lat: p.coords.latitude, lon: p.coords.longitude}; setX(y); toast("🏠 שמרתי – זה הבית"); window.profilePanel(); }, () => toast("לא הצלחתי לקבל מיקום – בדוק שה-GPS דולק"), {enableHighAccuracy: true, timeout: 15000});
+    const old = sv.onclick;
+    sv.onclick = () => {
+      const y = X(); o.querySelectorAll("[data-x]").forEach(c => y[c.dataset.x] = c.checked); setX(y);
+      if(RP().callGuardSet){ const r = RP().callGuardSet(!!y.callOn, y.dayPrivate !== false); if(y.callOn && r === "norole") try{ RP().callGuardAskRole(); }catch(e){} }
+      listening = !shouldListen(); tick();
+      old && old();
+    };
+  };
+
+  // ---------- menu + voice tool ----------
+  const _menu = window.openChatMenu;
+  if(_menu) window.openChatMenu = function(){
+    _menu.apply(this, arguments);
+    const m = document.getElementById("chatMenu"); if(!m || m.querySelector('[data-ac]')) return;
+    const it = document.createElement("div"); it.dataset.ac = "1"; it.textContent = "❄️ מזגן";
+    it.onclick = ev => { ev.stopPropagation(); m.remove(); acPanel(); };
+    m.appendChild(it);
+  };
+  const addTool = () => {
+    if(!window.OZER_TOOLS || !window.OZER_ASYNC){ setTimeout(addTool, 1500); return; }
+    if(window.OZER_TOOLS.some(t => t.name === "ac_power")) return;
+    window.OZER_TOOLS.push({name: "ac_power", description: "מדליק או מכבה את המזגן (טורנדו) דרך האינפרא-אדום של הטלפון, ומקשיב לצפצוף כדי לוודא. on: true להדלקה, false לכיבוי. temp: טמפרטורה אם נאמרה.", parameters: {type: "OBJECT", properties: {on: {type: "BOOLEAN"}, temp: {type: "NUMBER"}}, required: ["on"]}});
+    window.OZER_ASYNC_NAMES.push("ac_power");
+    const old = window.OZER_ASYNC;
+    window.OZER_ASYNC = async fc => { if(fc.name !== "ac_power") return old(fc); const a = fc.args || {}; if(a.temp){ const y = X(); y.acTemp = Math.round(a.temp); setX(y); } return window.acPower(!!a.on) === "ok" ? "שולח למזגן ומקשיב לצפצוף – התוצאה תיאמר בקול" : "לא הצלחתי"; };
+  };
+  addTool();
+})();
+}
+
 </script>
 
 </body>
