@@ -1786,12 +1786,13 @@ function meetFlush(){
   const chs = meetBuf, from = Math.round((Date.now() - meetStart)/60000);
   meetBuf = []; meetBufLen = 0;
   meetBusy = meetBusy.then(async () => {
+    // keep the sound first – so the recording is saved even when Gemini doesn't work (up to ~90 minutes)
+    try{ if(window.meetAll && window.meetAll.length < 45){
+      for(let c of chs){ if(window.meetSkip > 0){ const k = Math.min(window.meetSkip, c.length); window.meetSkip -= k; c = c.subarray(k); } if(c.length) window.meetAll.push(c); } } }catch(e){}
     try{
       const t = await gemini(null, [{role:"user", parts:[{text:"זו הקלטה מתוך פגישה. תמלל בעברית את כל מה שנאמר, בצורה מדויקת. אם אפשר להבחין בדוברים שונים – סמן 'דובר 1:', 'דובר 2:' וכו'. אם אין דיבור – החזר רק: (שקט)"},
         {inline_data:{mime_type:"audio/wav", data: wavFromInt16(chs)}}]}]);
       meetParts.push("[דקה " + from + "]\n" + t);
-      try{ if(window.meetAll && meetParts.length <= 40){
-        for(let c of chs){ if(window.meetSkip > 0){ const k = Math.min(window.meetSkip, c.length); window.meetSkip -= k; c = c.subarray(k); } if(c.length) window.meetAll.push(c); } } }catch(e){}
       try{ if(window.ROBI_NAME && window.onMeetChunk) window.onMeetChunk(t, from); }catch(e){}
       tech("פגישה: תומללו עוד " + MEET_CHUNK_SEC/60 + " דקות");
     }catch(e){ meetParts.push("[דקה " + from + "] (התמלול נכשל: " + e.message + ")"); }
@@ -1863,6 +1864,10 @@ async function stopMeeting(){
   try{ const all = JSON.parse(localStorage.getItem("meetings") || "[]"); all.push({date, mins, summary}); localStorage.setItem("meetings", JSON.stringify(all.slice(-20))); }catch(e){}
   setCaption((window.ROBI_NAME ? "📚 סיכום השיעור:\n\n" : "📋 סיכום הפגישה:\n\n") + summary);
   addLog("bot", (window.ROBI_NAME ? "📚 סיכום שיעור (" : "📋 סיכום פגישה (") + date + "):\n" + summary);
+  try{ if(window.ozMeetSave && window.meetAll && window.meetAll.length){
+    let n = 0; window.meetAll.forEach(c => n += c.length); const all = new Int16Array(n); let o = 0; window.meetAll.forEach(c => { all.set(c, o); o += c.length; });
+    window.ozMeetSave({date, at: meetStart, mins, kind: window.meetKind || "meeting", summary, transcript, pcm: all, failed: /לא הצלחתי לסכם|התמלול נכשל/.test(summary + transcript)});
+  } }catch(e){ tech("שמירת פגישה נכשלה: " + e.message); }
   let meetB64 = null;
   try{ if(window.ROBI_NAME && window.meetAll && window.meetAll.length){ const b64 = wavFromInt16(window.meetAll); meetB64 = b64; const bin = atob(b64), u = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
     window.chatAddFile && window.chatAddFile(new File([u], "הקלטה " + date.replace(/[\/:]/g, "-") + ".wav", {type:"audio/wav"})); window.meetAll = []; } }catch(e){}
@@ -3858,7 +3863,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     let m = document.getElementById("chatMenu"); if(m){ m.remove(); return; }
     m = document.createElement("div"); m.id = "chatMenu"; m.style.maxHeight = "80vh"; m.style.overflow = "auto";
     const items = [["menu","☰ תפריט"],["brief","📅 סדר יום"],["drive","🚗 מצב נהיגה"],
-      ["convs","💬 השיחות שלי"],["clr","🧹 ניקוי צ'אט"],["del","🗑 מחיקת צ'אט"],["keys","🔑 מצב המפתחות"],["backup","📦 גיבוי ושחזור"],["dict","📖 מילון מילים"]];
+      ["convs","💬 השיחות שלי"],["clr","🧹 ניקוי צ'אט"],["del","🗑 מחיקת צ'אט"],["keys","🔑 מצב המפתחות"]];
     m.innerHTML = items.map(([a, l]) => '<div data-a="' + a + '">' + l + '</div>').join("");
     m.onclick = e => { e.stopPropagation(); const a = e.target.dataset.a; if(!a) return; m.remove();
       if(a === "menu") faceMode(false); else if(a === "brief") agendaPanel(); else if(a === "notes") notesPanel(); else if(a === "lists") listsPanel();
@@ -4915,6 +4920,7 @@ if(window.ROBI_KIND === "ozer"){
   if(_menu) window.openChatMenu = function(){
     _menu.apply(this, arguments);
     const m = document.getElementById("chatMenu"); if(!m || m.querySelector('[data-f]')) return;
+    return;   // "🛠 יצירת קבצים" removed from the menu (files can still be asked for by voice)
     const it = document.createElement("div"); it.dataset.f = "1"; it.textContent = "🛠 יצירת קבצים";
     it.onclick = ev => { ev.stopPropagation(); m.remove(); panel(); };
     m.insertBefore(it, m.children[3] || null);
@@ -5017,8 +5023,12 @@ if(window.ROBI_KIND === "ozer"){
     o.innerHTML = '<div style="background:#fff;border-radius:20px;padding:18px;width:85%;max-width:360px;display:grid;gap:12px">' +
       '<button class="a" style="padding:18px;font-size:21px;border:0;border-radius:14px;background:#3b5bdb;color:#fff">🕊 מקום בטוח</button>' +
       '<button class="b" style="padding:18px;font-size:21px;border:0;border-radius:14px;background:#008069;color:#fff">🔎 חיפוש</button>' +
+      '<button class="bk" style="padding:14px;font-size:18px;border:0;border-radius:14px;background:#7f8c8d;color:#fff">📦 גיבוי ושחזור</button>' +
+      '<button class="dc" style="padding:14px;font-size:18px;border:0;border-radius:14px;background:#7f8c8d;color:#fff">📖 מילון מילים</button>' +
       '<button class="c" style="padding:12px;font-size:17px;border:0;border-radius:14px;background:#eee;color:#222">סגור</button></div>';
     o.onclick = e => { if(e.target === o) o.remove(); };
+    o.querySelector(".bk").onclick = () => { o.remove(); try{ backupPanel(); }catch(e){ toast("לא נמצא"); } };
+    o.querySelector(".dc").onclick = () => { o.remove(); window.dictPanel && window.dictPanel(); };
     o.querySelector(".a").onclick = () => { o.remove(); window.openRegesh && window.openRegesh(true); };
     o.querySelector(".b").onclick = () => { o.remove();
       try{ if(window.RobiPhone && RobiPhone.openSearch){ RobiPhone.openSearch(); return; } }catch(e){}
@@ -5352,7 +5362,7 @@ if(window.ROBI_KIND === "ozer"){
     if(!c || !c.sec) throw new Error("לא הצלחתי לחשב את הדרך עד התחנה");
     const left = Math.max(0, best.j - best.i - 1), walkEnd = far ? 0 : best.dj / 1.25;
     const ride = c.sec * 1.12 + left * 25;            // a bus is a bit slower than a car, and stops on the way
-    return {onBus: true, far, ride, walkEnd, total: ride + walkEnd, down: S.gtfs_stop__name, dj: best.dj, downAt: now + ride * 1000,
+    return {onBus: true, far, ride, walkEnd, total: ride + walkEnd, down: S.gtfs_stop__name, dLat: S.gtfs_stop__lat, dLon: S.gtfs_stop__lon, dj: best.dj, downAt: now + ride * 1000,
       stopsLeft: left, delay: c.delay || 0, last: best.st[best.st.length - 1].gtfs_stop__name, route: S.gtfs_route__route_long_name || ""};
   }
 
@@ -5423,6 +5433,7 @@ if(window.ROBI_KIND === "ozer"){
     } else if(r.bus){ const B = r.bus;
       h += card("🚌", mins(B.total), B.onBus ? "קו " + esc(line) + " · לרדת ב: <b>" + esc(B.down) + "</b> (בערך ב-" + hhmm(B.downAt) + ")" + (B.stopsLeft ? " · עוד " + B.stopsLeft + " תחנות" : "") + (B.delay > 90 ? ' · <b style="color:#c0392b">פקקים: +' + mins(B.delay) + "</b>" : "") + (B.dj > 150 ? " · ועוד " + mins(B.walkEnd) + " הליכה" : "")
         : "קו " + esc(line) + " · לעלות ב: <b>" + esc(B.up) + "</b> (" + km(B.di) + ")<br>מגיע בערך ב-" + hhmm(B.upAt) + " · נסיעה " + mins(B.ride) + " · לרדת ב: <b>" + esc(B.down) + "</b>"); }
+    if(r.bus && r.bus.onBus && r.bus.dLat) h += '<button class="wk1" style="width:100%;margin-bottom:8px;' + BTN("#c0392b") + '">🔔 תעיר אותי לפני התחנה – ' + esc(r.bus.down) + '</button>';
     if(r.busErr) h += card("🚌", "—", esc(r.busErr).replace(/\n/g, "<br>"));
     if(R.pedestrian) h += R.pedestrian.sec ? card("🚶", mins(R.pedestrian.sec), km(R.pedestrian.len)) : card("🚶", "—", esc(R.pedestrian.err));
     if(R.bicycle) h += R.bicycle.sec ? card("🚲", mins(R.bicycle.sec), km(R.bicycle.len)) : card("🚲", "—", esc(R.bicycle.err));
@@ -5433,11 +5444,12 @@ if(window.ROBI_KIND === "ozer"){
     const alts = (r.to.alts || []).slice(0, 4);
     if(alts.length) h += '<div style="margin-top:12px;font-size:15px;color:#555">לא המקום הנכון? בחר:</div>' + alts.map((a, i) => '<button class="alt" data-i="' + i + '" style="display:block;width:100%;text-align:right;margin-top:6px;' + BTN("#fff", "#123") + ';border:1px solid #ccc;font-size:15px">🏁 ' + esc(a.label) + '</button>').join("");
     box.innerHTML = h;
+    const wk1 = box.querySelector(".wk1"); if(wk1) wk1.onclick = () => wakeMe([{lat: r.bus.dLat, lon: r.bus.dLon, name: r.bus.down}]);
     box.querySelectorAll(".alt").forEach(bt => bt.onclick = () => {
       const a = alts[+bt.dataset.i], pg = box.parentNode, inp = pg.querySelector(".to");
       if(inp){ inp.value = "@" + a.lat + "," + a.lon + "|" + a.label; pg.querySelector(".go").click(); }
     });
-    const go = u => { try{ location.href = u; }catch(e){} };
+    const go = u => { try{ if(window.RobiPhone && RobiPhone.openUrl){ RobiPhone.openUrl(u); return; } }catch(e){} try{ location.href = u; }catch(e){} };
     box.querySelector(".wz").onclick = () => go("https://waze.com/ul?ll=" + r.to.lat + "," + r.to.lon + "&navigate=yes");
     box.querySelector(".tr").onclick = () => go("https://www.google.com/maps/dir/?api=1&origin=" + r.from.lat + "," + r.from.lon + "&destination=" + r.to.lat + "," + r.to.lon + "&travelmode=transit");
     box.querySelector(".sp").onclick = () => { try{ speechSynthesis.cancel(); speak(spoken(r, line)); }catch(e){} };
@@ -5554,12 +5566,14 @@ if(window.ROBI_KIND === "ozer"){
           '<div style="min-width:52px;text-align:center;background:#d35400;color:#fff;border-radius:8px;padding:6px;font-size:20px;font-weight:bold">' + esc(x.line) + '</div>' +
           '<div style="flex:1;font-size:15px;color:#444">' + esc(x.to) +
             (L ? '<br><span style="color:#27ae60;font-size:13px">🛰 לפי מיקום האוטובוס' + (x.stopsAway != null ? " · עוד " + x.stopsAway + " תחנות" : "") + (x.dist != null ? " · " + km(x.dist) + " ממך" : "") + '</span>' : '<br><span style="color:#999;font-size:13px">לפי לוח הזמנים</span>') + '</div>' +
-          '<div style="text-align:left"><b style="font-size:18px">' + inMin(T) + '</b><br><span style="color:#777;font-size:14px">' + hhmm(T) + '</span></div></div>'; }).join("")
+          '<div style="text-align:left"><b style="font-size:18px">' + inMin(T) + '</b><br><span style="color:#777;font-size:14px">' + hhmm(T) + '</span></div>' +
+          '<button class="bell" data-l="' + esc(x.line) + '" style="border:0;background:#fdebd0;border-radius:10px;padding:8px;font-size:18px">🔔</button></div>'; }).join("")
           : '<div style="padding:12px">אין אוטובוסים מתוכננים לתחנה הזו בשעתיים הקרובות.</div>';
         if(s.lat) h += '<button class="nvs" style="width:100%;margin-bottom:8px;' + BTN("#27ae60") + '">🚶 נווט אותי לתחנה</button>';
         h += '<div style="font-size:13px;color:#777;margin-top:6px">' + (a.list.some(x => x.eta) ? "🛰 מסומן בירוק = לפי ה-GPS של האוטובוס והפקקים עכשיו. השאר – לפי לוח הזמנים." : a.list.liveErr || a.list.liveNone ? "המיקום החי של האוטובוסים לא זמין כרגע – הזמנים לפי לוח הזמנים." : "לפי לוח הזמנים של משרד התחבורה.") + '</div><button class="sp" style="width:100%;margin-top:8px;' + BTN("#e7f0ff", "#123") + '">🔊 הקרא</button>';
         res.innerHTML = h;
         res.querySelector(".sp").onclick = () => { try{ speechSynthesis.cancel(); speak(stopSpoken(a, line)); }catch(e){} };
+        res.querySelectorAll(".bell").forEach(bt => bt.onclick = () => busNear(s.code, bt.dataset.l, a.stop.name));
         const nvs = res.querySelector(".nvs"); if(nvs) nvs.onclick = () => walkNav({lat: s.lat, lon: s.lon}, a.stop.name);
       }catch(e){ res.innerHTML = '<div style="padding:12px;color:#a00;font-size:17px">❌ ' + esc(e.message) + '</div>'; }
     };
@@ -5575,6 +5589,70 @@ if(window.ROBI_KIND === "ozer"){
       }catch(e){ res.innerHTML = '<div style="padding:12px;color:#a00;font-size:17px">❌ ' + esc(e.message) + '</div>'; }
     };
   }
+
+  // =====================================================================
+  // 🔔 התראות: "תעיר אותי לפני התחנה", "תזכיר לי לצאת", "האוטובוס מתקרב"
+  // =====================================================================
+  const alertNow = (t, strong) => { try{ navigator.vibrate && navigator.vibrate(strong ? [600, 200, 600, 200, 600] : [400, 150, 400]); }catch(e){}
+    try{ if(window.RobiPhone && RobiPhone.vibrate) RobiPhone.vibrate(strong ? 1500 : 700); }catch(e){} try{ speechSynthesis.cancel(); speak(t); }catch(e){} tst(t); };
+  function banner(id, color){
+    let b = document.getElementById(id); if(b) b.remove();
+    b = document.createElement("div"); b.id = id; b.dataset.noBack = "1";
+    b.style.cssText = "position:fixed;left:8px;right:8px;top:8px;z-index:2147482000;background:" + color + ";color:#fff;border-radius:14px;padding:10px 12px;font-size:17px;box-shadow:0 3px 10px #0007;direction:rtl;display:flex;gap:8px;align-items:center";
+    b.innerHTML = '<div class="t" style="flex:1"></div><button class="c" style="border:0;border-radius:10px;padding:8px 10px;background:#fff3;color:#fff;font-size:15px">בטל</button>';
+    document.body.appendChild(b); return b;
+  }
+  // wake me before my stop: follow the GPS; targets = [{lat,lon,name}] (two for a change)
+  const native = o => { try{ if(window.RobiPhone && RobiPhone.startTripWatch){ const r = RobiPhone.startTripWatch(JSON.stringify(o)); return r === "ok"; } }catch(e){} return false; };
+  function wakeMe(targets){
+    // from the phone itself (works also when Eliezer is closed) – if this Eliezer version has it
+    if(native({mode: "wake", targets: JSON.stringify(targets)})){ tst("🔔 אעיר אותך לפני " + targets[0].name + ". אפשר לסגור את אליעזר – יש התראה למעלה בטלפון (שם גם מבטלים)."); return; }
+    const b = banner("ozWake", "#c0392b"); let k = 0, said = {}, w = null;
+    const stop = () => { try{ navigator.geolocation.clearWatch(w); }catch(e){} b.remove(); };
+    b.querySelector(".c").onclick = stop;
+    b.querySelector(".t").textContent = "🔔 אעיר אותך לפני: " + targets[0].name;
+    w = navigator.geolocation.watchPosition(p => {
+      const me = {lat: p.coords.latitude, lon: p.coords.longitude}, T = targets[k], d = dist(me, T);
+      b.querySelector(".t").textContent = "🔔 " + T.name + " – עוד " + km(d) + (targets.length > 1 ? (k === 0 ? " (החלפה)" : " (יעד)") : "");
+      const key = k + ":";
+      if(d < 1600 && !said[key + 1]){ said[key + 1] = 1; alertNow("עוד מעט " + T.name + ". תתכונן לרדת."); }
+      if(d < 550 && !said[key + 2]){ said[key + 2] = 1; alertNow("רד בתחנה הבאה – " + T.name, true); }
+      if(d < 120 && !said[key + 3]){ said[key + 3] = 1; alertNow("זו התחנה שלך – " + T.name + ". רד עכשיו!", true);
+        if(k + 1 < targets.length){ k++; setTimeout(() => alertNow("עכשיו לעלות על " + targets[k].line + ". אעיר אותך לפני " + targets[k].name), 4000); }
+        else setTimeout(stop, 60000); }
+    }, () => { b.querySelector(".t").textContent = "❌ אין מיקום – בדוק שה-GPS דולק"; }, {enableHighAccuracy: true, maximumAge: 5000, timeout: 30000});
+    tst("🔔 אעיר אותך לפני התחנה. השאר את אליעזר פתוח.");
+  }
+  // remind me when to leave (a real phone alarm – works even when Eliezer is closed)
+  function remindLeave(t, text){
+    const when = t - 10 * 60e3;
+    if(when < Date.now() + 60e3){ alertNow("צריך לצאת כבר עכשיו!"); return; }
+    const id = Math.floor(Math.random() * 1e9);
+    let ok = false; try{ ok = window.RobiPhone ? RobiPhone.setReminder(when, text, id) : false; }catch(e){}
+    try{ const all = JSON.parse(localStorage.getItem("reminders") || "[]"); all.push({id, when, text}); localStorage.setItem("reminders", JSON.stringify(all)); }catch(e){}
+    tst("⏰ אזכיר לך ב-" + hhmm(when) + " (10 דקות לפני שצריך לצאת)" + (ok ? "" : " – רק כשאליעזר פתוח"));
+  }
+  // tell me when the bus is close to my stop (checks every minute)
+  function busNear(code, line, name){
+    if(native({mode: "near", code: String(code), line: String(line), name: String(name)})){ tst("🔔 אודיע לך כשקו " + line + " יהיה 4 דקות מהתחנה. אפשר לסגור את אליעזר."); return; }
+    const b = banner("ozNear", "#d35400"); let iv = null, said = 0;
+    const stop = () => { clearInterval(iv); b.remove(); };
+    b.querySelector(".c").onclick = stop;
+    const check = async () => {
+      try{ const a = await arrivals(code, line); const x = a.list[0];
+        if(!x){ b.querySelector(".t").textContent = "🔔 קו " + line + " – אין אוטובוס בשעתיים הקרובות"; return; }
+        const T = x.eta || x.t, m = Math.round((T - Date.now()) / 60000);
+        b.querySelector(".t").textContent = "🔔 קו " + line + " ל" + name + ": " + (m <= 0 ? "מגיע עכשיו" : "בעוד " + m + " דק'") + (x.stopsAway != null ? " (" + x.stopsAway + " תחנות)" : "") + (x.eta ? " 🛰" : "");
+        if(m <= 4 && !said){ said = 1; alertNow("קו " + line + " מגיע לתחנה בעוד " + Math.max(1, m) + " דקות. צא עכשיו!", true); setTimeout(stop, 6 * 60e3); }
+      }catch(e){ b.querySelector(".t").textContent = "🔔 קו " + line + " – לא הצלחתי לבדוק (" + e.message + ")"; }
+    };
+    check(); iv = setInterval(check, 60e3);
+    tst("🔔 אודיע לך כשקו " + line + " יהיה 4 דקות מהתחנה. השאר את אליעזר פתוח.");
+  }
+  // ⭐ my places + 🕓 recent searches (for the call-center screen)
+  const favs = () => { try{ return JSON.parse(localStorage.getItem("ozFav") || "[]"); }catch(e){ return []; } };
+  const recents = () => { try{ return JSON.parse(localStorage.getItem("ozRecent") || "[]"); }catch(e){ return []; } };
+  const addRecent = q => { try{ const r = recents().filter(x => x !== q); r.unshift(q); localStorage.setItem("ozRecent", JSON.stringify(r.slice(0, 6))); }catch(e){} };
 
   // =====================================================================
   // 📞 מוקדנית – "אני ברעננה, צריך להיות בירושלים ביום חמישי ב-10:00"
@@ -5662,7 +5740,9 @@ if(window.ROBI_KIND === "ozer"){
   // stops near a point: the stops of its city (Ministry of Transport list), the nearest ones; train stations a bit further
   async function stopsNear(p, city, date){
     let list = [];
-    if(city){ try{ const r = await fetch(STRIDE + "/gtfs_stops/list?limit=3000&city=" + encodeURIComponent(city) + "&date_from=" + date + "&date_to=" + date); if(r.ok) list = await r.json(); }catch(e){} }
+    const names = city ? [...new Set([city, city.replace("תקווה", "תקוה"), city.replace("תקוה", "תקווה"), city.replace(/^קרית/, "קריית"), city.replace(/^קריית/, "קרית"), city.replace(/-/g, " ")])] : [];
+    for(const c of names){ if(list.length) break; try{ const r = await fetch(STRIDE + "/gtfs_stops/list?limit=4000&city=" + encodeURIComponent(c) + "&date_from=" + date + "&date_to=" + date); if(r.ok) list = await r.json(); }catch(e){} }
+    if(!list.some(s => dist(p, {lat: s.lat, lon: s.lon}) < 900)) list = [];
     if(!list.length){ try{ const o = await osmStops("", p); for(const s of o.slice(0, 8)){ try{ const g = await stopId(s.code); list.push(g); }catch(e){} } }catch(e){} }
     return list.map(s => ({...s, d: dist(p, {lat: s.lat, lon: s.lon})}))
       .filter(s => s.d < 900 || (s.d < 5000 && /רכבת/.test(s.name || "")))
@@ -5682,7 +5762,7 @@ if(window.ROBI_KIND === "ozer"){
     const [so, sd] = await Promise.all([stopsNear(from, cf, refDate), stopsNear(to, ct, refDate)]);
     const T = ref.getTime(), iso = t => new Date(t).toISOString();
     const t0 = o.arrive ? T - 4 * 3600e3 : T - 5 * 60e3, t1 = o.arrive ? T : T + 3 * 3600e3;
-    const res = {o, from, to, want, options: [], soCount: so.length, sdCount: sd.length};
+    const res = {o, from, to, want, options: [], soCount: so.length, sdCount: sd.length, diag: "ערים: " + (cf || "?") + " / " + (ct || "?") + "; תחנות ליד היציאה " + so.length + ", ליד היעד " + sd.length + "; יום " + refDate};
     // car with today's traffic (for a later day – the usual time)
     try{ const r = await call({action: "tt_route", from: from.lat + "," + from.lon, to: to.lat + "," + to.lon, modes: ["car"]}); res.car = r.routes && r.routes.car; }catch(e){}
     if(so.length && sd.length){
@@ -5693,6 +5773,7 @@ if(window.ROBI_KIND === "ozer"){
           if(r.ok) (await r.json()).forEach(x => pass.push({...x, _s: s})); }catch(e){}
       }));
       const rideIds = [...new Set(pass.map(x => x.gtfs_ride_id))].slice(0, 240);
+      res.diag += "; נסיעות דרך תחנות היציאה " + rideIds.length;
       const stopsOf = {};
       for(let i = 0; i < rideIds.length; i += 40){
         try{ const r = await fetch(STRIDE + "/gtfs_ride_stops/list?limit=5000&gtfs_ride_ids=" + rideIds.slice(i, i + 40).join(","));
@@ -5710,13 +5791,58 @@ if(window.ROBI_KIND === "ozer"){
         if(o.arrive && reach > want.getTime() + 60e3) return;
         if(!o.arrive && dep - walkA * 1000 < want.getTime() - 60e3) return;
         const opt = {line: p.gtfs_route__route_short_name || dn.gtfs_route__route_short_name || "?", train: String(p.gtfs_route__route_type) === "2",
-          agency: p.gtfs_route__agency_name || "", up: p._s.name, upD: p._s.d, upLat: p._s.lat, upLon: p._s.lon, down: destBy[dn.gtfs_stop_id].name, downD: destBy[dn.gtfs_stop_id].d,
+          agency: p.gtfs_route__agency_name || "", up: p._s.name, upD: p._s.d, upLat: p._s.lat, upLon: p._s.lon, downLat: destBy[dn.gtfs_stop_id].lat, downLon: destBy[dn.gtfs_stop_id].lon, down: destBy[dn.gtfs_stop_id].name, downD: destBy[dn.gtfs_stop_id].d,
           leave: dep - walkA * 1000, dep, arr, reach, total: reach - (dep - walkA * 1000)};
         const k = opt.line + "|" + (o.arrive ? "" : opt.dep);
         if(!seenLine[k] || (o.arrive ? opt.dep > seenLine[k].dep : opt.reach < seenLine[k].reach)) seenLine[k] = opt;
       });
       res.options = Object.values(seenLine).sort((a, b) => o.arrive ? (b.leave - a.leave) : (a.reach - b.reach)).slice(0, 4);
       if(o.prefer === "fast") res.options.sort((a, b) => a.total - b.total);
+
+      // ---------- no direct line? one change: bus/train → (walk a little) → bus/train ----------
+      if(res.options.length < 2){
+        const passB = [];
+        await Promise.all(sd.map(async s => {
+          try{ const r = await fetch(STRIDE + "/gtfs_ride_stops/list?limit=400&gtfs_stop_ids=" + s.id + "&arrival_time_from=" + encodeURIComponent(iso(o.arrive ? T - 4 * 3600e3 : T)) + "&arrival_time_to=" + encodeURIComponent(iso(o.arrive ? T : T + 5 * 3600e3)));
+            if(r.ok) (await r.json()).forEach(x => passB.push({...x, _s: s})); }catch(e){}
+        }));
+        const bIds = [...new Set(passB.map(x => x.gtfs_ride_id))].filter(id => !stopsOf[id]).slice(0, 240);
+        for(let i = 0; i < bIds.length; i += 40){
+          try{ const r = await fetch(STRIDE + "/gtfs_ride_stops/list?limit=5000&gtfs_ride_ids=" + bIds.slice(i, i + 40).join(","));
+            if(r.ok) (await r.json()).forEach(x => (stopsOf[x.gtfs_ride_id] = stopsOf[x.gtfs_ride_id] || []).push(x)); }catch(e){}
+        }
+        res.diag += "; נסיעות דרך תחנות היעד " + bIds.length;
+        // index the B rides' stops on a small grid (about 300 m) for quick "change here" lookups
+        const cell = (la, lo) => Math.round(la / 0.003) + ":" + Math.round(lo / 0.0035), grid = {};
+        const bArr = {};   // ride -> its stop at the destination
+        passB.forEach(x => { if(!bArr[x.gtfs_ride_id] || destBy[x.gtfs_stop_id] && destBy[x.gtfs_stop_id].d < destBy[bArr[x.gtfs_ride_id].gtfs_stop_id].d) bArr[x.gtfs_ride_id] = x; });
+        Object.keys(bArr).forEach(id => (stopsOf[id] || []).forEach(x => { if(x.stop_sequence < bArr[id].stop_sequence){ const k = cell(x.gtfs_stop__lat, x.gtfs_stop__lon); (grid[k] = grid[k] || []).push(x); } }));
+        const best = {};
+        pass.forEach(p => {
+          const A = (stopsOf[p.gtfs_ride_id] || []).filter(x => x.stop_sequence > p.stop_sequence);
+          A.forEach(x => {
+            const tA = new Date(x.arrival_time).getTime(), c = [Math.round(x.gtfs_stop__lat / 0.003), Math.round(x.gtfs_stop__lon / 0.0035)];
+            for(let a = -1; a <= 1; a++) for(let b = -1; b <= 1; b++) (grid[(c[0] + a) + ":" + (c[1] + b)] || []).forEach(y => {
+              if(y.gtfs_ride_id === p.gtfs_ride_id) return;
+              const w = dist({lat: x.gtfs_stop__lat, lon: x.gtfs_stop__lon}, {lat: y.gtfs_stop__lat, lon: y.gtfs_stop__lon}); if(w > 350) return;
+              const tB = new Date(y.arrival_time).getTime(); if(tB < tA + w / 1.2 * 1000 + 3 * 60e3 || tB > tA + 60 * 60e3) return;   // enough time to change, not too long a wait
+              const D = bArr[y.gtfs_ride_id], dd = destBy[D.gtfs_stop_id].d;
+              const leave = new Date(p.arrival_time).getTime() + shift - p._s.d / 1.25 * 1000, reach = new Date(D.arrival_time).getTime() + shift + dd / 1.25 * 1000;
+              if(o.arrive && reach > want.getTime() + 60e3) return;
+              if(!o.arrive && leave < want.getTime() - 60e3) return;
+              const opt = {transfer: true, legs: [
+                  {line: p.gtfs_route__route_short_name || "?", train: String(p.gtfs_route__route_type) === "2", up: p._s.name, upD: p._s.d, upLat: p._s.lat, upLon: p._s.lon, dep: new Date(p.arrival_time).getTime() + shift, down: x.gtfs_stop__name, dLat: x.gtfs_stop__lat, dLon: x.gtfs_stop__lon, arr: tA + shift},
+                  {line: y.gtfs_route__route_short_name || "?", train: String(y.gtfs_route__route_type) === "2", up: y.gtfs_stop__name, walk: w, dep: tB + shift, down: destBy[D.gtfs_stop_id].name, downD: dd, dLat: destBy[D.gtfs_stop_id].lat, dLon: destBy[D.gtfs_stop_id].lon, arr: new Date(D.arrival_time).getTime() + shift}],
+                leave, reach, total: reach - leave, dep: new Date(p.arrival_time).getTime() + shift, arr: new Date(D.arrival_time).getTime() + shift, upD: p._s.d, upLat: p._s.lat, upLon: p._s.lon, up: p._s.name};
+              const k = opt.legs[0].line + ">" + opt.legs[1].line;
+              const better = !best[k] || (o.arrive ? (opt.leave > best[k].leave || (opt.leave === best[k].leave && opt.reach < best[k].reach)) : opt.reach < best[k].reach);
+              if(better) best[k] = opt;
+            });
+          });
+        });
+        const tr = Object.values(best).sort((a, b) => o.arrive ? (b.leave - a.leave) : (a.reach - b.reach)).slice(0, 3);
+        res.options = res.options.concat(tr);
+      }
     }
     res.future = shift > 3600e3;
     return res;
@@ -5726,8 +5852,10 @@ if(window.ROBI_KIND === "ozer"){
     const p = [];
     if(r.options.length){
       const b = r.options[0];
-      p.push((b.train ? "רכבת" : "קו " + b.line) + ": לצאת " + dayTxt(new Date(b.leave)) + " ב-" + hhmm(b.leave) + ", ללכת " + km(b.upD) + " לתחנה " + b.up + ", האוטובוס יוצא ממנה ב-" + hhmm(b.dep) + ", לרדת ב" + b.down + " ב-" + hhmm(b.arr) + ". תגיע בערך ב-" + hhmm(b.reach));
-      if(r.options[1]){ const c = r.options[1]; p.push("עוד אפשרות: " + (c.train ? "רכבת" : "קו " + c.line) + ", יציאה ב-" + hhmm(c.dep) + ", הגעה ב-" + hhmm(c.reach)); }
+      if(b.transfer){ const [A, B] = b.legs; const nm = L => L.train ? "רכבת" : "קו " + L.line;
+        p.push("אין קו ישיר. אפשר עם החלפה: לצאת ב-" + hhmm(b.leave) + " לתחנה " + A.up + ", לעלות על " + nm(A) + " ב-" + hhmm(A.dep) + ", לרדת ב" + A.down + ", ושם לעלות על " + nm(B) + " ב-" + hhmm(B.dep) + " עד " + B.down + ". תגיע בערך ב-" + hhmm(b.reach)); }
+      else p.push((b.train ? "רכבת" : "קו " + b.line) + ": לצאת " + dayTxt(new Date(b.leave)) + " ב-" + hhmm(b.leave) + ", ללכת " + km(b.upD) + " לתחנה " + b.up + ", האוטובוס יוצא ממנה ב-" + hhmm(b.dep) + ", לרדת ב" + b.down + " ב-" + hhmm(b.arr) + ". תגיע בערך ב-" + hhmm(b.reach));
+      if(r.options[1] && !r.options[1].transfer && !b.transfer){ const c = r.options[1]; p.push("עוד אפשרות: " + (c.train ? "רכבת" : "קו " + c.line) + ", יציאה ב-" + hhmm(c.dep) + ", הגעה ב-" + hhmm(c.reach)); }
     } else p.push("לא מצאתי קו ישיר בשעות האלה. כנראה צריך החלפה – פתח את המסלול בגוגל מפות או במוביט");
     if(r.car && r.car.sec) p.push("ברכב בערך " + mins(r.car.sec) + (r.car.delay > 120 && !r.future ? " עם הפקקים עכשיו" : ""));
     return p.join(". ") + ".";
@@ -5737,28 +5865,62 @@ if(window.ROBI_KIND === "ozer"){
     b.innerHTML = '<div style="background:#fff;border-radius:14px;padding:12px">' +
       '<div style="font-size:16px;color:#444">כתוב כמו שמדברים עם מוקדנית:</div>' +
       '<textarea class="ask" style="' + IN + ';height:96px" placeholder="למשל: אני ברעננה, צריך להגיע לירושלים ביום חמישי עד 10:00">' + esc(prefill || localStorage.getItem("dpLast") || "") + '</textarea>' +
-      '<button class="go" style="width:100%;margin-top:10px;' + BTN("#8e44ad") + ';font-size:20px">🔎 מצא לי דרך</button></div><div class="res" style="margin-top:12px"></div>';
-    const res = b.querySelector(".res");
+      '<button class="go" style="width:100%;margin-top:10px;' + BTN("#8e44ad") + ';font-size:20px">🔎 מצא לי דרך</button>' +
+      '<div class="fv" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px"></div><div class="rc" style="margin-top:8px"></div></div><div class="res" style="margin-top:12px"></div>';
+    const res = b.querySelector(".res"), ask = b.querySelector(".ask");
+    const drawFav = () => {
+      const fv = b.querySelector(".fv");
+      fv.innerHTML = favs().map((f, i) => '<button data-i="' + i + '" style="padding:8px 12px;border:0;border-radius:18px;background:#f1e6f8;color:#5b2c6f;font-size:16px">⭐ ' + esc(f.name) + '</button>').join("") +
+        '<button class="af" style="padding:8px 12px;border:1px dashed #8e44ad;border-radius:18px;background:#fff;color:#8e44ad;font-size:15px">➕ מקום קבוע</button>';
+      fv.querySelectorAll("[data-i]").forEach(x => { const f = favs()[+x.dataset.i];
+        x.onclick = () => { ask.value = "צריך להגיע ל" + f.addr; b.querySelector(".go").click(); };
+        x.oncontextmenu = e => { e.preventDefault(); if(confirm("למחוק את \"" + f.name + "\"?")){ const a = favs(); a.splice(+x.dataset.i, 1); localStorage.setItem("ozFav", JSON.stringify(a)); drawFav(); } }; });
+      fv.querySelector(".af").onclick = () => { const n = prompt("שם למקום (למשל: הבית, המכללה, אמא):"); if(!n) return; const ad = prompt("הכתובת של \"" + n + "\" (למשל: מכללת תלפיות, יוטבתה, חולון):"); if(!ad) return;
+        const a = favs(); a.push({name: n.trim(), addr: ad.trim()}); localStorage.setItem("ozFav", JSON.stringify(a)); drawFav(); };
+      const rc = recents(); b.querySelector(".rc").innerHTML = rc.length ? '<div style="font-size:14px;color:#777">🕓 חיפשת לאחרונה:</div>' + rc.map((q, i) => '<div data-r="' + i + '" style="padding:6px 4px;border-bottom:1px solid #eee;font-size:15px;color:#333;cursor:pointer">' + esc(q) + '</div>').join("") : "";
+      b.querySelectorAll("[data-r]").forEach(x => x.onclick = () => { ask.value = recents()[+x.dataset.r]; b.querySelector(".go").click(); });
+    };
+    drawFav();
     b.querySelector(".go").onclick = async () => {
       const q = b.querySelector(".ask").value.trim(); if(!q) return;
-      try{ localStorage.setItem("dpLast", q); }catch(e){}
+      try{ localStorage.setItem("dpLast", q); }catch(e){} addRecent(q);
       res.innerHTML = '<div style="text-align:center;padding:20px;font-size:18px">⏳ מחפשת לך דרך... (עד חצי דקה)</div>';
       try{
         const r = await plan(q);
         let h = '<div style="font-size:15px;color:#555;margin-bottom:8px">📍 ' + esc(r.from.label) + '<br>🏁 ' + esc(r.to.label) + '<br>🕐 ' + (r.o.h != null ? (r.o.arrive ? "להגיע עד " : "לצאת ב-") + hhmm(r.want) + " " : "") + dayTxt(r.want) + '</div>';
+        const legName = L => L.train ? "🚆 רכבת ישראל" : "🚌 קו " + esc(L.line);
+        if(r.options.length && !r.options.some(x => !x.transfer)) h += '<div style="background:#fff6e0;border-radius:12px;padding:10px;margin-bottom:8px;font-size:16px">אין קו ישיר. אלה הדרכים עם <b>החלפה אחת</b>:</div>';
         r.options.forEach((x, i) => {
+          if(x.transfer){
+            const [A, B] = x.legs;
+            h += '<div style="background:#fff;border-radius:14px;padding:12px;margin-bottom:8px;' + (i === 0 ? "border:2px solid #8e44ad" : "") + '">' +
+              '<div style="font-size:19px;font-weight:bold">' + legName(A) + ' ← ' + legName(B) + (i === 0 ? ' <span style="color:#8e44ad;font-size:15px">מומלץ</span>' : "") + '</div>' +
+              '<div style="font-size:15px;color:#333;margin-top:6px;line-height:1.7">' +
+              '🚶 לצאת ב-<b>' + hhmm(x.leave) + '</b> לתחנה <b>' + esc(A.up) + '</b> (' + km(A.upD) + ')<br>' +
+              '1️⃣ ' + legName(A) + ' יוצא ב-<b>' + hhmm(A.dep) + '</b> · לרדת ב: <b>' + esc(A.down) + '</b> ב-' + hhmm(A.arr) + '<br>' +
+              '🔁 ' + (B.walk > 40 ? "ללכת " + km(B.walk) + " ל" : "באותה תחנה – ") + '<b>' + esc(B.up) + '</b><br>' +
+              '2️⃣ ' + legName(B) + ' יוצא ב-<b>' + hhmm(B.dep) + '</b> · לרדת ב: <b>' + esc(B.down) + '</b> ב-' + hhmm(B.arr) + '<br>' +
+              '🏁 תגיע בערך ב-<b>' + hhmm(x.reach) + '</b>' + (A.train || B.train ? '<br><span style="color:#888;font-size:13px">מספר הרציף לא מופיע במאגר – רואים אותו על הלוח בתחנה</span>' : "") + '</div>' +
+              '<button class="nv" data-nm="' + esc(A.up) + '" data-la="' + x.upLat + '" data-lo="' + x.upLon + '" style="width:100%;margin-top:8px;' + BTN("#27ae60") + '">🚶 נווט אותי לתחנה (' + km(A.upD) + ')</button>' + '<div style="display:flex;gap:6px;margin-top:6px"><button class="wk" data-i="' + i + '" style="flex:1;' + BTN("#c0392b") + ';font-size:15px">🔔 תעיר אותי לפני התחנה</button><button class="rl" data-i="' + i + '" style="flex:1;' + BTN("#2c3e50") + ';font-size:15px">⏰ תזכיר לי לצאת</button></div>' + '</div>';
+            return;
+          }
           h += '<div style="background:#fff;border-radius:14px;padding:12px;margin-bottom:8px;' + (i === 0 ? "border:2px solid #8e44ad" : "") + '">' +
             '<div style="display:flex;align-items:center;gap:10px"><div style="min-width:52px;text-align:center;background:' + (x.train ? "#2c3e50" : "#d35400") + ';color:#fff;border-radius:8px;padding:6px;font-size:19px;font-weight:bold">' + (x.train ? "🚆" : esc(x.line)) + '</div>' +
             '<div style="font-size:20px;font-weight:bold">' + hhmm(x.dep) + ' ← ' + hhmm(x.arr) + '</div>' + (i === 0 ? '<div style="color:#8e44ad;font-weight:bold;margin-right:auto">מומלץ</div>' : "") + '</div>' +
             '<div style="font-size:15px;color:#444;margin-top:6px">🚶 לצאת ב-<b>' + hhmm(x.leave) + '</b> · לעלות ב: <b>' + esc(x.up) + '</b> (' + km(x.upD) + ')<br>🏁 לרדת ב: <b>' + esc(x.down) + '</b> · תגיע בערך ב-<b>' + hhmm(x.reach) + '</b> · בלי החלפות</div>' +
-            (x.upLat ? '<button class="nv" data-nm="' + esc(x.up) + '" data-la="' + x.upLat + '" data-lo="' + x.upLon + '" style="width:100%;margin-top:8px;' + BTN("#27ae60") + '">🚶 נווט אותי לתחנה (' + km(x.upD) + ')</button>' : "") + '</div>';
+            (x.upLat ? '<button class="nv" data-nm="' + esc(x.up) + '" data-la="' + x.upLat + '" data-lo="' + x.upLon + '" style="width:100%;margin-top:8px;' + BTN("#27ae60") + '">🚶 נווט אותי לתחנה (' + km(x.upD) + ')</button>' : "") + '<div style="display:flex;gap:6px;margin-top:6px"><button class="wk" data-i="' + i + '" style="flex:1;' + BTN("#c0392b") + ';font-size:15px">🔔 תעיר אותי לפני התחנה</button><button class="rl" data-i="' + i + '" style="flex:1;' + BTN("#2c3e50") + ';font-size:15px">⏰ תזכיר לי לצאת</button></div>' + '</div>';
         });
-        if(!r.options.length) h += '<div style="background:#fff;border-radius:14px;padding:12px;margin-bottom:8px">🚌 לא מצאתי <b>קו ישיר</b> בשעות האלה' + (r.soCount && r.sdCount ? "" : " (לא מצאתי תחנות ליד " + (r.soCount ? "היעד" : "נקודת היציאה") + ")") + '. כנראה צריך החלפה – לחץ למטה על "מסלול עם החלפות".</div>';
+        if(!r.options.length) h += '<div style="background:#fff;border-radius:14px;padding:12px;margin-bottom:8px">🚌 לא מצאתי <b>קו ישיר</b> בשעות האלה' + (r.soCount && r.sdCount ? "" : " (לא מצאתי תחנות ליד " + (r.soCount ? "היעד" : "נקודת היציאה") + ")") + '. כנראה צריך החלפה – לחץ למטה על "מסלול עם החלפות".<div style="font-size:12px;color:#999;margin-top:6px">(לקלוד: ' + esc(r.diag || "") + ')</div></div>';
         if(r.car && r.car.sec) h += card("🚗", mins(r.car.sec), km(r.car.len) + (r.car.delay > 90 && !r.future ? ' · <b style="color:#c0392b">פקקים עכשיו: +' + mins(r.car.delay) + "</b>" : ""));
         h += '<div style="font-size:13px;color:#777;margin:6px 0">' + (r.future ? "לפי לוח הזמנים של אותו יום בשבוע. " : "לפי לוח הזמנים של משרד התחבורה. ") + "רק קווים ישירים – למסלול עם החלפות לחץ למטה.</div>" +
           '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="gm" style="flex:1;' + BTN("#e7f0ff", "#123") + '">🔀 מסלול עם החלפות</button><button class="wz" style="flex:1;' + BTN("#33ccff", "#023") + '">🚗 וויז</button><button class="sp" style="flex:1;' + BTN("#e7f0ff", "#123") + '">🔊 הקרא</button></div>';
         res.innerHTML = h;
-        const go = u => { try{ location.href = u; }catch(e){} };
+        const go = u => { try{ if(window.RobiPhone && RobiPhone.openUrl){ RobiPhone.openUrl(u); return; } }catch(e){} try{ location.href = u; }catch(e){} };
+        res.querySelectorAll(".wk").forEach(bt => bt.onclick = () => { const x = r.options[+bt.dataset.i];
+          const nm = L => L.train ? "הרכבת" : "קו " + L.line;
+          wakeMe(x.transfer ? [{lat: x.legs[0].dLat, lon: x.legs[0].dLon, name: x.legs[0].down}, {lat: x.legs[1].dLat, lon: x.legs[1].dLon, name: x.legs[1].down, line: nm(x.legs[1])}] : [{lat: x.downLat, lon: x.downLon, name: x.down}]); });
+        res.querySelectorAll(".rl").forEach(bt => bt.onclick = () => { const x = r.options[+bt.dataset.i];
+          remindLeave(x.leave, "לצאת עכשיו ל" + r.to.label.split(",")[0] + ": " + (x.transfer ? (x.legs[0].train ? "רכבת" : "קו " + x.legs[0].line) : (x.train ? "רכבת" : "קו " + x.line)) + " מתחנת " + x.up + " ב-" + hhmm(x.dep)); });
         res.querySelectorAll(".nv").forEach(bt => bt.onclick = () => walkNav({lat: +bt.dataset.la, lon: +bt.dataset.lo}, bt.dataset.nm));
         res.querySelector(".gm").onclick = () => go("https://www.google.com/maps/dir/?api=1&origin=" + r.from.lat + "," + r.from.lon + "&destination=" + r.to.lat + "," + r.to.lon + "&travelmode=transit");
         res.querySelector(".wz").onclick = () => go("https://waze.com/ul?ll=" + r.to.lat + "," + r.to.lon + "&navigate=yes");
@@ -5929,6 +6091,201 @@ if(window.ROBI_KIND === "ozer"){
     add("🧭 כמה זמן להגיע", travelPage);
     add("🚏 מתי האוטובוס מגיע", stopPage);
     add("📰 חדשות", newsPage);
+  };
+})();
+}
+</script>
+
+<script>
+// ================= ↩ חזור לדף הקודם – כפתור "אחורה" של הטלפון סוגר רק את המסך העליון, לא יוצא מאליעזר =================
+if(window.ROBI_KIND === "ozer"){
+(function(){
+  const stack = []; let ignore = 0;
+  const isPage = el => { if(!(el instanceof HTMLElement) || el.id === "ozBackBtn" || el.dataset.noBack) return false;
+    const cs = getComputedStyle(el); if(cs.position !== "fixed") return false;
+    const r = el.getBoundingClientRect(); return r.width * r.height > innerWidth * innerHeight * 0.45 && (+cs.zIndex || 0) >= 100; };
+  const btn = document.createElement("button"); btn.id = "ozBackBtn"; btn.textContent = "↩ חזור לדף הקודם";
+  btn.style.cssText = "position:fixed;left:10px;bottom:62px;z-index:2147483000;display:none;padding:10px 16px;font-size:16px;font-weight:bold;border:0;border-radius:22px;background:#34495e;color:#fff;box-shadow:0 2px 8px #0006;direction:rtl";
+  btn.onclick = () => history.back();
+  const show = () => { btn.style.display = stack.length ? "block" : "none"; };
+  function closeTop(){
+    const el = stack.pop(); show(); if(!el || !el.isConnected) return;
+    // use the page's own ✕ (so it can stop sounds, GPS etc.), otherwise just remove it
+    const x = el.querySelector(".x, .close, [data-close]") || [...el.querySelectorAll("button")].find(b => /^\s*(✕|×|X|סגור)\s*$/.test(b.textContent));
+    el.dataset.closingByBack = "1";
+    if(x) x.click(); if(el.isConnected) el.remove();
+  }
+  addEventListener("popstate", () => { if(ignore > 0){ ignore--; return; } closeTop(); });
+  new MutationObserver(ms => {
+    const added = [], removed = [];
+    ms.forEach(m => { m.addedNodes.forEach(n => { if(n.isConnected && isPage(n)) added.push(n); }); m.removedNodes.forEach(n => { if(stack.includes(n) && !n.dataset.closingByBack) removed.push(n); }); });
+    // a page replaced by another page (same place in the stack) – no history change
+    while(removed.length && added.length){ const r = removed.shift(), a = added.shift(); stack[stack.indexOf(r)] = a; }
+    removed.forEach(n => { stack.splice(stack.indexOf(n), 1); ignore++; history.back(); });
+    added.forEach(n => { stack.push(n); history.pushState({oz: stack.length}, ""); });
+    show();
+  }).observe(document.body, {childList: true});
+  const add = () => { if(!btn.isConnected) document.body.appendChild(btn); }; add(); setInterval(add, 3000);
+})();
+}
+</script>
+
+<script>
+// ================= 📼 הפגישות שלי – כל פגישה נשמרת בטלפון: ההקלטה, התמלול והסיכום =================
+if(window.ROBI_KIND === "ozer"){
+(function(){
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const db = () => new Promise((ok, no) => { const r = indexedDB.open("ozMeetings", 1); r.onupgradeneeded = () => r.result.createObjectStore("m", {keyPath: "id"}); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const tx = async (mode, fn) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction("m", mode), st = t.objectStore("m"); const r = fn(st); t.oncomplete = () => ok(r && r.result); t.onerror = () => no(t.error); }); };
+  const wav = pcm => { const b = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(b), w = (o, s) => { for(let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + pcm.length * 2, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, pcm.length * 2, true);
+    new Int16Array(b, 44).set(pcm); return new Blob([b], {type: "audio/wav"}); };
+  window.ozMeetSave = async m => {
+    try{ await tx("readwrite", st => st.put({id: m.at || Date.now(), date: m.date, mins: m.mins, kind: m.kind, summary: m.summary, transcript: m.transcript, failed: m.failed, audio: wav(m.pcm)}));
+      try{ toast("📼 הפגישה נשמרה ב'הפגישות שלי'"); }catch(e){} }catch(e){ try{ tech("ozMeetSave: " + e.message); }catch(x){} }
+  };
+  const list = () => tx("readonly", st => st.getAll());
+  // summarize again later (when Gemini works again): transcribe the saved sound in 2-minute pieces, then summarize
+  async function redo(m, out){
+    const buf = new Int16Array(await m.audio.slice(44).arrayBuffer()), step = 16000 * 120, parts = [];
+    for(let i = 0; i < buf.length; i += step){
+      out.textContent = "⏳ מתמלל... " + Math.round(i / buf.length * 100) + "%";
+      const piece = buf.subarray(i, i + step); let bin = ""; const u8 = new Uint8Array(await wav(piece).arrayBuffer());
+      for(let k = 0; k < u8.length; k += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(k, k + 0x8000));
+      const t = await gemini(null, [{role: "user", parts: [{text: "זו הקלטה מתוך פגישה. תמלל בעברית את כל מה שנאמר, בצורה מדויקת. אם אפשר להבחין בדוברים – סמן דובר 1, דובר 2."}, {inline_data: {mime_type: "audio/wav", data: btoa(bin)}}]}]);
+      parts.push("[דקה " + Math.round(i / 16000 / 60) + "]\n" + t);
+    }
+    out.textContent = "⏳ מסכם...";
+    const tr = parts.join("\n\n");
+    const sm = await geminiSmart(null, [{role: "user", parts: [{text: "זה תמלול של פגישה שנמשכה כ-" + m.mins + " דקות. כתוב בעברית בלבד, טקסט רגיל בלי סימני עיצוב, סיכום מסודר: 1. נושאים 2. עיקרי הדברים 3. החלטות 4. משימות להמשך – מי, מה ועד מתי. אל תמציא.\n\nהתמלול:\n" + tr.slice(0, 100000)}]}]);
+    m.transcript = tr; m.summary = cleanMd(sm); m.failed = false;
+    await tx("readwrite", st => st.put(m));
+  }
+  window.meetingsPanel = async function(){
+    document.querySelectorAll(".ozMeetP").forEach(x => x.remove());
+    const o = document.createElement("div"); o.className = "ozMeetP";
+    o.style.cssText = "position:fixed;inset:0;z-index:100800;background:#f4f6fb;display:flex;flex-direction:column;direction:rtl;font-family:Arial,sans-serif";
+    o.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#6c3483;color:#fff"><button class="x" style="font-size:22px;background:none;border:0;color:#fff">✕</button><b style="font-size:20px;flex:1">📼 הפגישות שלי</b></div><div class="b" style="flex:1;overflow:auto;padding:12px"></div>';
+    o.querySelector(".x").onclick = () => { o.querySelectorAll("audio").forEach(a => a.pause()); o.remove(); };
+    document.body.appendChild(o);
+    const b = o.querySelector(".b");
+    let ms = []; try{ ms = (await list()).sort((a, c) => c.id - a.id); }catch(e){ b.textContent = "❌ " + e.message; return; }
+    if(!ms.length){ b.innerHTML = '<div style="padding:20px;text-align:center;color:#666;font-size:17px">עוד אין פגישות שמורות.<br>מתחילים בכפתור <b>🎙 מצב פגישה</b>.</div>'; return; }
+    ms.forEach(m => {
+      const c = document.createElement("div"); c.style.cssText = "background:#fff;border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px #0002";
+      const url = URL.createObjectURL(m.audio);
+      c.innerHTML = '<div style="font-size:18px;font-weight:bold">' + (m.kind === "lesson" ? "📚 שיעור" : m.kind === "listen" ? "🎧 הקלטה" : "🎙 פגישה") + ' – ' + esc(m.date) + '</div>' +
+        '<div style="color:#666;font-size:15px">כ-' + m.mins + ' דקות' + (m.failed ? ' · <b style="color:#c0392b">עוד בלי סיכום</b>' : "") + '</div>' +
+        '<audio controls preload="none" src="' + url + '" style="width:100%;margin-top:8px"></audio>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' +
+          (m.failed ? '<button class="rd" style="flex:1;padding:10px;border:0;border-radius:10px;background:#6c3483;color:#fff;font-size:15px">🔁 תמלל וסכם עכשיו</button>' : '<button class="sm" style="flex:1;padding:10px;border:0;border-radius:10px;background:#6c3483;color:#fff;font-size:15px">📋 סיכום</button><button class="tr" style="flex:1;padding:10px;border:0;border-radius:10px;background:#e8daef;color:#333;font-size:15px">📝 תמלול</button>') +
+          '<button class="sh" style="padding:10px 12px;border:0;border-radius:10px;background:#e8daef;color:#333;font-size:15px">📤</button>' +
+          '<button class="dl" style="padding:10px 12px;border:0;border-radius:10px;background:#eee;color:#333;font-size:15px">🗑</button></div>' +
+        '<div class="out" style="white-space:pre-line;font-size:16px;margin-top:8px;color:#222"></div>';
+      const out = c.querySelector(".out");
+      const sm = c.querySelector(".sm"), tr = c.querySelector(".tr"), rd = c.querySelector(".rd");
+      if(sm) sm.onclick = () => { out.textContent = out.dataset.v === "s" ? "" : m.summary; out.dataset.v = out.dataset.v === "s" ? "" : "s"; };
+      if(tr) tr.onclick = () => { out.textContent = out.dataset.v === "t" ? "" : m.transcript; out.dataset.v = out.dataset.v === "t" ? "" : "t"; };
+      if(rd) rd.onclick = async () => { rd.disabled = true; try{ await redo(m, out); window.meetingsPanel(); }catch(e){ out.textContent = "❌ עדיין לא עובד: " + e.message + "\n(בלי המפתחות של ג'מיני אי אפשר לתמלל. ההקלטה שמורה – נסה שוב כשהמפתחות יחזרו.)"; rd.disabled = false; } };
+      c.querySelector(".sh").onclick = async () => {
+        try{ const f = new File([m.audio], "פגישה " + m.date.replace(/[\/:]/g, "-") + ".wav", {type: "audio/wav"});
+          if(navigator.canShare && navigator.canShare({files: [f]})){ await navigator.share({files: [f], title: "פגישה " + m.date, text: m.failed ? "" : m.summary}); return; }
+          if(window.chatAddFile){ window.chatAddFile(f); toast("הקובץ נוסף לשיחה – משם אפשר לשתף"); } }catch(e){}
+      };
+      c.querySelector(".dl").onclick = async () => { if(!confirm("למחוק את הפגישה מ-" + m.date + "?")) return; await tx("readwrite", st => st.delete(m.id)); c.remove(); };
+      b.appendChild(c);
+    });
+  };
+  // menu item + a button inside the chat menu
+  const _menu = window.openChatMenu;
+  if(_menu) window.openChatMenu = function(){
+    _menu.apply(this, arguments);
+    const m = document.getElementById("chatMenu"); if(!m || m.querySelector('[data-mt]')) return;
+    const it = document.createElement("div"); it.dataset.mt = "1"; it.textContent = "📼 הפגישות שלי";
+    it.onclick = ev => { ev.stopPropagation(); m.remove(); window.meetingsPanel(); };
+    const ref = m.querySelector('[data-a="convs"]'); if(ref) ref.after(it); else m.appendChild(it);
+  };
+})();
+}
+</script>
+
+<script>
+// ================= 🔕 פרופיל חכם – שעות שקט, בית כנסת, נסיעה =================
+if(window.ROBI_KIND === "ozer"){
+(function(){
+  const get = () => { try{ return JSON.parse(localStorage.getItem("ozProfile") || "{}"); }catch(e){ return {}; } };
+  const has = () => !!(window.RobiPhone && RobiPhone.profileSet);
+  const status = () => { try{ return JSON.parse(RobiPhone.profileStatus()); }catch(e){ return {}; } };
+  function apply(c){ localStorage.setItem("ozProfile", JSON.stringify(c)); if(has()) try{ return RobiPhone.profileSet(JSON.stringify(c)); }catch(e){ return "err"; } return "no"; }
+  // 🕍 "I'm in a synagogue now – remember it" (for synagogues the map doesn't know)
+  window.shulHere = function(name, quiet){
+    return new Promise(res => {
+      if(!has()){ const m = "צריך קודם להתקין את האפליקציה החדשה של אליעזר"; if(!quiet) toast(m); return res(m); }
+      navigator.geolocation.getCurrentPosition(p => {
+        const r = RobiPhone.profileAddShul(p.coords.latitude, p.coords.longitude, name || "בית כנסת");
+        const c = get(); c.shul = true; localStorage.setItem("ozProfile", JSON.stringify(c));
+        const m = r === "ok" ? "🕍 שמרתי את המקום. הטלפון בשקט עכשיו, ומעכשיו כל פעם שתהיה כאן – ישתיק לבד, ויחזור לרגיל כשתצא."
+          : r === "nodnd" ? "🕍 שמרתי את המקום. אבל כדי להשתיק צריך אישור ל'נא לא להפריע' – תפריט ← פרופיל חכם." : "❌ " + r;
+        if(!quiet) toast(m); res(m);
+      }, () => { const m = "לא הצלחתי לקבל מיקום – בדוק שה-GPS דולק"; if(!quiet) toast(m); res(m); }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 30000});
+    });
+  };
+  window.profilePanel = function(){
+    document.querySelectorAll(".ozProf").forEach(x => x.remove());
+    const c = Object.assign({night: false, from: "21:00", to: "07:00", shul: false, drive: false}, get());
+    const o = document.createElement("div"); o.className = "ozProf";
+    o.style.cssText = "position:fixed;inset:0;z-index:100800;background:#f4f6fb;display:flex;flex-direction:column;direction:rtl;font-family:Arial,sans-serif";
+    const st = has() ? status() : {};
+    const box = (inner) => '<div style="background:#fff;border-radius:14px;padding:12px;margin-bottom:10px;font-size:17px">' + inner + '</div>';
+    const sw = (k, on) => '<label style="display:flex;align-items:center;gap:10px;font-size:18px;font-weight:bold"><input type="checkbox" data-k="' + k + '"' + (on ? " checked" : "") + ' style="width:24px;height:24px">';
+    o.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#2c3e50;color:#fff"><button class="x" style="font-size:22px;background:none;border:0;color:#fff">✕</button><b style="font-size:20px;flex:1">🔕 פרופיל חכם</b></div>' +
+      '<div class="b" style="flex:1;overflow:auto;padding:12px">' +
+      (!has() ? box('⚠️ כדי שזה יעבוד צריך את <b>האפליקציה החדשה של אליעזר</b> (גרסה 122 ומעלה). אחרי ההתקנה – לחזור לכאן.') : "") +
+      (has() && !st.dnd ? box('⚠️ <b>חסר אישור אחד:</b> צריך לתת לאליעזר "גישה ל<b>נא לא להפריע</b>".<br><span style="font-size:15px;color:#555">בחלון שייפתח – למצוא את "אליעזר" ולהדליק את המתג. (אם ההגנה בטלפון חוסמת – זה יעבוד אחרי שתוסר.)</span><button class="dn" style="width:100%;margin-top:8px;padding:12px;font-size:17px;border:0;border-radius:12px;background:#2c3e50;color:#fff">🔓 פתח את האישור</button>') : "") +
+      (has() && st.dnd ? box('✅ יש אישור ל"נא לא להפריע".' + (st.why ? '<br>🔕 <b>עכשיו הטלפון בשקט</b> (' + (st.why === "night" ? "שעות שקט" : "בית כנסת") + ')<button class="nm" style="width:100%;margin-top:8px;padding:10px;font-size:16px;border:0;border-radius:12px;background:#27ae60;color:#fff">🔔 החזר לרגיל עכשיו</button>' : "")) : "") +
+      box(sw("night", c.night) + '🌙 שעות שקט כל יום</label><div style="font-size:15px;color:#555;margin:6px 0">שקט מוחלט – <b>רק השעון המעורר</b> מצלצל. בלי שיחות, הודעות והתראות.</div>' +
+        'מ-<input type="time" class="fr" value="' + c.from + '" style="font-size:18px;padding:4px"> עד <input type="time" class="to" value="' + c.to + '" style="font-size:18px;padding:4px">') +
+      box(sw("shul", c.shul) + '🕍 שקט בבית כנסת</label><div style="font-size:15px;color:#555;margin-top:6px">כשאתה עומד כמה דקות בבית כנסת (לפי המפה), תקפוץ שאלה: <b>"אתה בבית כנסת? להשתיק?"</b>. עונים "כן" – והטלפון בשקט. כשמתרחקים כ-150 מטר – <b>חוזר לרגיל לבד</b>. בית כנסת שאמרת עליו "כן" – בפעם הבאה ישתיק בלי לשאול.</div>' +
+        ((st.shuls || []).length ? '<div style="margin-top:8px;font-size:15px"><b>בתי הכנסת שלי:</b>' + st.shuls.map((s, i) => '<div style="display:flex;align-items:center;gap:6px;margin-top:4px">🕍 <span style="flex:1">' + (s.name || "בית כנסת") + '</span><button data-del="' + i + '" style="border:0;background:#eee;border-radius:8px;padding:4px 8px">🗑</button></div>').join("") + '</div>' : "")) +
+      box(sw("drive", c.drive) + '🚗 זיהוי נסיעה</label><div style="font-size:15px;color:#555;margin-top:6px">כשהטלפון נוסע מעל 10 קמ"ש – אליעזר עובר <b>לבד</b> למצב נהיגה ואומר "שלום עוזיאל, אנחנו נמצאים כרגע במצב נהיגה" – גם כשאליעזר סגור. (אם הטלפון לא מרשה לפתוח את המסך לבד – תופיע הודעה, ולחיצה עליה פותחת.)</div>') +
+      '<button class="sv" style="width:100%;padding:14px;font-size:19px;border:0;border-radius:14px;background:#27ae60;color:#fff">💾 שמור והפעל</button>' +
+      '<div style="font-size:13px;color:#888;margin-top:8px">בית כנסת ונסיעה עובדים לפי המיקום, ולכן תופיע למעלה התראה קטנה וקבועה "פרופיל חכם פעיל". אחרי הפעלה מחדש של הטלפון – לפתוח את אליעזר פעם אחת.</div></div>';
+    document.body.appendChild(o);
+    o.querySelector(".x").onclick = () => o.remove();
+    const dn = o.querySelector(".dn"); if(dn) dn.onclick = () => { try{ RobiPhone.openDndAccess(); }catch(e){} };
+    const nm = o.querySelector(".nm"); if(nm) nm.onclick = () => { try{ RobiPhone.profileNormal(); }catch(e){} toast("🔔 הטלפון חזר לרגיל"); window.profilePanel(); };
+    o.querySelectorAll("[data-del]").forEach(bt => bt.onclick = () => { const s = status().shuls || []; s.splice(+bt.dataset.del, 1); const cc = get(); cc.shuls = s; apply(cc); delete cc.shuls; localStorage.setItem("ozProfile", JSON.stringify(cc)); window.profilePanel(); });
+    o.querySelector(".sv").onclick = () => {
+      const n = {night: o.querySelector('[data-k="night"]').checked, from: o.querySelector(".fr").value || "21:00", to: o.querySelector(".to").value || "07:00",
+        shul: o.querySelector('[data-k="shul"]').checked, drive: o.querySelector('[data-k="drive"]').checked};
+      const r = apply(n);
+      toast(r === "ok" ? "✅ נשמר והופעל" : r === "no" ? "נשמר – יופעל אחרי התקנת האפליקציה החדשה" : "❌ " + r);
+      window.profilePanel();
+    };
+  };
+  // turn it on again after Eliezer starts (e.g. after the phone restarted)
+  const addTool = () => {
+    if(!window.OZER_TOOLS || !window.OZER_ASYNC){ setTimeout(addTool, 1500); return; }
+    if(window.OZER_TOOLS.some(t => t.name === "shul_here")) return;
+    window.OZER_TOOLS.push({name: "shul_here", description: "כשעוזיאל אומר שהוא עכשיו בבית כנסת ('אני בבית כנסת', 'תזכור את המקום, זה בית כנסת') – שומר את המיקום כבית כנסת ומשתיק את הטלפון. מעכשיו בכל פעם שיהיה שם הטלפון יושתק לבד. name: שם בית הכנסת אם נאמר.",
+      parameters: {type: "OBJECT", properties: {name: {type: "STRING"}}}});
+    window.OZER_ASYNC_NAMES.push("shul_here");
+    const old = window.OZER_ASYNC;
+    window.OZER_ASYNC = async fc => fc.name === "shul_here" ? await window.shulHere((fc.args || {}).name || "", true) : old(fc);
+  };
+  addTool();
+  setTimeout(() => { const c = get(); if(has() && (c.night || c.shul || c.drive)) try{ RobiPhone.profileSet(JSON.stringify(c)); }catch(e){} }, 8000);
+  const _menu = window.openChatMenu;
+  if(_menu) window.openChatMenu = function(){
+    _menu.apply(this, arguments);
+    const m = document.getElementById("chatMenu"); if(!m || m.querySelector('[data-pf]')) return;
+    const it = document.createElement("div"); it.dataset.pf = "1"; it.textContent = "🔕 פרופיל חכם";
+    it.onclick = ev => { ev.stopPropagation(); m.remove(); window.profilePanel(); };
+    m.appendChild(it);
+    const sh = document.createElement("div"); sh.textContent = "🕍 אני בבית כנסת – זכור את המקום";
+    sh.onclick = ev => { ev.stopPropagation(); m.remove(); window.shulHere(""); };
+    m.appendChild(sh);
   };
 })();
 }
