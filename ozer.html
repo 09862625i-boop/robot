@@ -5576,32 +5576,68 @@ if(window.ROBI_KIND === "ozer"){
   const DAYS_HE = ["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"];
   const ymd = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   // understand the question – first by simple rules (works even without Gemini), Gemini only if needed
+  // understand a free sentence like a call-center agent: from where, to where, day, hour, arrive-by or leave-at
+  const NUMW = {"אחת":1,"אחד":1,"שתיים":2,"שתים":2,"שניים":2,"שלוש":3,"ארבע":4,"חמש":5,"שש":6,"שבע":7,"שמונה":8,"תשע":9,"עשר":10,"אחת עשרה":11,"אחת-עשרה":11,"שתים עשרה":12,"שתיים עשרה":12,"חצות":24};
+  const CITIES = ["תל אביב","ירושלים","חיפה","באר שבע","רעננה","כפר סבא","הרצליה","הוד השרון","נתניה","פתח תקווה","פתח תקוה","בני ברק","רמת גן","גבעתיים","חולון","בת ים","ראשון לציון","רחובות","נס ציונה","אשדוד","אשקלון","מודיעין","לוד","רמלה","ראש העין","רמת השרון","כפר יונה","טבריה","צפת","עפולה","נצרת","קריית שמונה","אילת","בית שמש","ביתר עילית","מודיעין עילית","אלעד","יבנה","קריית גת","קריית אונו","אור יהודה","יהוד","שוהם","חדרה","זכרון יעקב","עכו","נהריה","כרמיאל","קריית ביאליק","קריית מוצקין","טירת כרמל","דימונה","אופקים","נתיבות","שדרות","ערד","מעלה אדומים","אריאל","גבעת שמואל","אבן יהודה","תל מונד","קדימה","צור יגאל","כוכב יאיר"];
   function parseRules(raw){
-    const o = {}; let t = " " + String(raw) + " ";
-    const tm = t.match(/(\d{1,2}):(\d{2})/) || t.match(/בשעה\s*(\d{1,2})(?:\.(\d{2}))?(?=\s|$)/) || t.match(/(?:ב-|עד|לפני)\s*(\d{1,2})(?=\s|$)/);
-    if(tm){ o.h = +tm[1]; o.m = tm[2] && /^\d\d$/.test(tm[2]) ? +tm[2] : 0; }
-    if(/בערב|אחה"צ|אחר הצהריים|בלילה/.test(t) && o.h && o.h < 12) o.h += 12;
-    const inH = t.match(/בעוד (\d+|שעה|חצי שעה|שעתיים|רבע שעה)( דקות)?/);
-    const now = new Date(); let d = new Date(now);
-    if(inH){ const v = inH[1], add = v === "שעה" ? 60 : v === "חצי שעה" ? 30 : v === "שעתיים" ? 120 : v === "רבע שעה" ? 15 : +v * (inH[2] ? 1 : 60); const w = new Date(now.getTime() + add * 60e3); o.h = w.getHours(); o.m = w.getMinutes(); }
-    o.arrive = !/לצאת|יוצא |יוצאת |לנסוע ב-?\d/.test(t);
-    if(/מחרתיים/.test(t)) d.setDate(d.getDate() + 2); else if(/מחר/.test(t)) d.setDate(d.getDate() + 1);
-    DAYS_HE.forEach((n, i) => { if(new RegExp("יום " + n + "(?![א-ת])").test(t)){ d = new Date(now); d.setDate(d.getDate() + ((i - now.getDay() + 7) % 7 || 7)); } });
-    const dm = t.match(/(?<![\d:])(\d{1,2})[./](\d{1,2})(?:[./]\d{2,4})?(?=\s)/);
-    if(dm && !(tm && tm[0].includes(dm[0].trim())) && +dm[2] <= 12 && +dm[1] <= 31){ d = new Date(now.getFullYear(), +dm[2] - 1, +dm[1]); if(ymd(d) < ymd(now)) d.setFullYear(d.getFullYear() + 1); }
+    const o = {}; const now = new Date();
+    let t = " " + String(raw).replace(/[\r\n]+/g, " ").replace(/[?!,;"]/g, " ").replace(/(\D)\.(?!\d)/g, "$1 ").replace(/\s+/g, " ") + " ";
+    o.prefer = /פחות החלפות|בלי החלפות|נוח/.test(t) ? "few" : "fast";
+    t = t.replace(/ (להיות|להגיע|לבוא) ב(?=[א-ת])/g, " $1 ל");
+    o.arrive = !(/(^| |ו)(לצאת|יוצא|יוצאת|לנסוע|נוסע|נוסעת)( |$)/.test(t) && !/(להגיע|להיות|שיגיע|שמגיע| עד )/.test(t));
+    const cut = re => { const m = t.match(re); if(m){ t = t.replace(m[0], " "); } return m; };
+    // day
+    let d = new Date(now);
+    if(cut(/ מחרתיים /)) d.setDate(d.getDate() + 2); else if(cut(/ מחר /)) d.setDate(d.getDate() + 1); else cut(/ היום /);
+    const dw = cut(/ (?:ב)?יום (ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת) /); if(dw){ const i = DAYS_HE.indexOf(dw[1]); d = new Date(now); d.setDate(d.getDate() + ((i - now.getDay() + 7) % 7 || 7)); }
+    const dm = cut(/ (?:ב-?|בתאריך )?(\d{1,2})[./](\d{1,2})(?:[./]\d{2,4})? (?!ו)/); if(dm && +dm[2] <= 12 && +dm[1] <= 31){ d = new Date(now.getFullYear(), +dm[2] - 1, +dm[1]); if(ymd(d) < ymd(now)) d.setFullYear(d.getFullYear() + 1); }
     o.date = d;
-    o.prefer = /פחות החלפות|נוח|בלי החלפות/.test(t) ? "few" : "fast";
-    // remove the time words, then find the places
-    t = t.replace(/[?!]/g, " ").replace(/(עם |ב)?(פחות החלפות|בלי החלפות|הכי מהר|הכי נוח)/g, " ").replace(/(ביום|יום) (ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)/g, " ").replace(/מחרתיים|מחר|היום|הערב|בבוקר|בערב|בלילה|אחר הצהריים|בעוד (\d+|שעה|חצי שעה|שעתיים|רבע שעה)( דקות)?/g, " ")
-      .replace(/(עד|לפני|בשעה|ב-|ב)?\s*\d{1,2}([:.]\d{2})?(?=\s|,|$)/g, " ").replace(/\d{1,2}[./]\d{1,2}([./]\d{2,4})?/g, " ").replace(/ (עד|בשעה|לפני)(?= |,)/g, " ")
-      .replace(/איך (אני )?(מגיע|מגיעים|להגיע|נוסעים|אגיע)/g, " להגיע ").replace(/\s+/g, " ");
-    const clean = s => String(s || "").replace(/^(ה|את |אל )/, m => m === "ה" ? "ה" : "").replace(/[,.]+$/, "").replace(/\s+(בבקשה|תודה)$/, "").trim();
-    let m = t.match(/(?:^|\s)מ(?!חר|מש|קום|ה מקום)([א-ת"'\-]+(?: [א-ת"'\-]+){0,2}?)\s+(?:ל|אל\s)([א-ת"'\-]+(?: [א-ת"'\-]+){0,3})/);
-    if(m){ o.fromTxt = clean(m[1]); o.toTxt = clean(m[2]); }
-    if(!o.toTxt){ const a = t.match(/(?:להגיע|להיות|לנסוע|ליסוע|לבוא|לחזור|ללכת)\s+(?:ל|אל\s|ב)([^,]+)/); if(a) o.toTxt = clean(a[1]); }
-    if(!o.fromTxt){ const f = t.match(/(?:אני|נמצא|נמצאת|אני נמצא|יוצא|יוצאת)\s+(?:נמצא\s+)?(?:ב|מ)([^,]+?)(?:,|\s+(?:ו?צריך|רוצה|ו?אני|ל[א-ת]+ )|$)/); if(f && !/^(כאן|פה)$/.test(f[1].trim())) o.fromTxt = clean(f[1]); }
-    if(/מכאן|מפה|מהמקום שלי|אני נמצא כאן|אני פה/.test(t)) o.fromTxt = "";
-    o.fromTxt = (o.fromTxt || "").replace(/\s+(ו?רוצה|ו?צריך|ו?אני).*$/, "").trim(); o.toTxt = (o.toTxt || "").replace(/\s+(ו?צריך|רוצה).*$/, "").trim();
+    // hour
+    const NUM = "(\\d{1,2}|" + Object.keys(NUMW).sort((a, b) => b.length - a.length).join("|") + ")";
+    const val = x => /^\d+$/.test(x) ? +x : NUMW[x];
+    let m;
+    if((m = cut(/ בעוד (\d+ דקות|שעה|חצי שעה|שעתיים|רבע שעה|שלושת רבעי שעה|\d+ שעות) /))){ const v = m[1]; const add = v === "שעה" ? 60 : v === "חצי שעה" ? 30 : v === "שעתיים" ? 120 : v === "רבע שעה" ? 15 : v === "שלושת רבעי שעה" ? 45 : /דקות/.test(v) ? parseInt(v) : parseInt(v) * 60; const w = new Date(now.getTime() + add * 60e3); o.h = w.getHours(); o.m = w.getMinutes(); }
+    else if((m = cut(new RegExp(" (?:עד |לפני |בשעה |ב-?|שעה |ב ?שעה )*(?:שעה )?רבע ל" + NUM + " ")))){ o.h = val(m[1]) - 1; o.m = 45; }
+    else if((m = cut(/ (?:עד |לפני |בשעה |ב-?|ה?שעה )*(\d{1,2}):(\d{2}) /))){ o.h = +m[1]; o.m = +m[2]; }
+    else if((m = cut(new RegExp(" (?:עד |לפני |בשעה |ב-|ב|שעה |השעה )+(?:ה?שעה )?" + NUM + "( וחצי| ורבע| ו-?\\d{1,2}(?: דקות)?)? ")))){ o.h = val(m[1]); o.m = !m[2] ? 0 : /חצי/.test(m[2]) ? 30 : /רבע/.test(m[2]) ? 15 : parseInt(m[2].replace(/\D/g, "")); }
+    else if((m = t.match(/ (\d{1,2}) *$/))){ o.h = +m[1]; o.m = 0; t = t.replace(m[0], " "); }
+    if(o.h != null){ if(/ (בערב|בלילה|אחר הצהריים|אחה"צ|בצהריים) /.test(t) && o.h < 12 && !(o.h === 12)) o.h += 12; if(o.h === 24) o.h = 0; }
+    t = t.replace(/ (בבוקר|בערב|בלילה|בצהריים|אחר הצהריים|אחה"צ|לפנות ערב) /g, " ");
+    // filler words
+    t = (" " + t + " ").replace(/ (?:ו)?(?:איך|מה|תמצא|תמצאי|מצא|לי|יש|האם|הכי|מהיר|מהר|ישיר|ישירה|נוח|עם|פחות|בלי|החלפות|החלפה|בבקשה|תודה|שיגיע|שמגיע|שמגיעה|שיוצא|אוטובוס|האוטובוס|אוטובוסים|קו|קווים|רכבות|נסיעה|הדרך|דרך|מגיע|מגיעה|מגיעים|אגיע|להגיע|להיות|לנסוע|ליסוע|נוסע|נוסעת|לבוא|לחזור|ללכת|צריך|צריכה|רוצה|רוצים|עד|בשעה|שעה|לפני)(?= )/g, " ").replace(/\s+/g, " ");
+    // from: "אני ב.../ נמצא ב.../ אני מ.../ יוצא מ..."
+    const isTo = w => /^ל/.test(w) && !/^(לי|לא|לך|לו|לה)$/.test(w);
+    const words = t.trim().split(" ").filter(Boolean);
+    let from = [], to = [], mode = "", i = 0;
+    // a word that starts with מ is "from" only if it really looks like a place (מרעננה, מתחנת..., מהרצליה) – not מאיר, מכללת, מודיעין
+    const isFrom = k => { const w = words[k]; if(!/^מ./.test(w)) return false; const rest = (w.slice(1) + " " + words.slice(k + 1, k + 3).join(" ")).trim();
+      return CITIES.some(c => rest.startsWith(c) || rest.startsWith("ה" + c)) || /^מ(רחוב|רח'|תחנת|תחנה|התחנה|צומת|קניון|בית|ה|שכונת|מושב|קיבוץ|ישוב|אוניברסיטת|מכללת)/.test(w) || k === 0; };
+    const takeTill = (start, stop) => { const out = []; for(let k = start; k < words.length && !stop(words[k], k); k++) out.push(words[k]); return out; };
+    for(i = 0; i < words.length; i++){
+      const w = words[i];
+      if(/^(ו?אני|נמצא|נמצאת|יוצא|יוצאת|לצאת)$/.test(w)){ continue; }
+      if(!from.length && /^(ב|מ)./.test(w) && (/^(ו?אני|נמצא|נמצאת|יוצא|יוצאת|לצאת)$/.test(words[i - 1] || "") || isFrom(i))){
+        if(/^מ./.test(w) || /^(אני|נמצא|נמצאת)$/.test(words[i - 1] || "")){
+          const seg = takeTill(i, (x, k) => k > i && (isTo(x) || /^(ו?אני|נמצא|נמצאת)$/.test(x)));
+          from = seg; from[0] = from[0].slice(1); i += seg.length - 1; continue;
+        }
+      }
+      if(!to.length && isTo(w)){ const seg = takeTill(i, (x, k) => k > i && (/^(ו?אני|נמצא|נמצאת)$/.test(x) || (!from.length && isFrom(k)))); to = seg; to[0] = to[0].slice(1); i += seg.length - 1; continue; }
+    }
+    let f = from.join(" ").trim(), g = to.join(" ").trim();
+    if(/^(אל) /.test(g)) g = g.slice(3);
+    if(/^(כאן|פה|המקום שלי)$/.test(f)) f = "";
+    if(!g && f && !words.some(isTo)){ const one = words.filter(w => !/^(ו?אני|נמצא|נמצאת)$/.test(w)).join(" "); if(!CITIES.some(c => one.indexOf(c) > 0)){ g = one; f = ""; } }
+    // no markers at all ("רעננה ירושלים", "תל אביב") – split by known city names
+    if(!g){
+      const rest = words.filter(w => !/^(אני|נמצא|נמצאת|יוצא|יוצאת|לצאת)$/.test(w)).join(" ");
+      const found = [];
+      CITIES.forEach(c => { const k = rest.indexOf(c); if(k >= 0) found.push([k, c]); });
+      found.sort((a, b) => a[0] - b[0]);
+      if(found.length >= 2 && !f){ f = found[0][1]; g = rest.slice(found[1][0]).trim(); }
+      else if(rest.trim()) g = rest.trim();
+    }
+    o.fromTxt = f; o.toTxt = g;
     return o;
   }
   async function parseAsk(text){
