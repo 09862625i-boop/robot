@@ -5270,8 +5270,12 @@ if(window.ROBI_KIND === "ozer"){
     // keep the places whose name really contains the special words I wrote (גהה, not just "צומת")
     const GEN = /^(צומת|רחוב|רח'|שדרות|שד'|כיכר|עיר|העיר|קניון|תחנה|תחנת|מרכז|ליד|של|ב|ל)$/;
     const words = txt.replace(/[^\u0590-\u05FFa-zA-Z0-9 ]/g, " ").split(/\s+/).filter(w => w.length > 1 && !GEN.test(w));
-    const hit = a => words.every(w => a.label.includes(w) || a.label.includes(w.replace(/^ה/, "")));
-    const good = all.filter(hit);
+    // a word may come with a letter in front: "בחולון" = חולון, "למכללת" = מכללת
+    const hit = a => words.every(w => [w, w.replace(/^[בלמה]/, ""), w.replace(/^[בלמו]ה?/, "")].some(v => v.length > 1 && a.label.includes(v)));
+    let good = all.filter(hit);
+    // if a city is named ("... בחולון") – keep only places in that city
+    const cityNamed = (typeof CITIES !== "undefined" ? CITIES : []).find(c => new RegExp("(^|\\s)[בלמ]?" + c + "(\\s|$)").test(txt));
+    if(cityNamed){ const inCity = (good.length ? good : all).filter(a => a.label.includes(cityNamed) || a.city === cityNamed); if(inCity.length) good = inCity; }
     if(good.length) all = good.concat(all.filter(a => !hit(a)).slice(0, 2));
     // the same name exists in many places (מורשה in Jerusalem and צומת מורשה near here) – take the one closest to me
     let ref = near; if(!ref){ try{ ref = await here(); }catch(e){} }
@@ -5552,9 +5556,11 @@ if(window.ROBI_KIND === "ozer"){
             (L ? '<br><span style="color:#27ae60;font-size:13px">🛰 לפי מיקום האוטובוס' + (x.stopsAway != null ? " · עוד " + x.stopsAway + " תחנות" : "") + (x.dist != null ? " · " + km(x.dist) + " ממך" : "") + '</span>' : '<br><span style="color:#999;font-size:13px">לפי לוח הזמנים</span>') + '</div>' +
           '<div style="text-align:left"><b style="font-size:18px">' + inMin(T) + '</b><br><span style="color:#777;font-size:14px">' + hhmm(T) + '</span></div></div>'; }).join("")
           : '<div style="padding:12px">אין אוטובוסים מתוכננים לתחנה הזו בשעתיים הקרובות.</div>';
+        if(s.lat) h += '<button class="nvs" style="width:100%;margin-bottom:8px;' + BTN("#27ae60") + '">🚶 נווט אותי לתחנה</button>';
         h += '<div style="font-size:13px;color:#777;margin-top:6px">' + (a.list.some(x => x.eta) ? "🛰 מסומן בירוק = לפי ה-GPS של האוטובוס והפקקים עכשיו. השאר – לפי לוח הזמנים." : a.list.liveErr || a.list.liveNone ? "המיקום החי של האוטובוסים לא זמין כרגע – הזמנים לפי לוח הזמנים." : "לפי לוח הזמנים של משרד התחבורה.") + '</div><button class="sp" style="width:100%;margin-top:8px;' + BTN("#e7f0ff", "#123") + '">🔊 הקרא</button>';
         res.innerHTML = h;
         res.querySelector(".sp").onclick = () => { try{ speechSynthesis.cancel(); speak(stopSpoken(a, line)); }catch(e){} };
+        const nvs = res.querySelector(".nvs"); if(nvs) nvs.onclick = () => walkNav({lat: s.lat, lon: s.lon}, a.stop.name);
       }catch(e){ res.innerHTML = '<div style="padding:12px;color:#a00;font-size:17px">❌ ' + esc(e.message) + '</div>'; }
     };
     b.querySelector(".go").onclick = async () => {
@@ -5704,7 +5710,7 @@ if(window.ROBI_KIND === "ozer"){
         if(o.arrive && reach > want.getTime() + 60e3) return;
         if(!o.arrive && dep - walkA * 1000 < want.getTime() - 60e3) return;
         const opt = {line: p.gtfs_route__route_short_name || dn.gtfs_route__route_short_name || "?", train: String(p.gtfs_route__route_type) === "2",
-          agency: p.gtfs_route__agency_name || "", up: p._s.name, upD: p._s.d, down: destBy[dn.gtfs_stop_id].name, downD: destBy[dn.gtfs_stop_id].d,
+          agency: p.gtfs_route__agency_name || "", up: p._s.name, upD: p._s.d, upLat: p._s.lat, upLon: p._s.lon, down: destBy[dn.gtfs_stop_id].name, downD: destBy[dn.gtfs_stop_id].d,
           leave: dep - walkA * 1000, dep, arr, reach, total: reach - (dep - walkA * 1000)};
         const k = opt.line + "|" + (o.arrive ? "" : opt.dep);
         if(!seenLine[k] || (o.arrive ? opt.dep > seenLine[k].dep : opt.reach < seenLine[k].reach)) seenLine[k] = opt;
@@ -5720,7 +5726,7 @@ if(window.ROBI_KIND === "ozer"){
     const p = [];
     if(r.options.length){
       const b = r.options[0];
-      p.push((b.train ? "רכבת" : "קו " + b.line) + ": לצאת " + dayTxt(new Date(b.leave)) + " ב-" + hhmm(b.leave) + ", לעלות ב" + b.up + " ב-" + hhmm(b.dep) + ", לרדת ב" + b.down + " ב-" + hhmm(b.arr) + ". תגיע בערך ב-" + hhmm(b.reach));
+      p.push((b.train ? "רכבת" : "קו " + b.line) + ": לצאת " + dayTxt(new Date(b.leave)) + " ב-" + hhmm(b.leave) + ", ללכת " + km(b.upD) + " לתחנה " + b.up + ", האוטובוס יוצא ממנה ב-" + hhmm(b.dep) + ", לרדת ב" + b.down + " ב-" + hhmm(b.arr) + ". תגיע בערך ב-" + hhmm(b.reach));
       if(r.options[1]){ const c = r.options[1]; p.push("עוד אפשרות: " + (c.train ? "רכבת" : "קו " + c.line) + ", יציאה ב-" + hhmm(c.dep) + ", הגעה ב-" + hhmm(c.reach)); }
     } else p.push("לא מצאתי קו ישיר בשעות האלה. כנראה צריך החלפה – פתח את המסלול בגוגל מפות או במוביט");
     if(r.car && r.car.sec) p.push("ברכב בערך " + mins(r.car.sec) + (r.car.delay > 120 && !r.future ? " עם הפקקים עכשיו" : ""));
@@ -5744,7 +5750,8 @@ if(window.ROBI_KIND === "ozer"){
           h += '<div style="background:#fff;border-radius:14px;padding:12px;margin-bottom:8px;' + (i === 0 ? "border:2px solid #8e44ad" : "") + '">' +
             '<div style="display:flex;align-items:center;gap:10px"><div style="min-width:52px;text-align:center;background:' + (x.train ? "#2c3e50" : "#d35400") + ';color:#fff;border-radius:8px;padding:6px;font-size:19px;font-weight:bold">' + (x.train ? "🚆" : esc(x.line)) + '</div>' +
             '<div style="font-size:20px;font-weight:bold">' + hhmm(x.dep) + ' ← ' + hhmm(x.arr) + '</div>' + (i === 0 ? '<div style="color:#8e44ad;font-weight:bold;margin-right:auto">מומלץ</div>' : "") + '</div>' +
-            '<div style="font-size:15px;color:#444;margin-top:6px">🚶 לצאת ב-<b>' + hhmm(x.leave) + '</b> · לעלות ב: <b>' + esc(x.up) + '</b> (' + km(x.upD) + ')<br>🏁 לרדת ב: <b>' + esc(x.down) + '</b> · תגיע בערך ב-<b>' + hhmm(x.reach) + '</b> · בלי החלפות</div></div>';
+            '<div style="font-size:15px;color:#444;margin-top:6px">🚶 לצאת ב-<b>' + hhmm(x.leave) + '</b> · לעלות ב: <b>' + esc(x.up) + '</b> (' + km(x.upD) + ')<br>🏁 לרדת ב: <b>' + esc(x.down) + '</b> · תגיע בערך ב-<b>' + hhmm(x.reach) + '</b> · בלי החלפות</div>' +
+            (x.upLat ? '<button class="nv" data-nm="' + esc(x.up) + '" data-la="' + x.upLat + '" data-lo="' + x.upLon + '" style="width:100%;margin-top:8px;' + BTN("#27ae60") + '">🚶 נווט אותי לתחנה (' + km(x.upD) + ')</button>' : "") + '</div>';
         });
         if(!r.options.length) h += '<div style="background:#fff;border-radius:14px;padding:12px;margin-bottom:8px">🚌 לא מצאתי <b>קו ישיר</b> בשעות האלה' + (r.soCount && r.sdCount ? "" : " (לא מצאתי תחנות ליד " + (r.soCount ? "היעד" : "נקודת היציאה") + ")") + '. כנראה צריך החלפה – לחץ למטה על "מסלול עם החלפות".</div>';
         if(r.car && r.car.sec) h += card("🚗", mins(r.car.sec), km(r.car.len) + (r.car.delay > 90 && !r.future ? ' · <b style="color:#c0392b">פקקים עכשיו: +' + mins(r.car.delay) + "</b>" : ""));
@@ -5752,6 +5759,7 @@ if(window.ROBI_KIND === "ozer"){
           '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="gm" style="flex:1;' + BTN("#e7f0ff", "#123") + '">🔀 מסלול עם החלפות</button><button class="wz" style="flex:1;' + BTN("#33ccff", "#023") + '">🚗 וויז</button><button class="sp" style="flex:1;' + BTN("#e7f0ff", "#123") + '">🔊 הקרא</button></div>';
         res.innerHTML = h;
         const go = u => { try{ location.href = u; }catch(e){} };
+        res.querySelectorAll(".nv").forEach(bt => bt.onclick = () => walkNav({lat: +bt.dataset.la, lon: +bt.dataset.lo}, bt.dataset.nm));
         res.querySelector(".gm").onclick = () => go("https://www.google.com/maps/dir/?api=1&origin=" + r.from.lat + "," + r.from.lon + "&destination=" + r.to.lat + "," + r.to.lon + "&travelmode=transit");
         res.querySelector(".wz").onclick = () => go("https://waze.com/ul?ll=" + r.to.lat + "," + r.to.lon + "&navigate=yes");
         res.querySelector(".sp").onclick = () => { try{ speechSynthesis.cancel(); speak(planSpoken(r)); }catch(e){} };
@@ -5759,6 +5767,92 @@ if(window.ROBI_KIND === "ozer"){
     };
     if(prefill) b.querySelector(".go").click();
   }
+
+  // =====================================================================
+  // 🧭 ניווט ברגל בתוך אליעזר – מצפן עם צפון/דרום/מזרח/מערב, חץ לאן ללכת, והוראות בקול
+  // =====================================================================
+  const DIRS = ["צפונה", "צפון-מזרח", "מזרחה", "דרום-מזרח", "דרומה", "דרום-מערב", "מערבה", "צפון-מערב"];
+  const dirWord = b => DIRS[Math.round(((b % 360) + 360) % 360 / 45) % 8];
+  const bearing = (a, b) => { const t = Math.PI / 180, y = Math.sin((b.lon - a.lon) * t) * Math.cos(b.lat * t),
+    x = Math.cos(a.lat * t) * Math.sin(b.lat * t) - Math.sin(a.lat * t) * Math.cos(b.lat * t) * Math.cos((b.lon - a.lon) * t); return (Math.atan2(y, x) / t + 360) % 360; };
+  const TURN = {"left": "פנה שמאלה", "right": "פנה ימינה", "slight left": "פנה קצת שמאלה", "slight right": "פנה קצת ימינה", "sharp left": "פנה חזק שמאלה", "sharp right": "פנה חזק ימינה", "straight": "המשך ישר", "uturn": "הסתובב אחורה"};
+  async function walkRoute(a, b){
+    const u = "https://routing.openstreetmap.de/routed-foot/route/v1/driving/" + a.lon + "," + a.lat + ";" + b.lon + "," + b.lat + "?overview=full&geometries=geojson&steps=true";
+    const r = await fetch(u); if(!r.ok) throw new Error("שירות המסלולים לא ענה (" + r.status + ")");
+    const j = await r.json(); const R = j.routes && j.routes[0]; if(!R) throw new Error("לא מצאתי מסלול הליכה");
+    const steps = [];
+    R.legs[0].steps.forEach(s => {
+      const loc = {lat: s.maneuver.location[1], lon: s.maneuver.location[0]};
+      const street = s.name ? " ב" + (/^(רחוב|שדרות|דרך|כביש|סמטת|כיכר)/.test(s.name) ? "" : "רחוב ") + s.name : "";
+      let say;
+      if(s.maneuver.type === "depart") say = "צא לכיוון " + dirWord(s.maneuver.bearing_after) + street;
+      else if(s.maneuver.type === "arrive") say = "הגעת לתחנה";
+      else say = (TURN[s.maneuver.modifier] || "המשך") + street + " – לכיוון " + dirWord(s.maneuver.bearing_after);
+      steps.push({loc, say, dist: s.distance, dir: s.maneuver.bearing_after});
+    });
+    return {steps, line: R.geometry.coordinates.map(c => ({lat: c[1], lon: c[0]})), dist: R.distance, sec: R.duration};
+  }
+  function walkNav(dest, name){
+    const o = document.createElement("div"); o.className = "ozPg172";
+    o.style.cssText = "position:fixed;inset:0;z-index:100900;background:#0f1b2b;color:#fff;display:flex;flex-direction:column;direction:rtl;font-family:Arial,sans-serif";
+    o.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#16a085"><button class="x" style="font-size:22px;background:none;border:0;color:#fff">✕</button><b style="font-size:19px;flex:1">🚶 ניווט אל: ' + esc(name || "התחנה") + '</b></div>' +
+      '<div class="say" style="padding:14px;font-size:24px;font-weight:bold;text-align:center;min-height:64px">⏳ מחפש את המיקום שלך...</div>' +
+      '<div style="position:relative;width:300px;height:300px;margin:0 auto">' +
+        '<svg class="rose" viewBox="-150 -150 300 300" width="300" height="300" style="position:absolute;inset:0;transition:transform .25s">' +
+          '<circle r="140" fill="#18324a" stroke="#5d7d9a" stroke-width="3"/>' +
+          [0,45,90,135,180,225,270,315].map(a => '<line x1="0" y1="-140" x2="0" y2="' + (a % 90 ? -126 : -118) + '" stroke="#9fb3c8" stroke-width="3" transform="rotate(' + a + ')"/>').join("") +
+          '<g font-size="25" font-weight="bold" text-anchor="middle"><text y="-90" fill="#ff6b6b">צפון</text><text x="96" y="9" fill="#fff">מזרח</text><text y="108" fill="#fff">דרום</text><text x="-96" y="9" fill="#fff">מערב</text></g>' +
+          '<polygon points="0,-140 -10,-112 10,-112" fill="#ff6b6b"/></svg>' +
+        '<svg class="arr" viewBox="-150 -150 300 300" width="300" height="300" style="position:absolute;inset:0;transition:transform .25s"><polygon points="0,-78 34,30 0,10 -34,30" fill="#2ecc71" stroke="#fff" stroke-width="4"/></svg>' +
+        '<div style="position:absolute;left:0;right:0;top:-6px;text-align:center;font-size:22px">▼</div></div>' +
+      '<div class="dist" style="text-align:center;font-size:40px;font-weight:bold;margin-top:6px">—</div>' +
+      '<div class="next" style="text-align:center;font-size:17px;color:#9fb3c8;padding:4px 14px"></div>' +
+      '<div class="tot" style="text-align:center;font-size:16px;color:#9fb3c8"></div>' +
+      '<div class="hint" style="text-align:center;font-size:13px;color:#6f8aa3;padding:8px 14px">החזק את הטלפון שטוח לפניך. החץ הירוק = לאן ללכת. ה"צפון" האדום על המצפן מראה איפה צפון באמת.</div>';
+    document.body.appendChild(o);
+    const $ = s => o.querySelector(s); let heading = null, me = null, route = null, idx = 1, lastSaid = "", watch = null, busy = false, done = false;
+    const talk = t => { if(t && t !== lastSaid){ lastSaid = t; try{ speechSynthesis.cancel(); speak(t); }catch(e){} } };
+    const close = () => { done = true; try{ navigator.geolocation.clearWatch(watch); }catch(e){} window.removeEventListener("deviceorientationabsolute", onOri); window.removeEventListener("deviceorientation", onOri); try{ speechSynthesis.cancel(); }catch(e){} o.remove(); };
+    $(".x").onclick = close;
+    // the phone's direction (compass)
+    function onOri(e){ let h = null;
+      if(e.webkitCompassHeading != null) h = e.webkitCompassHeading; else if(e.absolute !== false && e.alpha != null) h = 360 - e.alpha;
+      if(h != null){ heading = (h + 360) % 360; draw(); } }
+    window.addEventListener("deviceorientationabsolute", onOri); window.addEventListener("deviceorientation", onOri);
+    const nearestOnLine = p => { let best = 1e12; route.line.forEach(q => { const d = dist(p, q); if(d < best) best = d; }); return best; };
+    async function plan(){
+      if(busy || !me) return; busy = true;
+      try{ route = await walkRoute(me, dest); idx = 1; $(".tot").textContent = "סה\"כ " + km(route.dist) + " · בערך " + mins(route.sec) + " הליכה"; talk(route.steps[0].say); }
+      catch(e){ $(".say").textContent = "❌ " + e.message; }
+      busy = false; draw();
+    }
+    function draw(){
+      if(done) return;
+      const H = heading == null ? 0 : heading;
+      $(".rose").style.transform = "rotate(" + (-H) + "deg)";          // the rose turns so "צפון" points to real north
+      if(!me || !route){ return; }
+      // where to walk now: toward the next turn point
+      while(idx < route.steps.length - 1 && dist(me, route.steps[idx].loc) < 12){ idx++; }
+      const tgt = route.steps[idx].loc, dT = dist(me, tgt), dEnd = dist(me, dest), b = bearing(me, tgt);
+      $(".arr").style.transform = "rotate(" + (b - H) + "deg)";
+      $(".dist").textContent = km(dT);
+      const cur = route.steps[idx - 1], nxt = route.steps[idx];
+      if(dEnd < 15){ $(".say").textContent = "🎉 הגעת לתחנה!"; $(".dist").textContent = ""; $(".next").textContent = ""; talk("הגעת לתחנה"); return; }
+      const nowSay = "לך " + dirWord(b) + " " + km(dT) + (cur && /ב(רחוב )?/.test(cur.say) && cur.say.includes(" ב") ? cur.say.slice(cur.say.indexOf(" ב")).split(" – ")[0] : "");
+      $(".say").textContent = nowSay;
+      $(".next").textContent = nxt ? "ואז: " + nxt.say : "";
+      if(dT < 20 && nxt) talk(nxt.say + " עכשיו");
+      else if(heading != null){ const off = Math.abs(((b - H + 540) % 360) - 180); if(off > 100) talk("אתה הולך בכיוון ההפוך. הסתובב – לך " + dirWord(b)); }
+    }
+    if(!navigator.geolocation){ $(".say").textContent = "❌ אין גישה למיקום"; return; }
+    watch = navigator.geolocation.watchPosition(p => {
+      me = {lat: p.coords.latitude, lon: p.coords.longitude};
+      if(heading == null && p.coords.heading != null && !isNaN(p.coords.heading) && p.coords.speed > 0.5) heading = p.coords.heading;   // no compass – use the walking direction
+      if(!route) plan(); else if(nearestOnLine(me) > 45){ talk("יצאת מהמסלול, מחשב מחדש"); route = null; plan(); }
+      draw();
+    }, e => { $(".say").textContent = "❌ לא הצלחתי לקבל מיקום – בדוק שה-GPS דולק"; }, {enableHighAccuracy: true, maximumAge: 2000, timeout: 20000});
+  }
+  window.walkNav = walkNav;
 
   // =====================================================================
   // 📰 חדשות – like a news anchor
