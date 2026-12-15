@@ -2,6 +2,8 @@ name: build-robot-app
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,9 +24,27 @@ jobs:
         working-directory: android
         env:
           GEMINI_KEYS: ${{ secrets.GEMINI_KEYS }}
-        run: gradle assembleDebug --no-daemon
+        run: |
+          # Eliezer is published publicly for self-update, so it is built WITHOUT keys (keys are added inside the app)
+          if [ -f eliezer.flag ]; then export GEMINI_KEYS=""; fi
+          gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: robot-app
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 1
+      - name: Publish Eliezer self-update (no keys inside)
+        if: hashFiles('android/eliezer.flag') != ''
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          v=$(grep -o 'versionCode [0-9]*' android/app/build.gradle | grep -o '[0-9]*')
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" pub
+          mkdir -p pub/updates
+          cp android/app/build/outputs/apk/debug/app-debug.apk pub/updates/eliezer.apk
+          echo "$v" > pub/updates/eliezer.txt
+          cd pub
+          git config user.name "eliezer-bot"; git config user.email "eliezer-bot@users.noreply.github.com"
+          git add updates
+          git commit -m "Eliezer update $v [skip ci]" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done

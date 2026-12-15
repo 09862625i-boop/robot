@@ -6289,6 +6289,54 @@ if(window.ROBI_KIND === "ozer"){
   };
 })();
 }
+// ================= 🔄 אליעזר מתעדכן לבד =================
+if(window.ROBI_KIND === "ozer"){
+(function(){
+  const BASE = "https://raw.githubusercontent.com/09862625i-boop/robot/main/updates/";
+  const RP = () => window.RobiPhone || {};
+  let newest = 0;
+  function banner(t, click){
+    let b = document.querySelector(".ozUpd");
+    if(!b){ b = document.createElement("div"); b.className = "ozUpd";
+      b.style.cssText = "position:fixed;left:10px;right:10px;bottom:80px;z-index:100900;background:#27ae60;color:#fff;border-radius:16px;padding:14px;font-size:19px;font-weight:bold;text-align:center;direction:rtl;box-shadow:0 4px 14px rgba(0,0,0,.3)";
+      document.body.appendChild(b); }
+    b.textContent = t; b.onclick = click || null;
+  }
+  window.onUpdate = (w, pct) => {
+    if(w === "down") banner("⬇️ מוריד את הגרסה החדשה... " + (pct >= 0 ? pct + "%" : ""));
+    else if(w === "wait") banner("✅ ירד. עכשיו בחלון שנפתח – לחץ \"עדכן\"", () => document.querySelector(".ozUpd").remove());
+    else if(w === "fail") banner("❌ העדכון לא הצליח (" + pct + "). לחץ לנסות שוב", go);
+    else banner("❌ " + String(w).replace(/^err /, "בעיה: ") + " – לחץ לנסות שוב", go);
+  };
+  function go(){
+    if(!RP().selfUpdate){ banner("צריך להתקין פעם אחת את אליעזר 124 מהמחשב – אחר כך העדכונים יגיעו לבד"); return; }
+    const r = RP().selfUpdate(BASE + "eliezer.apk?t=" + Date.now());
+    if(r === "needperm") banner("🔓 בחלון שנפתח – הדלק את המתג \"אפשר מהמקור הזה\", חזור לכאן ולחץ שוב על הכפתור הירוק", go);
+    else banner("⬇️ מתחיל להוריד...");
+  }
+  window.selfUpdate = go;
+  async function check(show){
+    try{
+      const v = parseInt(await (await fetch(BASE + "eliezer.txt?t=" + Date.now(), {cache: "no-store"})).text());
+      const mine = RP().appVersion ? RP().appVersion() : 0;
+      newest = v || 0;
+      if(mine && v > mine) banner("🔄 יש גרסה חדשה לאליעזר – לחץ כאן לעדכון", go);
+      else if(show) toast(mine ? "✅ יש לך את הגרסה הכי חדשה" : "צריך להתקין פעם אחת את אליעזר 124 מהמחשב");
+    }catch(e){ if(show) toast("לא הצלחתי לבדוק עדכון – אין אינטרנט?"); }
+  }
+  window.checkUpdate = check;
+  setTimeout(() => check(false), 7000); setInterval(() => check(false), 30 * 60 * 1000);
+  document.addEventListener("visibilitychange", () => { if(!document.hidden) check(false); });
+  const _menu = window.openChatMenu;
+  if(_menu) window.openChatMenu = function(){
+    _menu.apply(this, arguments);
+    const m = document.getElementById("chatMenu"); if(!m || m.querySelector('[data-up]')) return;
+    const it = document.createElement("div"); it.dataset.up = "1"; it.textContent = "🔄 בדוק עדכון לאליעזר";
+    it.onclick = ev => { ev.stopPropagation(); m.remove(); check(true); };
+    m.appendChild(it);
+  };
+})();
+}
 // ================= 👂 "אליעזר" קולי, 😴 מצב שינה, ❄️ מזגן, 📵 סינון שיחות =================
 if(window.ROBI_KIND === "ozer"){
 (function(){
