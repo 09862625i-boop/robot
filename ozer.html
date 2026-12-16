@@ -3824,6 +3824,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
     document.querySelectorAll(".tPanel").forEach(p => { if(/מקום בטוח|🕊/.test((p.querySelector(".ttl") || {}).textContent || "")) p.remove(); }); } });
 
   // ---------- 🚗 driving mode: one huge button, voice only ----------
+  window.driveMode = driveMode;
   function driveMode(){
     if(typingMode) toggleTyping();
     try{ window.__nextConvTitle = "🚗 נסיעה " + new Date().toLocaleString("he-IL", {timeZone:"Asia/Jerusalem", day:"numeric", month:"numeric", hour:"2-digit", minute:"2-digit"}); if(window.ozNewConv) window.ozNewConv(true); }catch(e){}
@@ -6514,6 +6515,8 @@ if(window.ROBI_KIND === "ozer"){
     box(sw("sleepWake", x.sleepWake, "😴 מצב שינה – \"אליעזר\" שומע אותך") +
       '<div style="font-size:15px;color:#555;margin:6px 0">בשעות השקט, <b>כשהטלפון בבית ובטעינה</b> ואליעזר פתוח – אפשר להגיד "אליעזר, תכבה את המזגן" בלי לגעת. בנסיעה זה עובד תמיד. "אליעזר, תפסיק להקשיב" – מכבה עד הלילה הבא.</div>' +
       (x.home ? '🏠 הבית שמור. ' : '⚠️ עוד לא שמרת איפה הבית. ') + '<button class="hm" style="margin-top:6px;padding:10px;font-size:16px;border:0;border-radius:12px;background:#8e44ad;color:#fff">🏠 אני בבית עכשיו – זה הבית</button>');
+    if(RP().testDrive){ const d = box('<b>🧪 בדיקת מצב נהיגה</b><div style="font-size:15px;color:#555;margin:6px 0">לוחצים, <b>נועלים את הטלפון</b>, ואחרי 10 שניות אליעזר יתנהג כאילו התחלת לנסוע.</div><button class="td" style="width:100%;padding:12px;font-size:17px;border:0;border-radius:12px;background:#e67e22;color:#fff">🧪 נסה מצב נהיגה עכשיו</button>');
+      d.querySelector(".td").onclick = () => { const r = RP().testDrive(); toast(r === "ok" ? "🧪 בעוד 10 שניות – אפשר לנעול את הטלפון" : "לא הצלחתי: " + r); }; }
     let fsOk = true; try{ fsOk = !RP().fullScreenOk || RP().fullScreenOk(); }catch(e){}
     if(!fsOk){ const d = box('<b>🚗 פתיחה מעל מסך הנעילה</b><div style="font-size:15px;color:#555;margin:6px 0">כדי שבנסיעה אליעזר יקפוץ לבד גם כשהטלפון נעול (בלי קוד) – צריך אישור אחד.</div><button class="fs" style="width:100%;padding:12px;font-size:17px;border:0;border-radius:12px;background:#2c3e50;color:#fff">🔓 אשר הקפצה מעל מסך הנעילה</button>');
       d.querySelector(".fs").onclick = () => { try{ RP().openFullScreen(); }catch(e){} }; }
@@ -6527,6 +6530,25 @@ if(window.ROBI_KIND === "ozer"){
       listening = !shouldListen(); tick();
       old && old();
     };
+  };
+
+  // ---------- 🚗 driving: a card "are we driving?" – yes / no (works also during a phone call) ----------
+  const _dm = window.driveMode;
+  if(_dm) window.driveMode = function(){
+    const r = _dm.apply(this, arguments);
+    setTimeout(() => {
+      document.querySelectorAll(".ozDrvAsk").forEach(e => e.remove());
+      const c = document.createElement("div"); c.className = "ozDrvAsk";
+      c.style.cssText = "position:fixed;left:12px;right:12px;top:18%;z-index:2147483000;background:#fff;border-radius:22px;padding:20px;direction:rtl;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.45);font-family:Arial,sans-serif";
+      c.innerHTML = '<div style="font-size:46px">🚗</div><div style="font-size:23px;font-weight:bold;margin:6px 0 4px">שלום עוזיאל, אנחנו במצב נהיגה</div><div style="font-size:16px;color:#666;margin-bottom:14px">להישאר במצב נהיגה?</div>' +
+        '<div style="display:flex;gap:10px"><button class="y" style="flex:1;min-height:70px;font-size:22px;border:0;border-radius:16px;background:#27ae60;color:#fff">✅ כן</button><button class="n" style="flex:1;min-height:70px;font-size:22px;border:0;border-radius:16px;background:#c0392b;color:#fff">❌ לא, אני לא נוהג</button></div>';
+      document.body.appendChild(c);
+      const t = setTimeout(() => c.remove(), 120000);
+      c.querySelector(".y").onclick = () => { clearTimeout(t); c.remove(); };
+      c.querySelector(".n").onclick = () => { clearTimeout(t); c.remove(); document.querySelectorAll(".tPanel").forEach(p => { const tt = p.querySelector(".ttl"); if(tt && /מצב נהיגה/.test(tt.textContent)){ const bk = p.querySelector(".bk"); bk ? bk.click() : p.remove(); } });
+        try{ RP().driveEnded && RP().driveEnded(); }catch(e){} window.driveOn = false; try{ if(typeof talking !== "undefined" && talking) toggleTalk(); }catch(e){} toast("בסדר – לא במצב נהיגה"); };
+    }, 600);
+    return r;
   };
 
   // ---------- menu + voice tool ----------
