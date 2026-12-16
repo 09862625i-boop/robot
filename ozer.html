@@ -6485,6 +6485,10 @@ if(window.ROBI_KIND === "ozer"){
 
   // ---------- 📵 evening email with today's blocked calls ----------
   function mailCalls(){
+    if(RP().callGuardMail){   // the app sends the evening summary itself at 20:00 – just give it the mail address
+      try{ const u = localStorage.getItem("mailUrl") || ""; if(u && window.__cgMail !== u){ RP().callGuardMail(u, localStorage.getItem("mailToken") || (window.ROBI_NAME ? "tomi-ac168c0df034" : "")); window.__cgMail = u; } }catch(e){}
+      return;
+    }
     const x = X(), d = new Date();
     if(!x.callOn || d.getHours() < 20 || x.callMail === d.toDateString() || !RP().callGuardLog) return;
     let a = []; try{ a = JSON.parse(RP().callGuardLog()); }catch(e){}
