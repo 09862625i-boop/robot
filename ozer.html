@@ -3858,7 +3858,7 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
         ds.textContent = sp ? "מדבר..." : (talking && liveReady ? "מקשיב..." : "מתחבר..."); }, 300);
       say0("נכנסנו למצב נהיגה. מעכשיו תשובות קצרות מאוד, משפט אחד. אם לא הבנת – בקש לחזור. אמור עכשיו רק: 'מצב נהיגה פועל'.");
     });
-    function endDrive(){ if(!window.driveOn) return; window.driveOn = false; try{ wl && wl.release(); }catch(e){}
+    function endDrive(){ if(!window.driveOn) return; window.driveOn = false; try{ RobiPhone.driveEnded && RobiPhone.driveEnded(); }catch(e){} try{ wl && wl.release(); }catch(e){}
       try{ mt && mt.applyConstraints({autoGainControl:false, noiseSuppression:true, echoCancellation:false}); }catch(e){}
     }
   }
@@ -6414,6 +6414,7 @@ if(window.ROBI_KIND === "ozer"){
 
   // ---------- 👂 commands after "אליעזר" (work also without Gemini) ----------
   let waitCmd = 0, pendCall = null;
+  window.onWakeSay = t => say(t);
   window.onWake = function(t){
     t = String(t || "").replace(/^[,\s]+/, "");
     if(!t){ waitCmd = Date.now(); say("כן?"); return; }
@@ -6440,19 +6441,19 @@ if(window.ROBI_KIND === "ozer"){
     }
     m = t.match(/(?:ווייז|וויז|תנווט|נווט|קח אותי|תיקח אותי)\s*(?:ל|אל|עד)?\s*(.*)/);
     if(m){ const pl = m[1].trim(); if(!pl){ say("לאן לנווט? תגיד: אליעזר נווט לכתובת"); return; } try{ RP().navigate(pl); }catch(e){} say("מנווט ל" + pl); return; }
-    let mm = t.match(/(?:תפעיל|תשמיע|תנגן|הפעל|שים)\s+(?:לי\s+)?(?:את\s+)?(?:שיר|שירים|מוזיקה|מוסיקה)\s*(?:של\s+)?(.*)/);
-    if(mm || /^(שיר|מוזיקה|מוסיקה)/.test(t)){
-      const what = (mm && mm[1].trim()) || "שירים יהודיים";
-      let r = ""; try{ r = RP().searchInApp("youtube", what); }catch(e){}
-      say(r === "no-app" ? "לא מצאתי את יוטיוב בטלפון" : r === "searching" ? "מפעיל " + what : "פתחתי את יוטיוב. כדי שאפעיל לבד, צריך להדליק את ידיים בהגדרות");
-      return;
+    if(/(שיר|מוזיקה|מוסיקה|נגן|תנגן)/.test(t)){
+      if(!RP().music){ say("צריך לעדכן את אליעזר כדי שינגן"); return; }
+      if(/(עצור|תעצור|תפסיק|הפסק|כבה|תכבה)/.test(t)){ RP().music("pause"); return; }
+      if(/(הבא|הבאה|תעביר|דלג)/.test(t)){ RP().music("next"); return; }
+      if(/(הקודם|הקודמת|אחורה)/.test(t)){ RP().music("prev"); return; }
+      RP().music("play"); say("מפעיל את הנגן"); return;
     }
     if(/(מה השעה|השעה)/.test(t)){ const d = new Date(); say("השעה " + d.getHours() + " ו" + d.getMinutes() + " דקות"); return; }
     if(/(אוטובוס|רכבת|קו\s*\d|תחנה)/.test(t)){ try{ window.dispatchPage(t); }catch(e){} say("פותח את המוקדנית"); return; }
     if(/(שקט|תשתוק|די)/.test(t)){ try{ speechSynthesis.cancel(); }catch(e){} return; }
     if(/(תפסיק להקשיב|כבה הקשבה|לך לישון)/.test(t)){ const y = X(); y.noWakeTonight = new Date().toDateString(); setX(y); try{ RP().wakeListen(false); }catch(e){} say("בסדר, אני מפסיק להקשיב הלילה"); return; }
     try{ if(typeof isLive === "function" && isLive() && liveReady){ liveSendText(t); return; } }catch(e){}
-    say("לא הבנתי. אפשר לבקש: מזגן, שיר, להתקשר, לנווט, אוטובוס, או מה השעה");
+    say("לא הבנתי. אפשר לבקש: מזגן, שיר, שיר הבא, עצור שיר, להתקשר, לנווט, אוטובוס, או מה השעה");
   }
 
   // ---------- 😴 when to listen: driving, or sleep mode (home + quiet hours + charging) ----------
@@ -6513,6 +6514,9 @@ if(window.ROBI_KIND === "ozer"){
     box(sw("sleepWake", x.sleepWake, "😴 מצב שינה – \"אליעזר\" שומע אותך") +
       '<div style="font-size:15px;color:#555;margin:6px 0">בשעות השקט, <b>כשהטלפון בבית ובטעינה</b> ואליעזר פתוח – אפשר להגיד "אליעזר, תכבה את המזגן" בלי לגעת. בנסיעה זה עובד תמיד. "אליעזר, תפסיק להקשיב" – מכבה עד הלילה הבא.</div>' +
       (x.home ? '🏠 הבית שמור. ' : '⚠️ עוד לא שמרת איפה הבית. ') + '<button class="hm" style="margin-top:6px;padding:10px;font-size:16px;border:0;border-radius:12px;background:#8e44ad;color:#fff">🏠 אני בבית עכשיו – זה הבית</button>');
+    let fsOk = true; try{ fsOk = !RP().fullScreenOk || RP().fullScreenOk(); }catch(e){}
+    if(!fsOk){ const d = box('<b>🚗 פתיחה מעל מסך הנעילה</b><div style="font-size:15px;color:#555;margin:6px 0">כדי שבנסיעה אליעזר יקפוץ לבד גם כשהטלפון נעול (בלי קוד) – צריך אישור אחד.</div><button class="fs" style="width:100%;padding:12px;font-size:17px;border:0;border-radius:12px;background:#2c3e50;color:#fff">🔓 אשר הקפצה מעל מסך הנעילה</button>');
+      d.querySelector(".fs").onclick = () => { try{ RP().openFullScreen(); }catch(e){} }; }
     const cr = o.querySelector(".cr"); if(cr) cr.onclick = () => { try{ RP().callGuardAskRole(); }catch(e){} setTimeout(() => window.profilePanel(), 6000); };
     o.querySelectorAll("[data-ok]").forEach(b => b.onclick = () => { try{ RP().callGuardOk(b.dataset.ok); }catch(e){} b.textContent = "✔"; toast("✅ המספר יצלצל מעכשיו"); });
     o.querySelector(".hm").onclick = () => navigator.geolocation.getCurrentPosition(p => { const y = X(); y.home = {lat: p.coords.latitude, lon: p.coords.longitude}; setX(y); toast("🏠 שמרתי – זה הבית"); window.profilePanel(); }, () => toast("לא הצלחתי לקבל מיקום – בדוק שה-GPS דולק"), {enableHighAccuracy: true, timeout: 15000});
