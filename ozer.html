@@ -6449,6 +6449,8 @@ if(window.ROBI_KIND === "ozer"){
       if(/(הקודם|הקודמת|אחורה)/.test(t)){ RP().music("prev"); return; }
       RP().music("play"); say("מפעיל את הנגן"); return;
     }
+    if(/(איפה (ה)?רכב|איפה (ה)?אוטו|איפה חניתי|איפה החניתי|קח אותי לרכב|תחזיר אותי לרכב)/.test(t)){ window.findCar(); return; }
+    if(/(תמצא לי חניה|מצא לי חניה|חניה באזור)/.test(t)){ const u = "https://waze.com/ul?q=" + encodeURIComponent("חניה") + "&navigate=no"; try{ RP().openUrl(u); }catch(e){} say("פותח את וויז עם חניות באזור"); return; }
     if(/(מה השעה|השעה)/.test(t)){ const d = new Date(); say("השעה " + d.getHours() + " ו" + d.getMinutes() + " דקות"); return; }
     if(/(אוטובוס|רכבת|קו\s*\d|תחנה)/.test(t)){ try{ window.dispatchPage(t); }catch(e){} say("פותח את המוקדנית"); return; }
     if(/(שקט|תשתוק|די)/.test(t)){ try{ speechSynthesis.cancel(); }catch(e){} return; }
@@ -6515,7 +6517,7 @@ if(window.ROBI_KIND === "ozer"){
     box(sw("sleepWake", x.sleepWake, "😴 מצב שינה – \"אליעזר\" שומע אותך") +
       '<div style="font-size:15px;color:#555;margin:6px 0">בשעות השקט, <b>כשהטלפון בבית ובטעינה</b> ואליעזר פתוח – אפשר להגיד "אליעזר, תכבה את המזגן" בלי לגעת. בנסיעה זה עובד תמיד. "אליעזר, תפסיק להקשיב" – מכבה עד הלילה הבא.</div>' +
       (x.home ? '🏠 הבית שמור. ' : '⚠️ עוד לא שמרת איפה הבית. ') + '<button class="hm" style="margin-top:6px;padding:10px;font-size:16px;border:0;border-radius:12px;background:#8e44ad;color:#fff">🏠 אני בבית עכשיו – זה הבית</button>');
-    if(RP().testDrive){ const d = box('<b>🧪 בדיקת מצב נהיגה</b><div style="font-size:15px;color:#555;margin:6px 0">לוחצים, <b>נועלים את הטלפון</b>, ואחרי 10 שניות אליעזר יתנהג כאילו התחלת לנסוע.</div><button class="td" style="width:100%;padding:12px;font-size:17px;border:0;border-radius:12px;background:#e67e22;color:#fff">🧪 נסה מצב נהיגה עכשיו</button>');
+    if(RP().testDrive){ const d = box('<b>🧪 בדיקת מצב נהיגה</b><div style="font-size:15px;color:#555;margin:6px 0">לוחצים, <b>נועלים את הטלפון</b>, ואחרי 10 שניות אליעזר יתנהג כאילו התחלת לנסוע. כחצי דקה אחר כך – כאילו עצרת: "יצאתי ממצב נהיגה. חנית?"</div><button class="td" style="width:100%;padding:12px;font-size:17px;border:0;border-radius:12px;background:#e67e22;color:#fff">🧪 נסה מצב נהיגה עכשיו</button>');
       d.querySelector(".td").onclick = () => { const r = RP().testDrive(); toast(r === "ok" ? "🧪 בעוד 10 שניות – אפשר לנעול את הטלפון" : "לא הצלחתי: " + r); }; }
     let fsOk = true; try{ fsOk = !RP().fullScreenOk || RP().fullScreenOk(); }catch(e){}
     if(!fsOk){ const d = box('<b>🚗 פתיחה מעל מסך הנעילה</b><div style="font-size:15px;color:#555;margin:6px 0">כדי שבנסיעה אליעזר יקפוץ לבד גם כשהטלפון נעול (בלי קוד) – צריך אישור אחד.</div><button class="fs" style="width:100%;padding:12px;font-size:17px;border:0;border-radius:12px;background:#2c3e50;color:#fff">🔓 אשר הקפצה מעל מסך הנעילה</button>');
@@ -6551,11 +6553,32 @@ if(window.ROBI_KIND === "ozer"){
     return r;
   };
 
+  // ---------- 🅿️ end of driving: "did you park?" ----------
+  function carLL(){ try{ const [c, at] = String(RP().carSpot()).split("|"); if(!c) return null; const [la, lo] = c.split(",").map(Number); return {lat: la, lon: lo, at: +at}; }catch(e){ return null; } }
+  window.parkAsk = function(){
+    document.querySelectorAll(".ozPark").forEach(e => e.remove());
+    const c = document.createElement("div"); c.className = "ozPark";
+    c.style.cssText = "position:fixed;left:12px;right:12px;top:18%;z-index:2147483000;background:#fff;border-radius:22px;padding:20px;direction:rtl;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.45);font-family:Arial,sans-serif";
+    c.innerHTML = '<div style="font-size:46px">🅿️</div><div style="font-size:22px;font-weight:bold;margin:6px 0 14px">שלום עוזיאל, יצאתי ממצב נהיגה. חנית?</div>' +
+      '<div style="display:flex;gap:10px"><button class="y" style="flex:1;min-height:70px;font-size:20px;border:0;border-radius:16px;background:#27ae60;color:#fff">✅ כן, חניתי</button><button class="n" style="flex:1;min-height:70px;font-size:20px;border:0;border-radius:16px;background:#2980b9;color:#fff">🅿️ לא – מצא לי חניה</button></div>';
+    document.body.appendChild(c);
+    c.querySelector(".y").onclick = () => { c.remove(); let ask = ""; try{ ask = String(RP().carSpot()).split("|")[2]; }catch(e){}
+      const save = ll => { try{ RP().carSave(ll); }catch(e){} say("שמרתי איפה הרכב. כשתרצה לחזור, תגיד: אליעזר, איפה הרכב"); };
+      navigator.geolocation.getCurrentPosition(p => save(p.coords.latitude + "," + p.coords.longitude), () => { if(ask) save(ask); }, {enableHighAccuracy: true, timeout: 12000}); };
+    c.querySelector(".n").onclick = () => { c.remove(); const u = "https://waze.com/ul?q=" + encodeURIComponent("חניה") + "&navigate=no"; try{ RP().openUrl(u); }catch(e){ location.href = u; } say("פותח את וויז עם חניות באזור. בחר אחת ולחץ סע"); };
+  };
+  window.findCar = function(){
+    const c = carLL(); if(!c){ say("עוד לא שמרתי איפה חנית"); return; }
+    say("מנווט אותך ברגל לרכב"); try{ window.walkNav({lat: c.lat, lon: c.lon}, "🚗 הרכב שלי"); }catch(e){}
+  };
+
   // ---------- menu + voice tool ----------
   const _menu = window.openChatMenu;
   if(_menu) window.openChatMenu = function(){
     _menu.apply(this, arguments);
     const m = document.getElementById("chatMenu"); if(!m || m.querySelector('[data-ac]')) return;
+    const ic = document.createElement("div"); ic.dataset.car = "1"; ic.textContent = "🚗 איפה הרכב? (ניווט ברגל)";
+    ic.onclick = ev => { ev.stopPropagation(); m.remove(); window.findCar(); }; m.appendChild(ic);
     const it = document.createElement("div"); it.dataset.ac = "1"; it.textContent = "❄️ מזגן";
     it.onclick = ev => { ev.stopPropagation(); m.remove(); acPanel(); };
     m.appendChild(it);
