@@ -294,7 +294,7 @@ function loadSettings(){
   engine.value = localStorage.getItem("engine") || "live";
   idle.value = localStorage.getItem("idle") || "5";
 }
-function saveSettings(){
+function saveSettings(){ try{ localStorage.removeItem("keysDeadAt"); }catch(e){}
   const ks = [...document.querySelectorAll(".keyIn")].map(x=>x.value.trim()).filter(Boolean);
   localStorage.setItem("autoDel", autoDel.value); autoPurge();
   localStorage.setItem("age", age.value);
@@ -1153,7 +1153,10 @@ function liveConnect(greeting){
       liveModelIdx++;
       if(liveModelIdx < LIVE_MODELS.length){ setTimeout(()=>liveConnect(liveGreeting), 500); return; }
       liveFailed = true; liveModelIdx = 0;
-      addLog("bot", "מצב Live לא עובד עם המפתח הזה, עברתי למצב רגיל.  [פרטים לClaude: " + ev.code + " – " + (ev.reason||"") + "]");
+      const dead = /disabled|deleted|service account/i.test(ev.reason || "");
+      if(dead){ const was = localStorage.getItem("keysDeadAt"); localStorage.setItem("keysDeadAt", String(Date.now()));
+        if(!was) addLog("bot", "ℹ️ השיחה הקולית החכמה (ג'ימיני) לא זמינה כרגע – המפתחות חסומים אצל גוגל. כל השאר עובד רגיל. ההודעה הזו לא תופיע שוב עד שיהיה מפתח חדש."); }
+      else addLog("bot", "מצב Live לא עובד עם המפתח הזה, עברתי למצב רגיל.  [פרטים לClaude: " + ev.code + " – " + (ev.reason||"") + "]");
       status("🎧 מקשיב... (מצב רגיל)");
       return;
     }
@@ -2258,7 +2261,7 @@ function toggleTalk(greeting){
   if(talking){
     if(audioCtx) audioCtx.resume(); else ensureMic(); calib = []; lastActivity = Date.now();
     if(!playCtx) playCtx = new AudioContext(); playCtx.resume();   // unlock the speaker (phones need a button press)
-    liveFailed = false; liveRetries = 0;
+    liveFailed = !!localStorage.getItem("keysDeadAt") && Date.now() - +localStorage.getItem("keysDeadAt") < 6 * 3600 * 1000; liveRetries = 0;
     faceMode(true);      // show the robot face
     if(isLive()) liveConnect(typeof greeting === "string" ? greeting : undefined); else status("🎧 מקשיב... (דבר רגיל, ובסוף עצור לשנייה)");
   }
