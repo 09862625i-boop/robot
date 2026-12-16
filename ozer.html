@@ -6635,6 +6635,19 @@ if(window.ROBI_KIND === "ozer"){
   }
   window.callsPanel = callsPanel;
 
+  // ---------- start screen: "🔕 פרופיל חכם" + "📵 שיחות שנחסמו" ----------
+  const addCards = () => { const c = document.getElementById("ozStart"); if(!c || c.querySelector(".pCard")) return;
+    const row = document.createElement("div"); row.className = "pCard"; row.style.cssText = "display:flex;gap:10px;width:100%;max-width:420px";
+    const mk = (t, sub, bg, fn) => { const b = document.createElement("button");
+      b.style.cssText = "flex:1;border:0;border-radius:22px;padding:18px 10px;background:" + bg + ";color:#fff;font-size:21px;font-weight:bold";
+      b.innerHTML = t + '<div style="font-size:14px;font-weight:normal;opacity:.9;margin-top:5px">' + sub + '</div>';
+      b.onclick = () => { c.remove(); fn(); }; row.appendChild(b); };
+    mk("🔕 פרופיל חכם", "שקט · בית כנסת · נסיעה", "#2c3e50", () => window.profilePanel());
+    mk("📵 שיחות", "שנחסמו היום", "#8e44ad", () => callsPanel());
+    c.appendChild(row); };
+  new MutationObserver(addCards).observe(document.documentElement, {childList: true, subtree: true});
+  addCards();
+
   // ---------- menu + voice tool ----------
   const _menu = window.openChatMenu;
   if(_menu) window.openChatMenu = function(){
