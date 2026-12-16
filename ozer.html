@@ -6513,7 +6513,7 @@ if(window.ROBI_KIND === "ozer"){
       sw("dayPrivate", x.dayPrivate !== false, '<span style="font-size:16px">☎️ בין 08:00 ל-16:00 – מספר חסוי מצלצל</span>') +
       (has && !role ? '<button class="cr" style="width:100%;margin-top:8px;padding:12px;font-size:17px;border:0;border-radius:12px;background:#2c3e50;color:#fff">🔓 תן לאליעזר לסנן שיחות</button><div style="font-size:14px;color:#888;margin-top:4px">בחלון שייפתח – לבחור "אליעזר" (אפליקציה לזיהוי וסינון שיחות).</div>' : "") +
       (has && role ? '<div style="margin-top:6px;color:#27ae60">✅ יש אישור לסינון שיחות</div>' : "") +
-      (log.length ? '<div style="margin-top:8px;font-size:15px"><b>נותקו לאחרונה:</b>' + log.map(c => '<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><span style="flex:1">' + new Date(c.t).toLocaleString("he-IL", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"}) + " – " + c.n + '</span>' + (c.n !== "חסוי" ? '<button data-ok="' + c.n + '" style="border:0;background:#e8f5e9;border-radius:8px;padding:4px 8px">✅ זה בסדר</button>' : "") + '</div>').join("") + '</div>' : ""));
+      '<button class="cl" style="width:100%;margin-top:8px;padding:10px;font-size:16px;border:0;border-radius:12px;background:#ecf0f1">📋 לרשימה המלאה של השיחות שנחסמו</button>' + (log.length ? '<div style="margin-top:8px;font-size:15px"><b>נותקו לאחרונה:</b>' + log.map(c => '<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><span style="flex:1">' + new Date(c.t).toLocaleString("he-IL", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"}) + " – " + c.n + '</span>' + (c.n !== "חסוי" ? '<button data-ok="' + c.n + '" style="border:0;background:#e8f5e9;border-radius:8px;padding:4px 8px">✅ זה בסדר</button>' : "") + '</div>').join("") + '</div>' : ""));
     box(sw("sleepWake", x.sleepWake, "😴 מצב שינה – \"אליעזר\" שומע אותך") +
       '<div style="font-size:15px;color:#555;margin:6px 0">בשעות השקט, <b>כשהטלפון בבית ובטעינה</b> ואליעזר פתוח – אפשר להגיד "אליעזר, תכבה את המזגן" בלי לגעת. בנסיעה זה עובד תמיד. "אליעזר, תפסיק להקשיב" – מכבה עד הלילה הבא.</div>' +
       (x.home ? '🏠 הבית שמור. ' : '⚠️ עוד לא שמרת איפה הבית. ') + '<button class="hm" style="margin-top:6px;padding:10px;font-size:16px;border:0;border-radius:12px;background:#8e44ad;color:#fff">🏠 אני בבית עכשיו – זה הבית</button>');
@@ -6525,6 +6525,7 @@ if(window.ROBI_KIND === "ozer"){
     let fsOk = true; try{ fsOk = !RP().fullScreenOk || RP().fullScreenOk(); }catch(e){}
     if(!fsOk){ const d = box('<b>🚗 פתיחה מעל מסך הנעילה</b><div style="font-size:15px;color:#555;margin:6px 0">כדי שבנסיעה אליעזר יקפוץ לבד גם כשהטלפון נעול (בלי קוד) – צריך אישור אחד.</div><button class="fs" style="width:100%;padding:12px;font-size:17px;border:0;border-radius:12px;background:#2c3e50;color:#fff">🔓 אשר הקפצה מעל מסך הנעילה</button>');
       d.querySelector(".fs").onclick = () => { try{ RP().openFullScreen(); }catch(e){} }; }
+    const clb = o.querySelector(".cl"); if(clb) clb.onclick = () => callsPanel();
     const cr = o.querySelector(".cr"); if(cr) cr.onclick = () => { try{ RP().callGuardAskRole(); }catch(e){} setTimeout(() => window.profilePanel(), 6000); };
     o.querySelectorAll("[data-ok]").forEach(b => b.onclick = () => { try{ RP().callGuardOk(b.dataset.ok); }catch(e){} b.textContent = "✔"; toast("✅ המספר יצלצל מעכשיו"); });
     o.querySelector(".hm").onclick = () => navigator.geolocation.getCurrentPosition(p => { const y = X(); y.home = {lat: p.coords.latitude, lon: p.coords.longitude}; setX(y); toast("🏠 שמרתי – זה הבית"); window.profilePanel(); }, () => toast("לא הצלחתי לקבל מיקום – בדוק שה-GPS דולק"), {enableHighAccuracy: true, timeout: 15000});
@@ -6599,11 +6600,44 @@ if(window.ROBI_KIND === "ozer"){
     say("מנווט אותך ברגל לרכב"); try{ window.walkNav({lat: c.lat, lon: c.lon}, "🚗 הרכב שלי"); }catch(e){}
   };
 
+  // ---------- 📵 blocked calls list ----------
+  function callsPanel(){
+    document.querySelectorAll(".ozCalls").forEach(e => e.remove());
+    let a = []; try{ a = JSON.parse(RP().callGuardLog()); }catch(e){}
+    const by = {}; a.forEach(c => { (by[c.n] = by[c.n] || []).push(c.t); });
+    const rows = Object.keys(by).map(n => ({n, ts: by[n].sort((x, y) => y - x)})).sort((x, y) => y.ts[0] - x.ts[0]);
+    const tm = t => new Date(t).toLocaleString("he-IL", {weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"});
+    const intl = n => n.startsWith("0") ? "972" + n.slice(1) : n.replace(/^\+/, "");
+    const o = document.createElement("div"); o.className = "ozCalls";
+    o.style.cssText = "position:fixed;inset:0;z-index:100800;background:#f3f4f8;display:flex;flex-direction:column;direction:rtl;font-family:Arial,sans-serif";
+    o.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#2c3e50;color:#fff"><button class="x" style="font-size:22px;background:none;border:0;color:#fff">✕</button><b style="font-size:20px;flex:1">📵 שיחות שנחסמו</b></div>' +
+      '<div style="flex:1;overflow:auto;padding:12px">' + (rows.length ? rows.map(r => '<div style="background:#fff;border-radius:14px;padding:12px;margin-bottom:10px">' +
+        '<div style="font-size:21px;font-weight:bold;direction:ltr;text-align:right">' + (r.n === "חסוי" ? "מספר חסוי" : r.n) + '</div>' +
+        '<div style="font-size:16px;color:#c0392b;margin:4px 0">' + (r.ts.length > 1 ? "התקשר " + r.ts.length + " פעמים" : "התקשר פעם אחת") + '</div>' +
+        '<div style="font-size:14px;color:#555">' + r.ts.slice(0, 6).map(tm).join("<br>") + (r.ts.length > 6 ? "<br>..." : "") + '</div>' +
+        (r.n !== "חסוי" ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' +
+          '<button data-wa="' + intl(r.n) + '" style="flex:1;padding:10px;font-size:15px;border:0;border-radius:10px;background:#25d366;color:#fff">🔍 של מי? (וואטסאפ)</button>' +
+          '<button data-g="' + r.n + '" style="flex:1;padding:10px;font-size:15px;border:0;border-radius:10px;background:#3498db;color:#fff">🔎 חפש את המספר</button>' +
+          '<button data-ok="' + r.n + '" style="flex:1;padding:10px;font-size:15px;border:0;border-radius:10px;background:#e8f5e9">✅ זה בסדר – שיצלצל</button>' +
+          '<button data-call="' + r.n + '" style="flex:1;padding:10px;font-size:15px;border:0;border-radius:10px;background:#eee">📞 התקשר</button></div>' : "") +
+        '</div>').join("") : '<div style="text-align:center;font-size:18px;color:#777;margin-top:40px">עוד לא נחסמה אף שיחה 👍</div>') +
+      '<div style="font-size:13px;color:#888;margin-top:8px">🔍 "של מי" פותח את המספר בוואטסאפ – אם יש לו וואטסאפ, רואים שם את השם והתמונה שלו.</div></div>';
+    document.body.appendChild(o);
+    o.querySelector(".x").onclick = () => o.remove();
+    o.querySelectorAll("[data-wa]").forEach(b => b.onclick = () => { try{ RP().openUrl("https://wa.me/" + b.dataset.wa); }catch(e){} });
+    o.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { try{ RP().openUrl("https://www.google.com/search?q=" + encodeURIComponent('"' + b.dataset.g + '"')); }catch(e){} });
+    o.querySelectorAll("[data-ok]").forEach(b => b.onclick = () => { try{ RP().callGuardOk(b.dataset.ok); }catch(e){} b.textContent = "✔ יצלצל מעכשיו"; });
+    o.querySelectorAll("[data-call]").forEach(b => b.onclick = () => { if(confirm("להתקשר ל-" + b.dataset.call + "?")) try{ RP().call(b.dataset.call); }catch(e){} });
+  }
+  window.callsPanel = callsPanel;
+
   // ---------- menu + voice tool ----------
   const _menu = window.openChatMenu;
   if(_menu) window.openChatMenu = function(){
     _menu.apply(this, arguments);
     const m = document.getElementById("chatMenu"); if(!m || m.querySelector('[data-ac]')) return;
+    const cl = document.createElement("div"); cl.dataset.calls = "1"; cl.textContent = "📵 שיחות שנחסמו";
+    cl.onclick = ev => { ev.stopPropagation(); m.remove(); callsPanel(); }; m.appendChild(cl);
     const ic = document.createElement("div"); ic.dataset.car = "1"; ic.textContent = "🚗 איפה הרכב? (ניווט ברגל)";
     ic.onclick = ev => { ev.stopPropagation(); m.remove(); window.findCar(); }; m.appendChild(ic);
     const it = document.createElement("div"); it.dataset.ac = "1"; it.textContent = "❄️ מזגן";
