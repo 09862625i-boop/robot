@@ -6662,5 +6662,21 @@ if(window.ROBI_KIND === "ozer"){
 
 </script>
 
+<script>
+// ================= 🔕 אייקון פרופיל חכם במסך הראשי =================
+if(window.ROBI_KIND === "ozer"){
+(function(){
+  function put(){
+    if(!document.body || !window.profilePanel){ setTimeout(put, 1500); return; }
+    if(document.getElementById("ozProf")) return;
+    const c = document.createElement("div"); c.id = "ozProf"; c.textContent = "🔕"; c.title = "פרופיל חכם";
+    c.style.cssText = "position:fixed;left:8px;top:104px;z-index:9000;background:#ffffffe8;border-radius:16px;padding:4px 10px;font-size:20px;box-shadow:0 1px 4px #0003;cursor:pointer";
+    c.onclick = () => window.profilePanel();
+    document.body.appendChild(c);
+  }
+  setTimeout(put, 2000);
+})();
+}
+</script>
 </body>
 </html>
