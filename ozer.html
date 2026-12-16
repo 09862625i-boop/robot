@@ -6440,12 +6440,19 @@ if(window.ROBI_KIND === "ozer"){
     }
     m = t.match(/(?:ווייז|וויז|תנווט|נווט|קח אותי|תיקח אותי)\s*(?:ל|אל|עד)?\s*(.*)/);
     if(m){ const pl = m[1].trim(); if(!pl){ say("לאן לנווט? תגיד: אליעזר נווט לכתובת"); return; } try{ RP().navigate(pl); }catch(e){} say("מנווט ל" + pl); return; }
+    let mm = t.match(/(?:תפעיל|תשמיע|תנגן|הפעל|שים)\s+(?:לי\s+)?(?:את\s+)?(?:שיר|שירים|מוזיקה|מוסיקה)\s*(?:של\s+)?(.*)/);
+    if(mm || /^(שיר|מוזיקה|מוסיקה)/.test(t)){
+      const what = (mm && mm[1].trim()) || "שירים יהודיים";
+      let r = ""; try{ r = RP().searchInApp("youtube", what); }catch(e){}
+      say(r === "no-app" ? "לא מצאתי את יוטיוב בטלפון" : r === "searching" ? "מפעיל " + what : "פתחתי את יוטיוב. כדי שאפעיל לבד, צריך להדליק את ידיים בהגדרות");
+      return;
+    }
     if(/(מה השעה|השעה)/.test(t)){ const d = new Date(); say("השעה " + d.getHours() + " ו" + d.getMinutes() + " דקות"); return; }
     if(/(אוטובוס|רכבת|קו\s*\d|תחנה)/.test(t)){ try{ window.dispatchPage(t); }catch(e){} say("פותח את המוקדנית"); return; }
     if(/(שקט|תשתוק|די)/.test(t)){ try{ speechSynthesis.cancel(); }catch(e){} return; }
     if(/(תפסיק להקשיב|כבה הקשבה|לך לישון)/.test(t)){ const y = X(); y.noWakeTonight = new Date().toDateString(); setX(y); try{ RP().wakeListen(false); }catch(e){} say("בסדר, אני מפסיק להקשיב הלילה"); return; }
     try{ if(typeof isLive === "function" && isLive() && liveReady){ liveSendText(t); return; } }catch(e){}
-    say("לא הבנתי. אפשר לבקש: מזגן, להתקשר, לנווט, אוטובוס, או מה השעה");
+    say("לא הבנתי. אפשר לבקש: מזגן, שיר, להתקשר, לנווט, אוטובוס, או מה השעה");
   }
 
   // ---------- 😴 when to listen: driving, or sleep mode (home + quiet hours + charging) ----------
@@ -6465,6 +6472,8 @@ if(window.ROBI_KIND === "ozer"){
     if(!RP().wakeListen) return;
     const want = shouldListen();
     if(want !== listening){ listening = want; try{ RP().wakeListen(want); }catch(e){} }
+    // no Gemini now → don't hold the microphone with the old voice mode while driving, so "אליעזר" can be heard
+    try{ if(window.driveOn && localStorage.getItem("keysDeadAt") && typeof talking !== "undefined" && talking && typeof toggleTalk === "function") toggleTalk(); }catch(e){}
     if(new Date().getHours() === 12){ const x = X(); if(x.noWakeTonight){ delete x.noWakeTonight; setX(x); } }
     mailCalls();
   }
