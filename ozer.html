@@ -6550,10 +6550,8 @@ if(window.ROBI_KIND === "ozer"){
         // ✅ yes → turn on Bluetooth and the hotspot
         let r = "no-hands"; try{ r = RP().setting("bluetooth", true); }catch(e){}
         if(r !== "no-hands"){ say("מדליק בלוטוס ונקודה חמה"); setTimeout(() => { try{ RP().setting("hotspot", true); }catch(e){} }, 6000); }
-        else { let q = "err"; try{ q = RP().quickPanel ? RP().quickPanel() : "err"; }catch(e){}
-          if(q === "ok") say("פתחתי למעלה את הכפתורים. לחץ על בלוטוס ועל נקודה חמה");
-          else { try{ RP().askBluetooth ? RP().askBluetooth() : RP().openBluetooth(); }catch(e){} say("לחץ אשר לבלוטוס. אחר כך תיפתח הנקודה החמה – תדליק את המתג");
-            setTimeout(() => { try{ RP().openHotspot(); }catch(e){} }, 7000); } }
+        else { { try{ RP().askBluetooth ? RP().askBluetooth() : RP().openBluetooth(); }catch(e){} say("לחץ אשר לבלוטוס. מיד אחר כך ייפתח מסך הנקודה החמה – תדליק את המתג");
+            setTimeout(() => { try{ RP().openHotspot(); }catch(e){} }, 5000); } }
       };
       c.querySelector(".n").onclick = () => { clearTimeout(t); c.remove(); document.querySelectorAll(".tPanel").forEach(p => { const tt = p.querySelector(".ttl"); if(tt && /מצב נהיגה/.test(tt.textContent)){ const bk = p.querySelector(".bk"); bk ? bk.click() : p.remove(); } });
         try{ RP().driveEnded && RP().driveEnded(); }catch(e){} window.driveOn = false; try{ if(typeof talking !== "undefined" && talking) toggleTalk(); }catch(e){} toast("בסדר – לא במצב נהיגה"); };
