@@ -6517,8 +6517,11 @@ if(window.ROBI_KIND === "ozer"){
     box(sw("sleepWake", x.sleepWake, "😴 מצב שינה – \"אליעזר\" שומע אותך") +
       '<div style="font-size:15px;color:#555;margin:6px 0">בשעות השקט, <b>כשהטלפון בבית ובטעינה</b> ואליעזר פתוח – אפשר להגיד "אליעזר, תכבה את המזגן" בלי לגעת. בנסיעה זה עובד תמיד. "אליעזר, תפסיק להקשיב" – מכבה עד הלילה הבא.</div>' +
       (x.home ? '🏠 הבית שמור. ' : '⚠️ עוד לא שמרת איפה הבית. ') + '<button class="hm" style="margin-top:6px;padding:10px;font-size:16px;border:0;border-radius:12px;background:#8e44ad;color:#fff">🏠 אני בבית עכשיו – זה הבית</button>');
-    if(RP().testDrive){ const d = box('<b>🧪 בדיקת מצב נהיגה</b><div style="font-size:15px;color:#555;margin:6px 0">לוחצים, <b>נועלים את הטלפון</b>, ואחרי 10 שניות אליעזר יתנהג כאילו התחלת לנסוע. כחצי דקה אחר כך – כאילו עצרת: "יצאתי ממצב נהיגה. חנית?"</div><button class="td" style="width:100%;padding:12px;font-size:17px;border:0;border-radius:12px;background:#e67e22;color:#fff">🧪 נסה מצב נהיגה עכשיו</button>');
+    if(RP().testDrive){ const d = box('<b>🧪 בדיקת מצב נהיגה</b><div style="font-size:15px;color:#555;margin:6px 0">לוחצים, <b>נועלים את הטלפון</b>, ואחרי 10 שניות אליעזר יתנהג כאילו התחלת לנסוע. כחצי דקה אחר כך – כאילו עצרת: "יצאתי ממצב נהיגה. אתה צריך למצוא חניה?"</div><button class="td" style="width:100%;padding:12px;font-size:17px;border:0;border-radius:12px;background:#e67e22;color:#fff">🧪 נסה מצב נהיגה עכשיו</button>');
       d.querySelector(".td").onclick = () => { const r = RP().testDrive(); toast(r === "ok" ? "🧪 בעוד 10 שניות – אפשר לנעול את הטלפון" : "לא הצלחתי: " + r); }; }
+    let ovOk = true; try{ ovOk = !RP().overlayOk || RP().overlayOk(); }catch(e){}
+    if(!ovOk){ const d = box('<b>🚗 אליעזר קופץ לבד בנסיעה</b><div style="font-size:15px;color:#555;margin:6px 0">כדי שבתחילת ובסוף נסיעה אליעזר ייפתח לבד עם כפתורים גדולים – גם כשהטלפון נעול – צריך אישור "הצגה מעל אפליקציות אחרות".</div><button class="ov" style="width:100%;padding:12px;font-size:17px;border:0;border-radius:12px;background:#2c3e50;color:#fff">🔓 אשר הצגה מעל אפליקציות</button>');
+      d.querySelector(".ov").onclick = () => { try{ RP().openOverlay(); }catch(e){} }; }
     let fsOk = true; try{ fsOk = !RP().fullScreenOk || RP().fullScreenOk(); }catch(e){}
     if(!fsOk){ const d = box('<b>🚗 פתיחה מעל מסך הנעילה</b><div style="font-size:15px;color:#555;margin:6px 0">כדי שבנסיעה אליעזר יקפוץ לבד גם כשהטלפון נעול (בלי קוד) – צריך אישור אחד.</div><button class="fs" style="width:100%;padding:12px;font-size:17px;border:0;border-radius:12px;background:#2c3e50;color:#fff">🔓 אשר הקפצה מעל מסך הנעילה</button>');
       d.querySelector(".fs").onclick = () => { try{ RP().openFullScreen(); }catch(e){} }; }
@@ -6561,17 +6564,35 @@ if(window.ROBI_KIND === "ozer"){
 
   // ---------- 🅿️ end of driving: "did you park?" ----------
   function carLL(){ try{ const [c, at] = String(RP().carSpot()).split("|"); if(!c) return null; const [la, lo] = c.split(",").map(Number); return {lat: la, lon: lo, at: +at}; }catch(e){ return null; } }
-  window.parkAsk = function(){
+  const OVP = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
+  async function findParking(){
+    say("מחפש חניה קרובה");
+    const me = await new Promise(r => navigator.geolocation.getCurrentPosition(p => r(p.coords), () => r(null), {enableHighAccuracy: true, timeout: 15000}));
+    if(!me){ say("לא הצלחתי לקבל מיקום"); return; }
+    const q = '[out:json][timeout:20];(nwr["amenity"="parking"]["access"!="private"](around:900,' + me.latitude + ',' + me.longitude + '););out center 40;';
+    let els = null;
+    for(const u of OVP){ try{ const r = await fetch(u, {method: "POST", body: "data=" + encodeURIComponent(q)}); if(r.ok){ els = (await r.json()).elements; break; } }catch(e){} }
+    if(!els || !els.length){ say("לא מצאתי חניון קרוב. פותח את וויז"); try{ RP().openUrl("https://waze.com/ul?q=" + encodeURIComponent("חניה") + "&navigate=no"); }catch(e){} return; }
+    const pts = els.map(e => ({lat: e.lat || (e.center && e.center.lat), lon: e.lon || (e.center && e.center.lon), name: (e.tags && e.tags.name) || "חניה"})).filter(p => p.lat)
+      .map(p => (p.d = dist(me.latitude, me.longitude, p.lat, p.lon), p)).sort((x, y) => x.d - y.d);
+    const p = pts[0];
+    say("מצאתי " + p.name + ", " + Math.round(p.d) + " מטר ממך. מנווט אותך");
+    try{ window.walkNav({lat: p.lat, lon: p.lon}, "🅿️ " + p.name); }catch(e){}
+  }
+  window.findParking = findParking;
+  window.parkAsk = function(mode){
     document.querySelectorAll(".ozPark").forEach(e => e.remove());
+    if(mode === "find"){ findParking(); return; }
     const c = document.createElement("div"); c.className = "ozPark";
-    c.style.cssText = "position:fixed;left:12px;right:12px;top:18%;z-index:2147483000;background:#fff;border-radius:22px;padding:20px;direction:rtl;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.45);font-family:Arial,sans-serif";
-    c.innerHTML = '<div style="font-size:46px">🅿️</div><div style="font-size:22px;font-weight:bold;margin:6px 0 14px">שלום עוזיאל, יצאתי ממצב נהיגה. חנית?</div>' +
-      '<div style="display:flex;gap:10px"><button class="y" style="flex:1;min-height:70px;font-size:20px;border:0;border-radius:16px;background:#27ae60;color:#fff">✅ כן, חניתי</button><button class="n" style="flex:1;min-height:70px;font-size:20px;border:0;border-radius:16px;background:#2980b9;color:#fff">🅿️ לא – מצא לי חניה</button></div>';
+    c.style.cssText = "position:fixed;left:12px;right:12px;top:15%;z-index:2147483000;background:#fff;border-radius:22px;padding:20px;direction:rtl;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.45);font-family:Arial,sans-serif";
+    c.innerHTML = '<div style="font-size:46px">🅿️</div><div style="font-size:22px;font-weight:bold;margin:6px 0 14px">שלום עוזיאל, יצאתי ממצב נהיגה.<br>אתה צריך למצוא חניה?</div>' +
+      '<div style="display:flex;flex-direction:column;gap:10px"><button class="y" style="min-height:80px;font-size:23px;border:0;border-radius:16px;background:#2980b9;color:#fff">🅿️ כן – מצא לי חניה</button><button class="n" style="min-height:80px;font-size:23px;border:0;border-radius:16px;background:#27ae60;color:#fff">✅ לא, כבר חניתי</button><button class="d" style="min-height:56px;font-size:18px;border:0;border-radius:16px;background:#eee">🚗 אני עדיין נוסע</button></div>';
     document.body.appendChild(c);
-    c.querySelector(".y").onclick = () => { c.remove(); let ask = ""; try{ ask = String(RP().carSpot()).split("|")[2]; }catch(e){}
-      const save = ll => { try{ RP().carSave(ll); }catch(e){} say("שמרתי איפה הרכב. כשתרצה לחזור, תגיד: אליעזר, איפה הרכב"); };
+    c.querySelector(".y").onclick = () => { c.remove(); findParking(); };
+    c.querySelector(".n").onclick = () => { c.remove(); let ask = ""; try{ ask = String(RP().carSpot()).split("|")[2]; }catch(e){}
+      const save = ll => { try{ RP().carSave(ll); }catch(e){} say("שמרתי איפה הרכב. כשתרצה לחזור, לחץ בתפריט: איפה הרכב"); };
       navigator.geolocation.getCurrentPosition(p => save(p.coords.latitude + "," + p.coords.longitude), () => { if(ask) save(ask); }, {enableHighAccuracy: true, timeout: 12000}); };
-    c.querySelector(".n").onclick = () => { c.remove(); const u = "https://waze.com/ul?q=" + encodeURIComponent("חניה") + "&navigate=no"; try{ RP().openUrl(u); }catch(e){ location.href = u; } say("פותח את וויז עם חניות באזור. בחר אחת ולחץ סע"); };
+    c.querySelector(".d").onclick = () => { c.remove(); try{ window.driveMode(); }catch(e){} };
   };
   window.findCar = function(){
     const c = carLL(); if(!c){ say("עוד לא שמרתי איפה חנית"); return; }
