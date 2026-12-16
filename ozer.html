@@ -6315,7 +6315,7 @@ if(window.ROBI_KIND === "ozer"){
     else banner("❌ " + String(w).replace(/^err /, "בעיה: ") + " – לחץ לנסות שוב", go);
   };
   function go(){
-    if(!RP().selfUpdate){ banner("צריך להתקין פעם אחת את אליעזר 125 מהמחשב – אחר כך העדכונים יגיעו לבד"); return; }
+    if(!RP().selfUpdate){ banner("צריך להתקין פעם אחת את אליעזר 126 מהמחשב – אחר כך העדכונים יגיעו לבד"); return; }
     const r = RP().selfUpdate(BASE + "eliezer.apk?t=" + Date.now());
     if(r === "needperm") banner("🔓 בחלון שנפתח – הדלק את המתג \"אפשר מהמקור הזה\", חזור לכאן ולחץ שוב על הכפתור הירוק", go);
     else banner("⬇️ מתחיל להוריד...");
@@ -6327,7 +6327,7 @@ if(window.ROBI_KIND === "ozer"){
       const mine = RP().appVersion ? RP().appVersion() : 0;
       newest = v || 0;
       if(mine && v > mine) banner("🔄 יש גרסה חדשה לאליעזר – לחץ כאן לעדכון", go);
-      else if(show) toast(mine ? "✅ יש לך את הגרסה הכי חדשה" : "צריך להתקין פעם אחת את אליעזר 125 מהמחשב");
+      else if(show) toast(mine ? "✅ יש לך את הגרסה הכי חדשה" : "צריך להתקין פעם אחת את אליעזר 126 מהמחשב");
     }catch(e){ if(show) toast("לא הצלחתי לבדוק עדכון – אין אינטרנט?"); }
   }
   window.checkUpdate = check;
