@@ -3841,9 +3841,12 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
         '<div class="ds" style="font-size:22px;min-height:34px"></div>' +
         '<div style="display:flex;gap:10px;width:100%">' + btn("call","📞","התקשר") + btn("music","🎵","מוזיקה") + '</div>' +
         '<div style="display:flex;gap:10px;width:100%">' + btn("news","📩","מה חדש") + btn("waze","🧭","ווייז") + '</div>' +
-        '<div style="display:flex;gap:10px;width:100%">' + btn("again","🔁","תחזור שוב") + btn("quiet","🤫","שקט") + '</div>';
+        '<div style="display:flex;gap:10px;width:100%">' + btn("again","🔁","תחזור שוב") + btn("quiet","🤫","שקט") + '</div>' +
+        '<div style="display:flex;gap:10px;width:100%">' + btn("bt","📶","בלוטוס") + btn("hot","📡","נקודה חמה") + '</div>';
       const dv = b.querySelector(".dv"), ds = b.querySelector(".ds");
       b.querySelectorAll("button[data-k]").forEach(x => x.onclick = () => { const k = x.dataset.k;
+        if(k === "bt"){ try{ RobiPhone.askBluetooth ? RobiPhone.askBluetooth() : RobiPhone.openBluetooth(); }catch(e){} return; }
+        if(k === "hot"){ try{ RobiPhone.openHotspot ? RobiPhone.openHotspot() : RobiPhone.setting("hotspot", true); }catch(e){} return; }
         if(k === "call") tellD("האדם לחץ 'התקשר'. שאל אותו בקצרה: 'למי להתקשר?'");
         else if(k === "music") tellD("האדם לחץ 'מוזיקה'. שאל בקצרה: 'איזה שיר לנגן?' ואז נגן עם play_in_app באפליקציה Pulsar.");
         else if(k === "news") tellD("תן עדכון קצר מאוד בקול: מיילים חדשים שלא נקראו מהיום (mail_search עם is:unread newer_than:1d – רק ממי ונושא, עד 3) והפגישה הבאה ביומן להיום (calendar_list).");
@@ -6312,7 +6315,7 @@ if(window.ROBI_KIND === "ozer"){
     else banner("❌ " + String(w).replace(/^err /, "בעיה: ") + " – לחץ לנסות שוב", go);
   };
   function go(){
-    if(!RP().selfUpdate){ banner("צריך להתקין פעם אחת את אליעזר 124 מהמחשב – אחר כך העדכונים יגיעו לבד"); return; }
+    if(!RP().selfUpdate){ banner("צריך להתקין פעם אחת את אליעזר 125 מהמחשב – אחר כך העדכונים יגיעו לבד"); return; }
     const r = RP().selfUpdate(BASE + "eliezer.apk?t=" + Date.now());
     if(r === "needperm") banner("🔓 בחלון שנפתח – הדלק את המתג \"אפשר מהמקור הזה\", חזור לכאן ולחץ שוב על הכפתור הירוק", go);
     else banner("⬇️ מתחיל להוריד...");
@@ -6324,7 +6327,7 @@ if(window.ROBI_KIND === "ozer"){
       const mine = RP().appVersion ? RP().appVersion() : 0;
       newest = v || 0;
       if(mine && v > mine) banner("🔄 יש גרסה חדשה לאליעזר – לחץ כאן לעדכון", go);
-      else if(show) toast(mine ? "✅ יש לך את הגרסה הכי חדשה" : "צריך להתקין פעם אחת את אליעזר 124 מהמחשב");
+      else if(show) toast(mine ? "✅ יש לך את הגרסה הכי חדשה" : "צריך להתקין פעם אחת את אליעזר 125 מהמחשב");
     }catch(e){ if(show) toast("לא הצלחתי לבדוק עדכון – אין אינטרנט?"); }
   }
   window.checkUpdate = check;
