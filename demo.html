@@ -186,6 +186,12 @@ async function gem(parts){
   }
   return null;
 }
+const NS=t=>({type:[t,"null"]});
+const SCHEMA={type:"object",additionalProperties:false,required:["transcript","records"],properties:{transcript:{type:"string"},
+  records:{type:"array",items:{type:"object",additionalProperties:false,required:["resident","goal","minutes","summary","mood","incident","next","missing"],
+    properties:{resident:NS("string"),goal:NS("string"),minutes:NS("number"),summary:{type:"string"},mood:NS("string"),
+      incident:{type:"object",additionalProperties:false,required:["flag","type","details"],properties:{flag:{type:"boolean"},type:NS("string"),details:NS("string")}},
+      next:NS("string"),missing:{type:"array",items:{type:"string"}}}}}}};
 const isOAI=()=>getKey().startsWith("sk-");
 async function oaiFetch(url,opt){const ac=new AbortController();const to=setTimeout(()=>ac.abort(),45000);
   try{const res=await fetch(url,{...opt,signal:ac.signal});clearTimeout(to);if(!res.ok){lastErr="HTTP "+res.status;return null}return await res.json()}
@@ -194,7 +200,7 @@ async function oai(prompt){
   const key=getKey();if(!key){lastErr="nokey";return null}
   for(const m of ["gpt-4o-mini","gpt-4.1-mini"]){
     const d=await oaiFetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+key},
-      body:JSON.stringify({model:m,temperature:0.2,response_format:{type:"json_object"},messages:[{role:"user",content:prompt}]})});
+      body:JSON.stringify({model:m,temperature:0.2,response_format:{type:"json_schema",json_schema:{name:"visits",strict:true,schema:SCHEMA}},messages:[{role:"user",content:prompt}]})});
     if(!d)continue;try{const tx=d.choices[0].message.content;const i1=tx.indexOf("{"),i2=tx.lastIndexOf("}");return JSON.parse(tx.slice(i1,i2+1))}catch(e){lastErr="תשובה לא תקינה"}
   }
   return null;
@@ -215,7 +221,7 @@ const RULES=()=>`אתה מערכת תיעוד לצוותי שיקום בבריא
 רשימת הדיירים ומטרות השיקום שלהם: ${RES.map(r=>r[0]+" (דירה "+r[1]+", מטרה: "+r[2]+")").join("; ")}.
 התאם את הדייר לשם מהרשימה בדיוק כפי שהוא כתוב שם (גם אם נאמר רק שם פרטי). אם הדייר לא ברור – null.
 אירוע חריג = נפילה, פציעה, היעדרות, משבר נפשי, אלימות, אשפוז וכדומה.
-ייתכן שהמדריך דיווח על כמה דיירים בהקלטה אחת – צור רשומה נפרדת לכל דייר, עם הפרטים שנאמרו עליו בלבד. בתחושת הדייר תאר גם שינוי במצב הרוח במהלך הביקור אם נאמר.
+חשוב מאוד: אם המדריך דיווח על כמה דיירים – צור ב-records רשומה נפרדת לכל דייר שהוזכר (גם דייר שלא היה בבית), עם הפרטים שנאמרו עליו בלבד. לעולם אל תאחד כמה דיירים לרשומה אחת. ברשימת missing כתוב שמות שדות בעברית (דייר, מטרת שיקום, משך, תחושת הדייר). בתחושת הדייר תאר גם שינוי במצב הרוח במהלך הביקור אם נאמר.
 החזר רק JSON: {"transcript":string,"records":[{"resident":string|null,"goal":string|null,"minutes":number|null,"summary":string,"mood":string|null,"incident":{"flag":boolean,"type":string|null,"details":string|null},"next":string|null,"missing":string[]}]}`;
 function done(r){clearInterval(waitT);let list=Array.isArray(r.records)?r.records:[r];list=list.filter(Boolean);if(!list.length)return fail();
   list.forEach(x=>{if(x.resident&&!RES.some(y=>y[0]===x.resident))x.resident=null});cur=list;
