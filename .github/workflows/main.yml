@@ -26,25 +26,26 @@ jobs:
           GEMINI_KEYS: ${{ secrets.GEMINI_KEYS }}
         run: |
           # Eliezer is published publicly for self-update, so it is built WITHOUT keys (keys are added inside the app)
-          if [ -f eliezer.flag ]; then export GEMINI_KEYS=""; fi
+          for f in eliezer talpiot chaniti mazgan; do if [ -f $f.flag ]; then export GEMINI_KEYS=""; fi; done
           gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: robot-app
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 1
-      - name: Publish Eliezer self-update (no keys inside)
-        if: hashFiles('android/eliezer.flag') != ''
+      - name: Publish app update (no keys inside) – installed from inside Eliezer
+        if: hashFiles('android/eliezer.flag') != '' || hashFiles('android/talpiot.flag') != '' || hashFiles('android/chaniti.flag') != '' || hashFiles('android/mazgan.flag') != ''
         env:
           TOKEN: ${{ github.token }}
         run: |
+          n=eliezer; for f in talpiot chaniti mazgan; do if [ -f android/$f.flag ]; then n=$f; fi; done
           v=$(grep -o 'versionCode [0-9]*' android/app/build.gradle | grep -o '[0-9]*')
           git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" pub
           mkdir -p pub/updates
-          cp android/app/build/outputs/apk/debug/app-debug.apk pub/updates/eliezer.apk
-          echo "$v" > pub/updates/eliezer.txt
+          cp android/app/build/outputs/apk/debug/app-debug.apk pub/updates/$n.apk
+          echo "$v" > pub/updates/$n.txt
           cd pub
           git config user.name "eliezer-bot"; git config user.email "eliezer-bot@users.noreply.github.com"
           git add updates
-          git commit -m "Eliezer update $v [skip ci]" || exit 0
+          git commit -m "$n update $v [skip ci]" || exit 0
           for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
