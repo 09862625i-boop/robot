@@ -152,19 +152,22 @@ function render(){
   $("alerts").innerHTML=S.alerts.slice().reverse().map(a=>`<div class="alertbox"><b>⚠ ${esc(a.type)} – ${esc(a.resident)}</b><div>${esc(a.details)}</div><div class="note">דווח בקול ${esc(a.time)}</div></div>`).join("");
 }
 function setStatus(t,err){$("status").textContent=t;$("status").className="status"+(err?" err":"")}
-function showRec(r){
+function showRec(list){
   const f=(l,v,w)=>`<div class="f${w?" warn":""}"><small>${l}</small><div>${esc(v??"לא נאמר")}</div></div>`;
-  const inc=r.incident&&r.incident.flag;
-  $("recBox").innerHTML=`<div class="rec"><h3>רשומת ביקור · ${new Date().toLocaleDateString("he-IL")}</h3>${f("דייר",r.resident)}${f("מטרת שיקום",r.goal)}${f("משך",r.minutes?r.minutes+" דקות":null)}${f("מה היה בביקור",r.summary)}${f("תחושת הדייר",r.mood)}${inc?f("אירוע חריג",r.incident.type+": "+r.incident.details,1):""}${r.next?f("להמשך",r.next):""}${r.missing&&r.missing.length?`<div class="miss">לא נאמר: ${esc(r.missing.join(", "))} – אפשר להשלים בקול</div>`:""}</div>
-  <div class="row" style="margin-top:10px"><button class="btn ok" id="approve" type="button">✓ אישור בלחיצה</button><button class="btn ghost" id="discard" type="button">ביטול</button></div>`;
+  const card=r=>{const inc=r.incident&&r.incident.flag;return `<div class="rec" style="margin-bottom:10px"><h3>רשומת ביקור · ${new Date().toLocaleDateString("he-IL")}</h3>${f("דייר",r.resident)}${f("מטרת שיקום",r.goal)}${f("משך",r.minutes?r.minutes+" דקות":null)}${f("מה היה בביקור",r.summary)}${f("תחושת הדייר",r.mood)}${inc?f("אירוע חריג",r.incident.type+": "+r.incident.details,1):""}${r.next?f("להמשך",r.next):""}${r.missing&&r.missing.length?`<div class="miss">לא נאמר: ${esc(r.missing.join(", "))} – אפשר להשלים בקול</div>`:""}</div>`};
+  const n=list.length;
+  $("recBox").innerHTML=(n>1?`<div class="note" style="margin-bottom:8px"><b>זוהו ${n} דיירים בדיווח אחד</b> – נוצרה רשומה נפרדת לכל אחד</div>`:"")+list.map(card).join("")+
+  `<div class="row" style="margin-top:10px"><button class="btn ok" id="approve" type="button">✓ ${n>1?"אישור כל "+n+" הרשומות":"אישור בלחיצה"}</button><button class="btn ghost" id="discard" type="button">ביטול</button></div>`;
   $("approve").onclick=approve;$("discard").onclick=()=>{cur=null;$("recBox").innerHTML="";setStatus("")};
 }
 function approve(){
-  if(!cur)return;
-  if(!cur.resident){setStatus("חסר שם הדייר – הוסיפו אותו ונסו שוב",1);return}
-  S.recs.push({resident:cur.resident,goal:cur.goal||"",minutes:+cur.minutes||0,summary:cur.summary||"",mood:cur.mood||""});
-  if(cur.incident&&cur.incident.flag)S.alerts.push({resident:cur.resident,type:cur.incident.type||"אירוע חריג",details:cur.incident.details||"",time:new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"})});
-  S.last=cur.resident;save();render();cur=null;$("recBox").innerHTML="";$("txt").value="";setStatus("נשמר ✓ מסך המנהל עודכן");
+  if(!cur||!cur.length)return;
+  const ok=cur.filter(r=>r.resident);if(!ok.length){setStatus("חסר שם הדייר – הוסיפו אותו ונסו שוב",1);return}
+  const t=new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"});
+  ok.forEach(c=>{S.recs.push({resident:c.resident,goal:c.goal||"",minutes:+c.minutes||0,summary:c.summary||"",mood:c.mood||""});
+    if(c.incident&&c.incident.flag)S.alerts.push({resident:c.resident,type:c.incident.type||"אירוע חריג",details:c.incident.details||"",time:t})});
+  S.last=ok[ok.length-1].resident;save();render();const skip=cur.length-ok.length;cur=null;$("recBox").innerHTML="";$("txt").value="";
+  setStatus("נשמר ✓ "+(ok.length>1?ok.length+" רשומות – ":"")+"מסך המנהל עודכן"+(skip?" ("+skip+" בלי שם דייר לא נשמרו)":""));
 }
 const CANNED=[{resident:"יוסי מ.",goal:"בישול עצמאי",minutes:60,summary:"המדריך ויוסי בישלו יחד פסטה ברוטב עגבניות. יוסי חתך את הירקות בעצמו וביצע את רוב העבודה.",mood:"מצב רוח טוב, צחק הרבה",incident:{flag:false,type:null,details:null},next:"להכין יחד ארוחת שבת",missing:[]},
 {resident:"אלי ב.",goal:"ניהול כסף ותקציב",minutes:30,summary:"אלי סיפר שנפל אתמול בלילה במקלחת ויש לו חבורה ביד. עברו בקצרה על התקציב, אך אלי לא היה מרוכז.",mood:"כואב, לא מרוכז",incident:{flag:true,type:"נפילה",details:"נפל במקלחת אתמול בלילה, חבורה ביד וכאבים. נדרשת בדיקת רופא."},next:"לדאוג לבדיקת רופא",missing:[]},
@@ -212,8 +215,11 @@ const RULES=()=>`אתה מערכת תיעוד לצוותי שיקום בבריא
 רשימת הדיירים ומטרות השיקום שלהם: ${RES.map(r=>r[0]+" (דירה "+r[1]+", מטרה: "+r[2]+")").join("; ")}.
 התאם את הדייר לשם מהרשימה בדיוק כפי שהוא כתוב שם (גם אם נאמר רק שם פרטי). אם הדייר לא ברור – null.
 אירוע חריג = נפילה, פציעה, היעדרות, משבר נפשי, אלימות, אשפוז וכדומה.
-החזר רק JSON: {"transcript":string,"resident":string|null,"goal":string|null,"minutes":number|null,"summary":string,"mood":string|null,"incident":{"flag":boolean,"type":string|null,"details":string|null},"next":string|null,"missing":string[]}`;
-function done(r){clearInterval(waitT);cur=r;if(cur.resident&&!RES.some(x=>x[0]===cur.resident))cur.resident=null;setStatus("זו הרשומה שנוצרה – בדקו ואשרו");showRec(cur);$("go").disabled=false}
+ייתכן שהמדריך דיווח על כמה דיירים בהקלטה אחת – צור רשומה נפרדת לכל דייר, עם הפרטים שנאמרו עליו בלבד. בתחושת הדייר תאר גם שינוי במצב הרוח במהלך הביקור אם נאמר.
+החזר רק JSON: {"transcript":string,"records":[{"resident":string|null,"goal":string|null,"minutes":number|null,"summary":string,"mood":string|null,"incident":{"flag":boolean,"type":string|null,"details":string|null},"next":string|null,"missing":string[]}]}`;
+function done(r){clearInterval(waitT);let list=Array.isArray(r.records)?r.records:[r];list=list.filter(Boolean);if(!list.length)return fail();
+  list.forEach(x=>{if(x.resident&&!RES.some(y=>y[0]===x.resident))x.resident=null});cur=list;
+  setStatus(list.length>1?"אלה הרשומות שנוצרו – בדקו ואשרו":"זו הרשומה שנוצרה – בדקו ואשרו");showRec(cur);$("go").disabled=false}
 function fail(){clearInterval(waitT);setStatus(getKey()?"לא הצלחתי להתחבר ל"+(isOAI()?"OpenAI":"ג'מיני")+" ("+lastErr+") – בדקו אינטרנט או מפתח, או השתמשו בדוגמה":"חסר מפתח – לחצו על \"הגדרות\" למעלה, או השתמשו בדוגמה",1);cur=null;$("go").disabled=false}
 async function structure(){
   const t=$("txt").value.trim();if(!t){setStatus("קודם ספרו על הביקור",1);return}
