@@ -224,7 +224,8 @@ const RULES=()=>`אתה מערכת תיעוד לצוותי שיקום בבריא
 חשוב מאוד: אם המדריך דיווח על כמה דיירים – צור ב-records רשומה נפרדת לכל דייר שהוזכר (גם דייר שלא היה בבית), עם הפרטים שנאמרו עליו בלבד. לעולם אל תאחד כמה דיירים לרשומה אחת. ברשימת missing כתוב שמות שדות בעברית (דייר, מטרת שיקום, משך, תחושת הדייר). בתחושת הדייר תאר גם שינוי במצב הרוח במהלך הביקור אם נאמר.
 החזר רק JSON: {"transcript":string,"records":[{"resident":string|null,"goal":string|null,"minutes":number|null,"summary":string,"mood":string|null,"incident":{"flag":boolean,"type":string|null,"details":string|null},"next":string|null,"missing":string[]}]}`;
 function done(r){clearInterval(waitT);let list=Array.isArray(r.records)?r.records:[r];list=list.filter(Boolean);if(!list.length)return fail();
-  list.forEach(x=>{if(x.resident&&!RES.some(y=>y[0]===x.resident))x.resident=null});cur=list;
+  list.forEach(x=>{if(x.resident&&!RES.some(y=>y[0]===x.resident))x.resident=null});
+  list.forEach(x=>{x.missing=[["resident","דייר"],["goal","מטרת שיקום"],["minutes","משך"],["mood","תחושת הדייר"]].filter(([k])=>x[k]==null||x[k]==="").map(([,h])=>h)});cur=list;
   setStatus(list.length>1?"אלה הרשומות שנוצרו – בדקו ואשרו":"זו הרשומה שנוצרה – בדקו ואשרו");showRec(cur);$("go").disabled=false}
 function fail(){clearInterval(waitT);setStatus(getKey()?"לא הצלחתי להתחבר ל"+(isOAI()?"OpenAI":"ג'מיני")+" ("+lastErr+") – בדקו אינטרנט או מפתח, או השתמשו בדוגמה":"חסר מפתח – לחצו על \"הגדרות\" למעלה, או השתמשו בדוגמה",1);cur=null;$("go").disabled=false}
 async function structure(){
