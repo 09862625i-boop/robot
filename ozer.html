@@ -6464,7 +6464,7 @@ if(window.ROBI_KIND === "ozer"){
   const pos = () => { try{ navigator.geolocation.getCurrentPosition(p => here = p.coords, () => {}, {maximumAge: 300000, timeout: 20000}); }catch(e){} };
   function shouldListen(){
     const x = X();
-    if(window.driveOn) return true;
+    if(window.driveOn) return false;   // in the car the microphone goes through the car's Bluetooth = the car shows a "call" and mutes the music → no listening while driving
     if(!x.sleepWake || !x.home || x.noWakeTonight === new Date().toDateString()) return false;
     if(!inQuiet()) return false;
     let ch = false; try{ ch = RP().isCharging(); }catch(e){}
@@ -6519,7 +6519,7 @@ if(window.ROBI_KIND === "ozer"){
       (has && role ? '<div style="margin-top:6px;color:#27ae60">✅ יש אישור לסינון שיחות</div>' : "") +
       '<button class="cl" style="width:100%;margin-top:8px;padding:10px;font-size:16px;border:0;border-radius:12px;background:#ecf0f1">📋 לרשימה המלאה של השיחות שנחסמו</button>' + (log.length ? '<div style="margin-top:8px;font-size:15px"><b>נותקו לאחרונה:</b>' + log.map(c => '<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><span style="flex:1">' + new Date(c.t).toLocaleString("he-IL", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"}) + " – " + c.n + '</span>' + (c.n !== "חסוי" ? '<button data-ok="' + c.n + '" style="border:0;background:#e8f5e9;border-radius:8px;padding:4px 8px">✅ זה בסדר</button>' : "") + '</div>').join("") + '</div>' : ""));
     box(sw("sleepWake", x.sleepWake, "😴 מצב שינה – \"אליעזר\" שומע אותך") +
-      '<div style="font-size:15px;color:#555;margin:6px 0">בשעות השקט, <b>כשהטלפון בבית ובטעינה</b> ואליעזר פתוח – אפשר להגיד "אליעזר, תכבה את המזגן" בלי לגעת. בנסיעה זה עובד תמיד. "אליעזר, תפסיק להקשיב" – מכבה עד הלילה הבא.</div>' +
+      '<div style="font-size:15px;color:#555;margin:6px 0">בשעות השקט, <b>כשהטלפון בבית ובטעינה</b> ואליעזר פתוח – אפשר להגיד "אליעזר, תכבה את המזגן" בלי לגעת. (בנסיעה ההקשבה כבויה – כי ברכב המיקרופון עובר דרך הבלוטוס ומשתיק את המוזיקה.) "אליעזר, תפסיק להקשיב" – מכבה עד הלילה הבא.</div>' +
       (x.home ? '🏠 הבית שמור. ' : '⚠️ עוד לא שמרת איפה הבית. ') + '<button class="hm" style="margin-top:6px;padding:10px;font-size:16px;border:0;border-radius:12px;background:#8e44ad;color:#fff">🏠 אני בבית עכשיו – זה הבית</button>');
     if(RP().testDrive){ const d = box('<b>🧪 בדיקת מצב נהיגה</b><div style="font-size:15px;color:#555;margin:6px 0">לוחצים, <b>נועלים את הטלפון</b>, ואחרי 10 שניות אליעזר יתנהג כאילו התחלת לנסוע. כחצי דקה אחר כך – כאילו עצרת: "יצאתי ממצב נהיגה. אתה צריך למצוא חניה?"</div><button class="td" style="width:100%;padding:12px;font-size:17px;border:0;border-radius:12px;background:#e67e22;color:#fff">🧪 נסה מצב נהיגה עכשיו</button>');
       d.querySelector(".td").onclick = () => { const r = RP().testDrive(); toast(r === "ok" ? "🧪 בעוד 10 שניות – אפשר לנעול את הטלפון" : "לא הצלחתי: " + r); }; }
@@ -6546,6 +6546,10 @@ if(window.ROBI_KIND === "ozer"){
   const _dm = window.driveMode;
   if(_dm) window.driveMode = function(){
     const r = _dm.apply(this, arguments);
+    // no Gemini now → release the microphone right away (holding it makes the car show a "call" and blocks the sound)
+    const freeMic = () => { try{ if(localStorage.getItem("keysDeadAt") && typeof talking !== "undefined" && talking && typeof toggleTalk === "function") toggleTalk(); }catch(e){}
+      try{ RP().wakeListen && RP().wakeListen(false); }catch(e){} listening = false; };
+    freeMic(); setTimeout(freeMic, 1500); setTimeout(freeMic, 5000);
     setTimeout(() => {
       document.querySelectorAll(".ozDrvAsk").forEach(e => e.remove());
       const c = document.createElement("div"); c.className = "ozDrvAsk";
