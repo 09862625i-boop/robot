@@ -35,3 +35,12 @@
    gemini-3.5-flash-lite 403 {   "error": {     "code": 403,     "message": "Permission denied on the service.",     "status": "PERMISSION_DENIED",     "details": [       {         "@type":
    gemini-flash-lite-latest 403 {   "error": {     "code": 403,     "message": "Permission denied on the service.",     "status": "PERMISSION_DENIED",     "details": [       {         "@type":
    מקץ|6-8: all keys/models failed
+2026-12-17T09:44 recorded=0 questions_ready=155 sets=32/189
+   gemini-flash-latest 401 {   "error": {     "code": 401,     "message": "The bound service account is deleted or disabled. The service account bound to the API key must be active.",    
+   gemini-3.5-flash-lite 401 {   "error": {     "code": 401,     "message": "The bound service account is deleted or disabled. The service account bound to the API key must be active.",    
+   gemini-flash-lite-latest 401 {   "error": {     "code": 401,     "message": "The bound service account is deleted or disabled. The service account bound to the API key must be active.",    
+   gemini-3.5-flash 403 {   "error": {     "code": 403,     "message": "Permission denied on the service.",     "status": "PERMISSION_DENIED",     "details": [       {         "@type":
+   gemini-flash-latest 403 {   "error": {     "code": 403,     "message": "Permission denied on the service.",     "status": "PERMISSION_DENIED",     "details": [       {         "@type":
+   gemini-3.5-flash-lite 403 {   "error": {     "code": 403,     "message": "Permission denied on the service.",     "status": "PERMISSION_DENIED",     "details": [       {         "@type":
+   gemini-flash-lite-latest 403 {   "error": {     "code": 403,     "message": "Permission denied on the service.",     "status": "PERMISSION_DENIED",     "details": [       {         "@type":
+   מקץ|6-8: all keys/models failed
