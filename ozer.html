@@ -6565,6 +6565,8 @@ if(window.ROBI_KIND === "ozer"){
     const freeMic = () => { try{ if(localStorage.getItem("keysDeadAt") && typeof talking !== "undefined" && talking && typeof toggleTalk === "function") toggleTalk(); }catch(e){}
       try{ RP().wakeListen && RP().wakeListen(false); }catch(e){} listening = false; };
     freeMic(); setTimeout(freeMic, 1500); setTimeout(freeMic, 5000);
+    // 🎵 also start the player from here (the open screen is allowed to open apps)
+    setTimeout(() => { try{ RP().music && RP().music("play"); }catch(e){} }, 7000);
     setTimeout(() => {
       document.querySelectorAll(".ozDrvAsk").forEach(e => e.remove());
       const c = document.createElement("div"); c.className = "ozDrvAsk";
