@@ -74,6 +74,7 @@ tr.new td{background:color-mix(in srgb,var(--ok) 10%,transparent)}
 .sum{color:var(--mute);font-size:14px}
 .rep{display:none}.rep.show{display:block}
 .rep table td,.rep table th{font-size:14px}
+.chipfu{border:1px solid var(--line);background:#fff;border-radius:999px;padding:2px 8px;margin:2px;cursor:pointer;font:inherit;font-size:13px}
 .note{font-size:13px;color:var(--mute);margin:6px 0 0}
 @media(max-width:600px){table{font-size:13px}td,th{padding:6px 4px}.sum{display:none}}
 </style>
@@ -82,7 +83,7 @@ tr.new td{background:color-mix(in srgb,var(--ok) 10%,transparent)}
 
 <header class="top">
   <div style="display:flex;gap:14px;align-items:center"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgBAMAAAAQtmoLAAAAMFBMVEX////+/v78/Pz4+Pjj4+O+vr6jo6N7e3twcHBubm5ra2tpaWllZWViYmJhYWFcXFwo2P6MAAAHfklEQVR42s2YfYwUZx3HP8+zB3e0dzvP7EoVgX05SlpaYQ+OUhvLO7aBGPGFEtPEqGg06T/EqolpbJti0j+MqUm1ibZWTVsTQyutJpooLwo0trRwt1dBmtK73Tvu7CGw88zuHewhzOMfMzsze7uY9h/j/LMzs8/39/29P79n4P/kEuGdfH+A3AcE2L32BwM4tr4OQCzpVW0sSNshQ0fzP9nhtpyuyFaC20SzbWd3bpuDbgGkl03rehuG/NiO71D4Yst6lUe1syE1tuPHJ06kN7RaoUi7rQCR3PLtl217IjsbIISKIhcDFG7aOWIjVsryrPVWVSGEmm1D4uRDGwDs2fKz45uAdYdTnm7yUvaun7oA/3pdx91kd17YZYOQN52eUfUYgz3x21EAkxttDvKHNvn/2+l3i/E07L37RxowibmLTNw/d9ihD8zIwUglOfXmJEAt+3k1GTPg36sinwk1EAGsHQWA6q3373+vSaVTqYYXjPNrVW+oJBMzJYBFX/hdsikzhO2+8BcAKs7BfClkKHyyAJDa/ZvkrEy6vEo+eKoO1rOlfCkMnBjfrYHqH5/NtGRe5UzuMeAb661SLNJLVigwy55ZWW7Jo/L+50+BSPfbsdQofHwIqP38yGBrLZiFe/sUXPt+OaoHceEpBebmh5x6m+qplqyp+tyViTd0vcEg+wtA7ZnDul1Be91/3kCaWr8KVVp+axFY+JLVvgVUD9govD1jDYCo9SngxiMxAjtWFN7CJ1mPSRRUYIOs/d6F6iMmygnRKWLmCLngq2LehWNM+gzJfhe4bagYLbFujtedHgZQm0YDldQtZTBXh2Iip+/dUo159uplF7xdbgCo5YDaw5mYnXLPnrgHascsQPb5AFl9WIE1EF+PGcrGgzcsQExmciBB5AEWHAmzIp0HIbGXhGZ4H3sMQCmQ0LO0im1fC+tMXgygw26UUEXA6h/ybejARjwaqpC843N+vO5bHzXXSQV8RYAElQN0JfRQx7bn/Ua+d0tY8aJkAGmBhLQCekqNMIvq906ug16z7PiuEGC85wBRBYkY+gyYG6tRXkjlu9SOR6KsQRQUEkQWhAnC7Je8bvRg0dhfbK1gOgMdSGG54AX6VGIbpgBrJHg0ZeOaqsoVZbBDDvpetdZ8TUAqJJj6esGn0OcxfphJ2gLEKz4gsfWpDVbYhzDbfrY5yL9rFqDKSF9fXckBCHf3P8I+IzRefvibbqz2hYvEF2h8ZlFUiiDmRgCiYdMgYPIgYb6O/BL/NYEhviQDJL8MEhI6WocFopGFBnCbqlv7+4NxQtHGAYMAEx9IiNHJmBoA5ejBK4PnzG4hsgGOVGoVHN94ZOM+ME5rP+pO8NzEIIog4UoWUDpaoJ1QeqVBYQTgvgwSUVFAOsgGVXaVQIHP5JmGVgowWEiqvjzfl9bo7VVK0XDkzH/Ut8rLl51KCdXYdq0+YQAz/M7Tf001AigQB7NvBASy5DDlaDp82d5GYQDE/kA5AziYnqdFEIG0A8JTWuKZsg53IpOKhjUMuL1WbEzs1hoJyecAuxDsaA5YGhM4xowE+JpCsWgMJGaxUHDWippvybjQHGXhZkGpokaCW9HaPZlvjKaeGb/7MEDlniei5pb6ki1wLOgA44ygvFRDd3PhT6etaUdw4vHzIcDki0DShQ7QjsHhs0+E9G8eZw7Q82KUr8n5owqKfllXz2wAElHTsn3tRG+UiWolMHUo67vTAcX0unC+dkqAF3kI5HhGYbqD0cHLPImwq80jsVg+Gi+T3u1AT7XsM1wcFdD9rbfie/O+R+Lrk3ceBpLFoH24ZxRQK0QUpvv4gVgpicQKBeIXyQBQHV4PYqIvppN7YSjGIGrrgepINhhDveSegqLnJ8lYabpWDLBieRmcTLkcMJhro4A4ujZG4cQJTi53HMd4Rd1ogaPvZIGp1W77WSO7OQMkDlnR+FO/XXTR2fcu7cYZMbWz3gXegclw/DHdJwExsXq0HYG1ea0Cs8IfjvwhUV66f8ZoKzfutk5YqdpO3QWJo6frEaB+br6n6/psbqI+GyEv3bd9Bkzmxcl61PfN4gGA5IdXu7MODyK55sFRQHjBuBbMrbXSAxrw7pr+e1Y3nR3mf/oygNjbORkHmOTlLCDGtk4fy0eI1C3jO9fMAHQ/Ptl8ypp5+wENdE336cFVXT7E/ujc7k9tPwcgjjYOFeGBY7GTEYB39U4O6d78zEfSwry3dM3Gt7tA16f2lVraeOIPpaAS9g04A0A637t0rb/fi9eGWgCoezf6D27GGTQaodJ2xu+48vwPWzcKEuK7i30HaFL9Cmc4FLr8B0XdCqBv7mZLtUsm6/gvvUhu9P7cnCv9TrvD9PFfJevtALjleVsnW9Ynzr7aGXvbdNq1ilc+MZvDPrt/LH4qagLUc6+JpkMZ9J3Y/9YlrgfAzbxu3bCgHp2YOg8dHZtbvz4AnX+169y8bboOInXbxKm/vXTDP+vX+WDRmHIvJjblher3Bo0zcsj0jlz3C0f4JnXNXWWDcQYSuYrzfr6S2P5x0l5l/9dvKE1v1eyp4X94/QcCXcSsg7tGNwAAAABJRU5ErkJggg==" alt="" style="width:52px;height:52px;background:#fff;border-radius:12px;padding:4px"><div><h1>תיעוד ביקורי בית בקול</h1><p>הדגמה חיה: המדריך מדבר בצד ימין, מסך המנהל מתעדכן בצד שמאל</p></div></div>
-  <div class="row"><span style="font-size:12px;opacity:.7">גרסה 5</span><button class="reset" id="keyBtn" type="button">הגדרות</button><button class="reset" id="reset" type="button">איפוס ההדגמה</button></div>
+  <div class="row"><span style="font-size:12px;opacity:.7">גרסה 6</span><button class="reset" id="keyBtn" type="button">הגדרות</button><button class="reset" id="reset" type="button">איפוס ההדגמה</button></div>
   <div id="keyBox" hidden style="flex-basis:100%;background:#13285e;border-radius:12px;padding:12px"><label for="keyIn" style="font-size:14px">מפתח Gemini או OpenAI (נשמר רק במחשב הזה):</label>
   <div class="row" style="margin-top:6px"><input id="keyIn" type="password" style="flex:1;min-width:200px;padding:10px;border-radius:10px;border:0;font:inherit" dir="ltr"><button class="btn" id="keySave" type="button">שמירה</button></div></div>
 </header>
@@ -95,6 +96,8 @@ tr.new td{background:color-mix(in srgb,var(--ok) 10%,transparent)}
         <div class="modes"><button type="button" id="mApp" aria-pressed="true">אפליקציה</button><button type="button" id="mCall" aria-pressed="false">שיחת טלפון רגילה</button></div>
       </div>
       <div class="body">
+        <div class="row" style="gap:6px;align-items:center;margin-bottom:8px"><select id="prepSel" style="flex:1;padding:8px;border-radius:10px;border:1px solid var(--line);font:inherit"></select><button class="btn" id="prepBtn" type="button" style="padding:8px 12px">📋 הכנה לביקור</button></div>
+        <div id="prepBox" hidden style="background:#eef4ff;border-right:4px solid #1a56db;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:14px"></div>
         <div class="call" id="callBox" hidden>מחובר לקו התיעוד<b>*3360</b>מדברים כרגיל, כמו בשיחה. (בהדגמה הקול נקלט דרך המיקרופון של המחשב)</div>
         <button class="mic" id="mic" type="button">לחצו ודברו</button>
         <p class="hint" id="micHint">ספרו על הביקור במילים שלכם: עם מי, מה עשיתם, כמה זמן, איך הוא הרגיש.</p>
@@ -119,13 +122,14 @@ tr.new td{background:color-mix(in srgb,var(--ok) 10%,transparent)}
       <div class="kpi alert"><b id="kAl">0</b><span>אירועים חריגים</span></div>
       <div class="kpi"><b id="kHrs">0</b><span>שעות שיקום היום</span></div>
     </div>
+    <div class="panel" id="trPanel" hidden><h2>זיהוי מגמות</h2><div id="trends"></div></div>
     <div class="panel" id="alPanel" hidden><h2>התראות</h2><div id="alerts"></div></div>
     <div class="panel"><h2>מי תועד היום</h2>
       <div class="scroll"><table><thead><tr><th>דייר</th><th>דירה</th><th>סטטוס</th><th>מטרה</th><th class="sum">סיכום</th></tr></thead><tbody id="tb"></tbody></table></div>
       <p class="note">כל הדיירים בדויים. ארבעה ביקורים מוקדמים הם דוגמה. כל רשומה שתאושר בטלפון תופיע כאן מיד.</p>
     </div>
     <div class="panel">
-      <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">דוחות למשרד הבריאות</h2><button class="btn" id="repBtn" type="button">הפק דוח</button></div>
+      <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">דוחות למשרד הבריאות</h2><span><button class="btn" id="csvBtn" type="button" style="background:#fff;color:inherit;border:1px solid var(--line)">ייצוא לאקסל</button> <button class="btn" id="repBtn" type="button">הפק דוח</button></span></div>
       <div class="rep" id="rep"></div>
     </div>
   </section>
@@ -154,17 +158,18 @@ function render(){
 function setStatus(t,err){$("status").textContent=t;$("status").className="status"+(err?" err":"")}
 function showRec(list){
   const f=(l,v,w)=>`<div class="f${w?" warn":""}"><small>${l}</small><div>${esc(v??"לא נאמר")}</div></div>`;
-  const card=r=>{const inc=r.incident&&r.incident.flag;return `<div class="rec" style="margin-bottom:10px"><h3>רשומת ביקור · ${new Date().toLocaleDateString("he-IL")}</h3>${f("דייר",r.resident)}${f("מטרת שיקום",r.goal)}${f("משך",r.minutes?r.minutes+" דקות":null)}${f("מה היה בביקור",r.summary)}${f("תחושת הדייר",r.mood)}${inc?f("אירוע חריג",r.incident.type+": "+r.incident.details,1):""}${r.next?f("להמשך",r.next):""}${r.missing&&r.missing.length?`<div class="miss">לא נאמר: ${esc(r.missing.join(", "))} – אפשר להשלים בקול</div>`:""}</div>`};
+  const card=(r,i)=>{const inc=r.incident&&r.incident.flag;return `<div class="rec" style="margin-bottom:10px"><h3>רשומת ביקור · ${new Date().toLocaleDateString("he-IL")}</h3>${f("דייר",r.resident)}${f("מטרת שיקום",r.goal)}${f("משך",r.minutes?r.minutes+" דקות":null)}${f("מה היה בביקור",r.summary)}${f("תחושת הדייר",r.mood)}${inc?f("אירוע חריג",r.incident.type+": "+r.incident.details,1):""}${r.next?f("להמשך",r.next):""}${r.missing&&r.missing.length?`<div class="miss"><b>שאלת השלמה:</b> לא נאמר ${esc(r.missing.join(", "))}. אפשר להשלים כאן לפני האישור:${r.minutes==null?`<div style="margin-top:6px">כמה זמן נמשך הביקור? <input data-fu="${i}:minutes" type="number" min="5" step="5" placeholder="דקות" style="width:80px;padding:4px;border-radius:6px;border:1px solid var(--line)"></div>`:""}${!r.mood?`<div style="margin-top:6px">איך הדייר הרגיש? ${["רגוע","שמח","עייף","לחוץ","סגור"].map(m=>`<button type="button" class="chipfu" onclick="this.parentNode.querySelector('input').value='${m}'">${m}</button>`).join(" ")}<input data-fu="${i}:mood" type="text" placeholder="או כתבו" style="width:110px;padding:4px;border-radius:6px;border:1px solid var(--line)"></div>`:""}</div>`:""}</div>`};
   const n=list.length;
-  $("recBox").innerHTML=(n>1?`<div class="note" style="margin-bottom:8px"><b>זוהו ${n} דיירים בדיווח אחד</b> – נוצרה רשומה נפרדת לכל אחד</div>`:"")+list.map(card).join("")+
+  $("recBox").innerHTML=(n>1?`<div class="note" style="margin-bottom:8px"><b>זוהו ${n} דיירים בדיווח אחד</b> – נוצרה רשומה נפרדת לכל אחד</div>`:"")+list.map((r,i)=>card(r,i)).join("")+
   `<div class="row" style="margin-top:10px"><button class="btn ok" id="approve" type="button">✓ ${n>1?"אישור כל "+n+" הרשומות":"אישור בלחיצה"}</button><button class="btn ghost" id="discard" type="button">ביטול</button></div>`;
   $("approve").onclick=approve;$("discard").onclick=()=>{cur=null;$("recBox").innerHTML="";setStatus("")};
 }
 function approve(){
   if(!cur||!cur.length)return;
+  document.querySelectorAll("[data-fu]").forEach(el=>{const [i,k]=el.dataset.fu.split(":");const v=el.value.trim();if(v&&cur[i])cur[i][k]=k==="minutes"?+v:v});
   const ok=cur.filter(r=>r.resident);if(!ok.length){setStatus("חסר שם הדייר – הוסיפו אותו ונסו שוב",1);return}
   const t=new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"});
-  ok.forEach(c=>{S.recs.push({resident:c.resident,goal:c.goal||"",minutes:+c.minutes||0,summary:c.summary||"",mood:c.mood||""});
+  ok.forEach(c=>{S.recs.push({resident:c.resident,goal:c.goal||"",minutes:+c.minutes||0,summary:c.summary||"",mood:c.mood||"",next:c.next||"",inc:(c.incident&&c.incident.flag)?((c.incident.type||"אירוע חריג")+": "+(c.incident.details||"")):"",t:Date.now()});
     if(c.incident&&c.incident.flag)S.alerts.push({resident:c.resident,type:c.incident.type||"אירוע חריג",details:c.incident.details||"",time:t})});
   S.last=ok[ok.length-1].resident;save();render();const skip=cur.length-ok.length;cur=null;$("recBox").innerHTML="";$("txt").value="";
   setStatus("נשמר ✓ "+(ok.length>1?ok.length+" רשומות – ":"")+"מסך המנהל עודכן"+(skip?" ("+skip+" בלי שם דייר לא נשמרו)":""));
@@ -277,6 +282,28 @@ $("mic").onclick=async()=>{
 };
 $("keyBtn").onclick=()=>{$("keyBox").hidden=!$("keyBox").hidden;$("keyIn").value=getKey()};
 $("keySave").onclick=()=>{try{localStorage.setItem("gkey",$("keyIn").value.trim())}catch(e){}$("keyBox").hidden=true;setStatus("המפתח נשמר במחשב הזה")};
+
+$("prepSel").innerHTML=RES.map(([n,a,g])=>`<option value="${esc(n)}">${esc(n)} · דירה ${a} · ${esc(g)}</option>`).join("");
+function prepText(n){const g=(RES.find(x=>x[0]===n)||[])[2]||"";const rs=S.recs.filter(r=>r.resident===n);const l=rs[rs.length-1];
+  const out=["מטרת השיקום: "+g];
+  if(!l)out.push("עוד אין ביקור מתועד אצל "+n+".");
+  else{out.push("בביקור האחרון: "+(l.summary||"—"));if(l.mood)out.push("איך הוא הרגיש: "+l.mood);if(l.next)out.push("נקבע להמשך: "+l.next);
+    const inc=rs.filter(r=>r.inc).pop();if(inc)out.push("⚠ אירוע חריג אחרון: "+inc.inc);out.push("סה\"כ ביקורים מתועדים: "+rs.length)}
+  return out}
+$("prepBtn").onclick=()=>{const n=$("prepSel").value;const t=prepText(n);
+  $("prepBox").innerHTML=`<b>תדריך לפני הכניסה לדירה – ${esc(n)}</b><ul style="margin:6px 18px 6px 0;padding:0">${t.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><button type="button" class="chipfu" id="prepSpeak">🔊 הקרא לי</button> <span class="note">נבנה מהרשומות הקודמות שתועדו</span>`;
+  $("prepBox").hidden=false;$("prepSpeak").onclick=()=>{try{const u=new SpeechSynthesisUtterance(n+". "+t.join(". "));u.lang="he-IL";speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}};
+const NEG=/עצוב|מדוכ|סגור|הסתגר|עייף|לחוץ|מתוח|כועס|חרד|לא ישן|בוכה|ירוד/;
+function trends(){const items=[];RES.forEach(([n,a])=>{const rs=S.recs.filter(r=>r.resident===n);const last2=rs.slice(-2);
+  const neg=last2.filter(r=>NEG.test((r.mood||"")+" "+(r.summary||""))).length;const inc=rs.filter(r=>r.inc).length;
+  if(last2.length===2&&neg===2)items.push(`<b>${esc(n)} (דירה ${a}):</b> בשני הביקורים האחרונים תואר מצב רוח ירוד. כדאי לשקול שיחה עם מתאם/ת הטיפול.`);
+  else if(inc>=2)items.push(`<b>${esc(n)} (דירה ${a}):</b> ${inc} אירועים חריגים מתועדים. כדאי לבדוק אם יש דפוס.`)});
+  $("trPanel").hidden=!items.length;$("trends").innerHTML=items.map(x=>`<div style="background:#fff7e6;border-right:4px solid #d97706;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:14px">${x}</div>`).join("")}
+const __render=render;render=function(){__render();trends()};
+$("csvBtn").onclick=()=>{const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+  const rows=[["דייר","דירה","מטרת שיקום","משך (דקות)","תחושת הדייר","סיכום","להמשך","אירוע חריג"]].concat(S.recs.map(r=>[r.resident,(RES.find(x=>x[0]===r.resident)||[])[1]||"",r.goal,r.minutes,r.mood,r.summary,r.next||"",r.inc||""]));
+  const b=new Blob(["\ufeff"+rows.map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="רשומות ביקורים – הדגמה.csv";document.body.appendChild(a);a.click();a.remove()};
 render();
 }
 </script>
