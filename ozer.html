@@ -6537,7 +6537,8 @@ if(window.ROBI_KIND === "ozer"){
     box(sw("sleepWake", x.sleepWake, "😴 מצב שינה – \"אליעזר\" שומע אותך") +
       '<div style="font-size:15px;color:#555;margin:6px 0">בשעות השקט, <b>כשהטלפון בבית ובטעינה</b> ואליעזר פתוח – אפשר להגיד "אליעזר, תכבה את המזגן" בלי לגעת. (בנסיעה ההקשבה כבויה – כי ברכב המיקרופון עובר דרך הבלוטוס ומשתיק את המוזיקה.) "אליעזר, תפסיק להקשיב" – מכבה עד הלילה הבא.</div>' +
       (x.home ? '🏠 הבית שמור. ' : '⚠️ עוד לא שמרת איפה הבית. ') + '<button class="hm" style="margin-top:6px;padding:10px;font-size:16px;border:0;border-radius:12px;background:#8e44ad;color:#fff">🏠 אני בבית עכשיו – זה הבית</button>');
-    if(RP().testDrive){ const d = box('<b>🧪 בדיקת מצב נהיגה</b><div style="font-size:15px;color:#555;margin:6px 0">לוחצים, <b>נועלים את הטלפון</b>, ואחרי 10 שניות אליעזר יתנהג כאילו התחלת לנסוע. כחצי דקה אחר כך – כאילו עצרת: "יצאתי ממצב נהיגה. אתה צריך למצוא חניה?"</div><button class="td" style="width:100%;padding:12px;font-size:17px;border:0;border-radius:12px;background:#e67e22;color:#fff">🧪 נסה מצב נהיגה עכשיו</button>');
+    if(RP().playerName){ const pn = RP().playerName(); box('<b>🎵 הנגן</b><div style="font-size:15px;color:#555;margin-top:6px">' + (pn ? "אליעזר יפעיל בנסיעה את: <b>" + pn + "</b>" : "⚠️ לא מצאתי נגן מוזיקה בטלפון") + '</div><button class="tp" style="width:100%;margin-top:8px;padding:12px;font-size:17px;border:0;border-radius:12px;background:#16a085;color:#fff">🎵 נסה עכשיו להפעיל את הנגן</button>').querySelector(".tp").onclick = () => { try{ RP().music("play"); }catch(e){} }; }
+    if(RP().testDrive){ const d = box('<b>🧪 בדיקת מצב נהיגה</b><div style="font-size:15px;color:#555;margin:6px 0">לוחצים, <b>נועלים את הטלפון</b>, ואחרי 10 שניות אליעזר יתנהג כאילו התחלת לנסוע. כחצי דקה אחר כך – כאילו עצרת: "יצאתי ממצב נהיגה. האם אתה צריך למצוא חניה?"</div><button class="td" style="width:100%;padding:12px;font-size:17px;border:0;border-radius:12px;background:#e67e22;color:#fff">🧪 נסה מצב נהיגה עכשיו</button>');
       d.querySelector(".td").onclick = () => { const r = RP().testDrive(); toast(r === "ok" ? "🧪 בעוד 10 שניות – אפשר לנעול את הטלפון" : "לא הצלחתי: " + r); }; }
     let ovOk = true; try{ ovOk = !RP().overlayOk || RP().overlayOk(); }catch(e){}
     if(!ovOk){ const d = box('<b>🚗 אליעזר קופץ לבד בנסיעה</b><div style="font-size:15px;color:#555;margin:6px 0">כדי שבתחילת ובסוף נסיעה אליעזר ייפתח לבד עם כפתורים גדולים – גם כשהטלפון נעול – צריך אישור "הצגה מעל אפליקציות אחרות".</div><button class="ov" style="width:100%;padding:12px;font-size:17px;border:0;border-radius:12px;background:#2c3e50;color:#fff">🔓 אשר הצגה מעל אפליקציות</button>');
@@ -6576,13 +6577,7 @@ if(window.ROBI_KIND === "ozer"){
         '<div style="display:flex;gap:10px"><button class="y" style="flex:1;min-height:70px;font-size:22px;border:0;border-radius:16px;background:#27ae60;color:#fff">✅ כן</button><button class="n" style="flex:1;min-height:70px;font-size:22px;border:0;border-radius:16px;background:#c0392b;color:#fff">❌ לא, אני לא נוהג</button></div>';
       document.body.appendChild(c);
       const t = setTimeout(() => c.remove(), 120000);
-      c.querySelector(".y").onclick = () => { clearTimeout(t); c.remove();
-        // ✅ yes → turn on Bluetooth and the hotspot
-        let r = "no-hands"; try{ r = RP().setting("bluetooth", true); }catch(e){}
-        if(r !== "no-hands"){ say("מדליק בלוטוס ונקודה חמה"); setTimeout(() => { try{ RP().setting("hotspot", true); }catch(e){} }, 6000); }
-        else { { try{ RP().askBluetooth ? RP().askBluetooth() : RP().openBluetooth(); }catch(e){} say("לחץ אשר לבלוטוס. מיד אחר כך ייפתח מסך הנקודה החמה – תדליק את המתג");
-            setTimeout(() => { try{ RP().openHotspot(); }catch(e){} }, 5000); } }
-      };
+      c.querySelector(".y").onclick = () => { clearTimeout(t); c.remove(); };
       c.querySelector(".n").onclick = () => { clearTimeout(t); c.remove(); document.querySelectorAll(".tPanel").forEach(p => { const tt = p.querySelector(".ttl"); if(tt && /מצב נהיגה/.test(tt.textContent)){ const bk = p.querySelector(".bk"); bk ? bk.click() : p.remove(); } });
         try{ RP().driveEnded && RP().driveEnded(); }catch(e){} window.driveOn = false; try{ if(typeof talking !== "undefined" && talking) toggleTalk(); }catch(e){} toast("בסדר – לא במצב נהיגה"); };
     }, 600);
@@ -6612,7 +6607,7 @@ if(window.ROBI_KIND === "ozer"){
     if(mode === "find"){ findParking(); return; }
     const c = document.createElement("div"); c.className = "ozPark";
     c.style.cssText = "position:fixed;left:12px;right:12px;top:15%;z-index:2147483000;background:#fff;border-radius:22px;padding:20px;direction:rtl;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.45);font-family:Arial,sans-serif";
-    c.innerHTML = '<div style="font-size:46px">🅿️</div><div style="font-size:22px;font-weight:bold;margin:6px 0 14px">שלום עוזיאל, יצאתי ממצב נהיגה.<br>אתה צריך למצוא חניה?</div>' +
+    c.innerHTML = '<div style="font-size:46px">🅿️</div><div style="font-size:22px;font-weight:bold;margin:6px 0 14px">שלום עוזיאל, יצאתי ממצב נהיגה.<br>האם אתה צריך למצוא חניה?</div>' +
       '<div style="display:flex;flex-direction:column;gap:10px"><button class="y" style="min-height:80px;font-size:23px;border:0;border-radius:16px;background:#2980b9;color:#fff">🅿️ כן – מצא לי חניה</button><button class="n" style="min-height:80px;font-size:23px;border:0;border-radius:16px;background:#27ae60;color:#fff">✅ לא, כבר חניתי</button><button class="d" style="min-height:56px;font-size:18px;border:0;border-radius:16px;background:#eee">🚗 אני עדיין נוסע</button></div>';
     document.body.appendChild(c);
     c.querySelector(".y").onclick = () => { c.remove(); findParking(); };
