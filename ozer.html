@@ -6567,6 +6567,13 @@ if(window.ROBI_KIND === "ozer"){
     const freeMic = () => { try{ if(localStorage.getItem("keysDeadAt") && typeof talking !== "undefined" && talking && typeof toggleTalk === "function") toggleTalk(); }catch(e){}
       try{ RP().wakeListen && RP().wakeListen(false); }catch(e){} listening = false; };
     freeMic(); setTimeout(freeMic, 1500); setTimeout(freeMic, 5000);
+    // 📻 don't keep the phone's sound "busy" – otherwise the car stays on Bluetooth and the radio can't be chosen
+    const quietAudio = () => { if(!window.driveOn) return;
+      try{ if(typeof playCtx !== "undefined" && playCtx && playCtx.state === "running" && !(typeof talking !== "undefined" && talking)) playCtx.suspend(); }catch(e){}
+      try{ if(typeof audioCtx !== "undefined" && audioCtx && audioCtx.state === "running" && !(typeof talking !== "undefined" && talking)) audioCtx.suspend(); }catch(e){}
+      try{ if(window.micStream && !(typeof talking !== "undefined" && talking)){ window.micStream.getTracks().forEach(t => t.stop()); window.micStream = null; } }catch(e){}
+      setTimeout(quietAudio, 8000); };
+    setTimeout(quietAudio, 3000);
     // 🎵 also start the player from here (the open screen is allowed to open apps)
     setTimeout(() => { try{ RP().music && RP().music("play"); }catch(e){} }, 7000);
     setTimeout(() => {
