@@ -6337,7 +6337,7 @@ if(window.ROBI_KIND === "ozer"){
   window.selfUpdate = go;
   let check = async function(show){
     try{
-      const v = parseInt(await (await fetch(BASE + "eliezer.txt?t=" + Date.now(), {cache: "no-store"})).text());
+      const rr = await fetch(BASE + "eliezer.txt?t=" + Date.now(), {cache: "no-store"}); const v = rr.ok ? parseInt(await rr.text()) : 0;
       const mine = RP().appVersion ? RP().appVersion() : 0;
       newest = v || 0;
       if(mine && v > mine) banner("🔄 יש גרסה חדשה לאליעזר – לחץ כאן לעדכון", go);
@@ -6350,7 +6350,8 @@ if(window.ROBI_KIND === "ozer"){
     if(!RP().otherVersion) return false;
     for(const o of OTHERS){
       const mine = RP().otherVersion(o.pkg); if(!mine) continue;
-      try{ const v = parseInt(await (await fetch(BASE + o.file + ".txt?t=" + Date.now(), {cache: "no-store"})).text());
+      try{ const rr = await fetch(BASE + o.file + ".txt?t=" + Date.now(), {cache: "no-store"}); if(!rr.ok) continue;   // no update published for this app
+        const v = parseInt(await rr.text());
         if(v > mine){ banner("🔄 יש עדכון לאפליקציית " + o.name + " – לחץ כאן לעדכון", () => { const r = RP().selfUpdate(BASE + o.file + ".apk?t=" + Date.now()); if(r === "needperm") banner("🔓 הדלק \"אפשר מהמקור הזה\", חזור ולחץ שוב", () => RP().selfUpdate(BASE + o.file + ".apk?t=" + Date.now())); else banner("⬇️ מוריד את " + o.name + "..."); }); return true; }
       }catch(e){}
     }
