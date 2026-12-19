@@ -1,10 +1,11 @@
 name: gananet-voice
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "17 3 * * *"
-  push:
-    paths: ["gananet-upload.zip", "gananet/lines.json", "gananet/fix.json", ".github/workflows/gananet.yml"]
+  # paused 19.12.2026 – Google access is blocked until the appeal is answered (no automatic runs)
+  # schedule:
+  #   - cron: "17 3 * * *"
+  # push:
+  #   paths: ["gananet-upload.zip", "gananet/lines.json", "gananet/fix.json", ".github/workflows/gananet.yml"]
 permissions:
   contents: write
 jobs:
