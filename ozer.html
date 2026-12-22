@@ -6320,11 +6320,10 @@ if(window.ROBI_KIND === "ozer"){
       (has() && st.dnd ? box('✅ יש אישור ל"נא לא להפריע".' + (st.why ? '<br>🔕 <b>עכשיו הטלפון בשקט</b> (' + (st.why === "night" ? "שעות שקט" : "בית כנסת") + ')<button class="nm" style="width:100%;margin-top:8px;padding:10px;font-size:16px;border:0;border-radius:12px;background:#27ae60;color:#fff">🔔 החזר לרגיל עכשיו</button>' : "")) : "") +
       box(sw("night", c.night) + '🌙 שעות שקט כל יום</label><div style="font-size:15px;color:#555;margin:6px 0">שקט מוחלט – <b>רק השעון המעורר</b> מצלצל. בלי שיחות, הודעות והתראות.</div>' +
         'מ-<input type="time" class="fr" value="' + c.from + '" style="font-size:18px;padding:4px"> עד <input type="time" class="to" value="' + c.to + '" style="font-size:18px;padding:4px">') +
-      box(sw("shul", c.shul) + '🕍 שקט בבית כנסת</label><div style="font-size:15px;color:#555;margin-top:6px">כשאתה עומד כמה דקות בבית כנסת (לפי המפה), תקפוץ שאלה: <b>"אתה בבית כנסת? להשתיק?"</b>. עונים "כן" – והטלפון בשקט. כשמתרחקים כ-150 מטר – <b>חוזר לרגיל לבד</b>. בית כנסת שאמרת עליו "כן" – בפעם הבאה ישתיק בלי לשאול.</div>' +
+      box(sw("shul", c.shul) + '🕍 שקט בבית כנסת</label><div style="font-size:15px;color:#555;margin-top:6px">כשאתה עומד כמה דקות בבית כנסת (לפי המפה), תקפוץ שאלה: <b>"אתה בבית כנסת? להשתיק?"</b>. עונים "כן" – והטלפון בשקט. כשמתרחקים כ-80 מטר – <b>חוזר לרגיל לבד</b>. בית כנסת שאמרת עליו "כן" – בפעם הבאה ישתיק בלי לשאול.</div>' +
         ((st.shuls || []).length ? '<div style="margin-top:8px;font-size:15px"><b>בתי הכנסת שלי:</b>' + st.shuls.map((s, i) => '<div style="background:#f6f6f6;border-radius:10px;padding:8px;margin-top:6px"><div style="display:flex;align-items:center;gap:6px">🕍 <b style="flex:1">' + (i + 1) + '. ' + (s.name || "בית כנסת") + '</b><button data-map="' + i + '" style="border:0;background:#e3f2fd;border-radius:8px;padding:6px 8px">🗺 מפה</button><button data-del="' + i + '" style="border:0;background:#fdecea;border-radius:8px;padding:6px 8px">🗑 מחק</button></div><div class="shAd" data-i="' + i + '" style="font-size:14px;color:#555;margin-top:4px">📍 מחפש כתובת...</div></div>').join("") + '</div>' : "")) +
-      box(sw("drive", c.drive) + '🚗 זיהוי נסיעה</label><div style="font-size:15px;color:#555;margin-top:6px">כשהטלפון נוסע מעל 18 קמ"ש – אליעזר עובר <b>לבד</b> למצב נהיגה ואומר "שלום עוזיאל, אנחנו נמצאים כרגע במצב נהיגה" – גם כשאליעזר סגור. (אם הטלפון לא מרשה לפתוח את המסך לבד – תופיע הודעה, ולחיצה עליה פותחת.)</div>') +
       '<button class="sv" style="width:100%;padding:14px;font-size:19px;border:0;border-radius:14px;background:#27ae60;color:#fff">💾 שמור והפעל</button>' +
-      '<div style="font-size:13px;color:#888;margin-top:8px">בית כנסת ונסיעה עובדים לפי המיקום, ולכן תופיע למעלה התראה קטנה וקבועה "פרופיל חכם פעיל". אחרי הפעלה מחדש של הטלפון – לפתוח את אליעזר פעם אחת.</div></div>';
+      '<div style="font-size:13px;color:#888;margin-top:8px">שקט בבית כנסת עובד לפי המיקום, ולכן תופיע למעלה התראה קטנה וקבועה "פרופיל חכם פעיל". אחרי הפעלה מחדש של הטלפון – לפתוח את אליעזר פעם אחת.</div></div>';
     document.body.appendChild(o);
     o.querySelector(".x").onclick = () => o.remove();
     const dn = o.querySelector(".dn"); if(dn) dn.onclick = () => { try{ RobiPhone.openDndAccess(); }catch(e){} };
@@ -6345,7 +6344,7 @@ if(window.ROBI_KIND === "ozer"){
     o.querySelectorAll("[data-del]").forEach(bt => bt.onclick = () => { if(!confirm("למחוק את בית כנסת מספר " + (+bt.dataset.del + 1) + "?")) return; const s = status().shuls || []; s.splice(+bt.dataset.del, 1); const cc = get(); cc.shuls = s; apply(cc); delete cc.shuls; localStorage.setItem("ozProfile", JSON.stringify(cc)); window.profilePanel(); });
     o.querySelector(".sv").onclick = () => {
       const n = {night: o.querySelector('[data-k="night"]').checked, from: o.querySelector(".fr").value || "21:00", to: o.querySelector(".to").value || "07:00",
-        shul: o.querySelector('[data-k="shul"]').checked, drive: o.querySelector('[data-k="drive"]').checked};
+        shul: o.querySelector('[data-k="shul"]').checked, drive: false};
       const r = apply(n);
       toast(r === "ok" ? "✅ נשמר והופעל" : r === "no" ? "נשמר – יופעל אחרי התקנת האפליקציה החדשה" : "❌ " + r);
       window.profilePanel();
