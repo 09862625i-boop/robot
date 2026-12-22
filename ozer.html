@@ -6672,6 +6672,7 @@ if(window.ROBI_KIND === "ozer"){
       b.onclick = () => { c.remove(); fn(); }; row.appendChild(b); };
     mk("🔕 פרופיל חכם", "שקט · בית כנסת · נסיעה", "#2c3e50", () => window.profilePanel());
     mk("📵 שיחות", "שנחסמו היום", "#8e44ad", () => callsPanel());
+    mk("🎯 תרגול", "פגישה · מבחן", "#2a6f97", () => { location.href = "practice.html"; });
     c.appendChild(row); };
   new MutationObserver(addCards).observe(document.documentElement, {childList: true, subtree: true});
   addCards();
@@ -6681,6 +6682,8 @@ if(window.ROBI_KIND === "ozer"){
   if(_menu) window.openChatMenu = function(){
     _menu.apply(this, arguments);
     const m = document.getElementById("chatMenu"); if(!m || m.querySelector('[data-ac]')) return;
+    const pr = document.createElement("div"); pr.dataset.pr = "1"; pr.textContent = "🎯 תרגול – הכנה לפגישה / למבחן";
+    pr.onclick = ev => { ev.stopPropagation(); location.href = "practice.html"; }; m.appendChild(pr);
     const cl = document.createElement("div"); cl.dataset.calls = "1"; cl.textContent = "📵 שיחות שנחסמו";
     cl.onclick = ev => { ev.stopPropagation(); m.remove(); callsPanel(); }; m.appendChild(cl);
     const ic = document.createElement("div"); ic.dataset.car = "1"; ic.textContent = "🚗 איפה הרכב? (ניווט ברגל)";

@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🎯 תרגול – הכנה לפגישה ולמבחן</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,"Segoe UI",sans-serif;background:#f1f4f9;color:#1d2433;font-size:18px}
+  header{background:#1f3a5f;color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+  header b{font-size:21px;flex:1}
+  header button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:16px}
+  main{max-width:720px;margin:0 auto;padding:14px}
+  .card{background:#fff;border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+  .big{display:block;width:100%;border:0;border-radius:20px;padding:22px 16px;margin-bottom:14px;color:#fff;font-size:24px;font-weight:bold;text-align:right}
+  .big small{display:block;font-size:15px;font-weight:normal;opacity:.9;margin-top:6px}
+  label{display:block;font-weight:bold;margin:12px 0 6px}
+  input,textarea,select{width:100%;font-size:17px;padding:10px;border:1px solid #c9d2e0;border-radius:12px;font-family:inherit;background:#fbfcfe}
+  textarea{min-height:110px;resize:vertical}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .row>*{flex:1}
+  .btn{border:0;border-radius:14px;padding:14px;font-size:18px;font-weight:bold;color:#fff;background:#2a6f97;width:100%;margin-top:14px}
+  .btn.gray{background:#e3e8ef;color:#1d2433}
+  .btn.green{background:#2a9d8f}
+  .btn.orange{background:#e07a1f}
+  .muted{color:#667085;font-size:15px}
+  #chat{display:flex;flex-direction:column;gap:10px;padding-bottom:170px}
+  .msg{max-width:88%;padding:12px 14px;border-radius:16px;line-height:1.55;white-space:pre-wrap}
+  .bot{background:#fff;align-self:flex-start;border-top-right-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+  .me{background:#d8ecff;align-self:flex-end;border-top-left-radius:4px}
+  .sys{align-self:center;color:#667085;font-size:15px;background:none}
+  #bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #dde3ec;padding:10px;z-index:6}
+  #bar .in{display:flex;gap:8px;max-width:720px;margin:0 auto}
+  #bar textarea{min-height:52px;height:52px;flex:1}
+  #bar .send{width:64px;border:0;border-radius:14px;background:#2a6f97;color:#fff;font-size:24px}
+  #bar .mic{width:56px;border:0;border-radius:14px;background:#e3e8ef;font-size:22px}
+  #bar .acts{display:flex;gap:8px;max-width:720px;margin:8px auto 0}
+  #bar .acts button{flex:1;border:0;border-radius:12px;padding:10px;font-size:16px;font-weight:bold}
+  .score{font-size:46px;font-weight:bold;text-align:center;color:#2a6f97}
+  .hidden{display:none}
+  .chip{display:inline-block;background:#eef2f7;border-radius:10px;padding:6px 10px;margin:4px 0 0 6px;font-size:15px}
+  .saved{display:flex;align-items:center;gap:8px;border:1px solid #e3e8ef;border-radius:12px;padding:10px;margin-top:8px}
+  .saved b{flex:1}
+  .saved button{border:0;border-radius:10px;padding:8px 10px;font-size:15px}
+</style>
+</head>
+<body>
+<header><b>🎯 תרגול</b><button id="homeBtn">🏠 ראשי</button><button id="backEli">↩ אליעזר</button></header>
+<main id="app"></main>
+<div id="bar" class="hidden">
+  <div class="in"><button class="mic hidden" id="mic" title="דיבור">🎤</button><textarea id="txt" placeholder="כתוב את התשובה שלך..."></textarea><button class="send" id="send">➤</button></div>
+  <div class="acts"><button id="speak" style="background:#eef2f7">🔈 הקראה: כבויה</button><button id="finish" style="background:#2a9d8f;color:#fff">🏁 סיים וקבל ציון</button></div>
+</div>
+<script>
+// ======== settings: the "דוור" address + secret (shared with Eliezer on the phone) ========
+(function(){
+  const h = new URLSearchParams(location.hash.slice(1));
+  if(h.get("u")) localStorage.setItem("mailUrl", h.get("u"));
+  if(h.get("s")) localStorage.setItem("gasSecret", h.get("s"));
+  if(h.get("u") || h.get("s")) history.replaceState(null, "", location.pathname);
+})();
+const $ = s => document.querySelector(s);
+const app = $("#app");
+const MAXMAT = 7000;   // how much of the materials goes to the AI (the free plan has a per-minute limit)
+let S = null;          // the running session
+let speakOn = localStorage.getItem("prSpeak") === "1";
+
+async function ai(messages, max){
+  const url = localStorage.getItem("mailUrl"), sec = localStorage.getItem("gasSecret");
+  if(!url || !sec) throw new Error("nosetup");
+  for(let t = 0; t < 3; t++){
+    const r = await fetch(url, {method: "POST", headers: {"Content-Type": "text/plain"}, body: JSON.stringify({secret: sec, action: "groq", messages, max: max || 900})});
+    const j = await r.json();
+    if(j.text) return j.text;
+    if(j.error === "unknown") throw new Error("הדוור עוד לא עודכן לגרסה עם התרגול");
+    if(j.error === "no") throw new Error("הקוד הסודי של הדוור לא נכון");
+    if(String(j.error).includes("429")){ sys("⏳ רגע, המערכת עמוסה – מנסה שוב..."); await new Promise(r => setTimeout(r, 8000)); continue; }
+    throw new Error(j.error || "שגיאה");
+  }
+  throw new Error("המכסה של הדקה נגמרה – חכה דקה ונסה שוב");
+}
+
+function say(t){
+  if(!speakOn) return;
+  try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/[*#_>`]/g, "")); u.lang = "he-IL"; speechSynthesis.speak(u); }catch(e){}
+}
+const esc = s => String(s).replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
+const clean = t => String(t).replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#+\s*/gm, "");
+
+// ======== screens ========
+function home(){
+  S = null; $("#bar").classList.add("hidden");
+  if(!localStorage.getItem("mailUrl") || !localStorage.getItem("gasSecret")) return setup();
+  const saved = JSON.parse(localStorage.getItem("prSaved") || "[]");
+  app.innerHTML = `
+    <button class="big" style="background:#2a6f97" id="goMeet">🤝 הכנה לפגישה<small>הבוט משחק את האדם שתפגוש, ובסוף נותן ציון ותיקונים</small></button>
+    <button class="big" style="background:#7b4bb7" id="goExam">📚 הכנה למבחן<small>שאלות מתוך החומר שלך, לפי הרמה שתבחר, עם ציון בסוף</small></button>
+    ${saved.length ? `<div class="card"><b>📁 תרגולים שמורים</b><div class="muted">להתחיל שוב מאותם חומרים</div>${saved.map((x, i) => `<div class="saved"><b>${x.kind === "meet" ? "🤝" : "📚"} ${esc(x.title)}</b><button data-run="${i}" style="background:#2a9d8f;color:#fff">▶ שוב</button><button data-del="${i}" style="background:#fdecea">🗑</button></div>`).join("")}</div>` : ""}
+    <div class="card muted">🔒 החומרים נשלחים רק לבינה המלאכותית דרך הדוור הפרטי שלך, ונשמרים רק במכשיר הזה.<br><button class="btn gray" id="mailLink">📧 שלח לי קישור כדי לתרגל גם מהמחשב</button></div>`;
+  $("#goMeet").onclick = () => form("meet");
+  $("#goExam").onclick = () => form("exam");
+  app.querySelectorAll("[data-run]").forEach(b => b.onclick = () => start(saved[+b.dataset.run]));
+  app.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { if(!confirm("למחוק את התרגול השמור?")) return; saved.splice(+b.dataset.del, 1); localStorage.setItem("prSaved", JSON.stringify(saved)); home(); });
+  $("#mailLink").onclick = sendLink;
+}
+
+function setup(){
+  app.innerHTML = `<div class="card"><b>⚙️ הגדרה חד־פעמית</b>
+    <div class="muted" style="margin-top:6px">בטלפון, כשנכנסים דרך אליעזר, זה מתמלא לבד. במחשב: פותחים את הקישור שאליעזר שולח למייל ("📧 שלח לי קישור").</div>
+    <label>כתובת הדוור</label><input id="u" placeholder="https://script.google.com/macros/s/.../exec">
+    <label>הקוד הסודי</label><input id="s">
+    <button class="btn" id="ok">שמור</button></div>`;
+  $("#ok").onclick = () => { localStorage.setItem("mailUrl", $("#u").value.trim()); localStorage.setItem("gasSecret", $("#s").value.trim()); home(); };
+}
+
+async function sendLink(){
+  const u = localStorage.getItem("mailUrl"), s = localStorage.getItem("gasSecret");
+  const link = location.origin + location.pathname + "#u=" + encodeURIComponent(u) + "&s=" + encodeURIComponent(s);
+  try{
+    const r = await fetch(u, {method: "POST", headers: {"Content-Type": "text/plain"}, body: JSON.stringify({token: "tomi-ac168c0df034", subject: "🎯 קישור לתרגול מהמחשב", body: "לחץ על הקישור במחשב (פעם אחת), והתרגול יעבוד שם:\n\n" + link + "\n\nאל תעביר את הקישור הזה לאף אחד – יש בו את הקוד הפרטי של הדוור שלך."})});
+    alert((await r.text()) === "ok" ? "✅ נשלח למייל שלך" : "לא הצלחתי לשלוח");
+  }catch(e){ alert("לא הצלחתי לשלוח: " + e.message); }
+}
+
+function form(kind){
+  const m = kind === "meet";
+  app.innerHTML = `<div class="card">
+    <b style="font-size:21px">${m ? "🤝 הכנה לפגישה" : "📚 הכנה למבחן"}</b>
+    ${m ? `
+      <label>עם מי הפגישה? (שם ותפקיד)</label><input id="who" placeholder="למשל: צחי שלו, מנכ״ל קבוצת שלו">
+      <label>על מה הפגישה?</label><input id="about" placeholder="למשל: הצגת SmartEdu 360 ובקשה לשיתוף פעולה">
+      <label>מה אני רוצה להשיג בפגישה?</label><input id="goal" placeholder="למשל: שיסכים לפיילוט">
+      <label>איזה סוג של בן־שיח?</label><select id="tough"><option value="נעים ופתוח">😊 נעים ופתוח</option><option value="ענייני וקצת סקפטי" selected>🤔 ענייני וקצת סקפטי</option><option value="קשוח, ממהר ומקשה בשאלות">😠 קשוח וממהר</option></select>`
+    : `
+      <label>נושא המבחן</label><input id="about" placeholder="למשל: תולדות החינוך – שיעור 3">
+      <label>רמה</label><select id="level"><option>מתחיל</option><option selected>סטודנט שנה ב׳</option><option>מתקדם</option></select>
+      <div class="row"><div><label>סוג שאלות</label><select id="qtype"><option value="אמריקאיות (4 תשובות)">אמריקאיות</option><option value="פתוחות">פתוחות</option><option value="מעורב – גם אמריקאיות וגם פתוחות" selected>מעורב</option></select></div>
+      <div><label>כמה שאלות</label><select id="qn"><option>5</option><option selected>10</option><option>15</option></select></div></div>`}
+    <label>חומרים (להדביק טקסט, או להעלות קובץ)</label>
+    <textarea id="mat" placeholder="${m ? "מה ידוע על האדם, על החברה שלו, מה כדאי להדגיש..." : "החומר למבחן: סיכומים, מאמר, הרצאה..."}"></textarea>
+    <input type="file" id="file" accept=".txt,.pdf,.docx" multiple style="margin-top:8px">
+    <div class="muted" id="matInfo">אפשר להעלות PDF, Word או טקסט.</div>
+    <label>שם לשמירה (כדי להתחיל שוב בפעם הבאה)</label><input id="title" placeholder="${m ? "פגישה עם..." : "מבחן ב..."}">
+    <button class="btn ${m ? "" : "orange"}" id="go">▶ התחל</button>
+    <button class="btn gray" id="cancel">ביטול</button></div>`;
+  const info = () => { const n = $("#mat").value.length; $("#matInfo").textContent = n > MAXMAT ? `⚠️ יש ${n} תווים – הבוט ישתמש ב-${MAXMAT} הראשונים (מגבלה של התוכנית החינמית). כדאי להשאיר רק את החשוב.` : `${n} תווים של חומר.`; };
+  $("#mat").oninput = info;
+  $("#file").onchange = async e => {
+    for(const f of e.target.files){
+      $("#matInfo").textContent = "⏳ קורא את " + f.name + "...";
+      try{ $("#mat").value += (($("#mat").value ? "\n\n" : "") + await readFile(f)); }catch(er){ alert("לא הצלחתי לקרוא את " + f.name); }
+    }
+    info();
+  };
+  $("#cancel").onclick = home;
+  $("#go").onclick = () => {
+    const c = {kind, about: $("#about").value.trim(), mat: $("#mat").value.trim(), title: $("#title").value.trim()};
+    if(m){ c.who = $("#who").value.trim(); c.goal = $("#goal").value.trim(); c.tough = $("#tough").value; if(!c.who){ alert("כתוב עם מי הפגישה"); return; } }
+    else { c.level = $("#level").value; c.qtype = $("#qtype").value; c.qn = +$("#qn").value; if(!c.about && !c.mat){ alert("כתוב נושא או הוסף חומר"); return; } }
+    c.title = c.title || (m ? "פגישה עם " + c.who : (c.about || "מבחן"));
+    const saved = JSON.parse(localStorage.getItem("prSaved") || "[]").filter(x => x.title !== c.title);
+    saved.unshift(c); localStorage.setItem("prSaved", JSON.stringify(saved.slice(0, 12)));
+    start(c);
+  };
+}
+
+async function readFile(f){
+  const n = f.name.toLowerCase();
+  if(n.endsWith(".pdf")){
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const pdf = await pdfjsLib.getDocument({data: await f.arrayBuffer()}).promise; let t = "";
+    for(let p = 1; p <= Math.min(pdf.numPages, 40); p++){ const c = await (await pdf.getPage(p)).getTextContent(); t += c.items.map(i => i.str).join(" ") + "\n"; }
+    return t;
+  }
+  if(n.endsWith(".docx")) return (await mammoth.extractRawText({arrayBuffer: await f.arrayBuffer()})).value;
+  return await f.text();
+}
+
+// ======== the practice itself ========
+function sysPrompt(c){
+  const mat = c.mat ? c.mat.slice(0, MAXMAT) : "(לא הועלו חומרים)";
+  if(c.kind === "meet") return `אתה משחק תפקיד בתרגול פגישה. אתה ${c.who}. עוזיאל בא אליך לפגישה בנושא: ${c.about || "לא צוין"}.
+המטרה שלו (אל תגלה שאתה יודע): ${c.goal || "לא צוינה"}.
+אופי: ${c.tough}. התנהג כמו האדם האמיתי לפי החומרים: שאל שאלות אמיתיות וקשות, בקש מספרים, דוגמאות והוכחות, העלה התנגדויות סבירות. אל תסכים מהר מדי.
+כללים: דבר עברית טבעית ומדוברת. תשובה קצרה (1–4 משפטים) ושאלה אחת בכל פעם. לעולם אל תצא מהדמות, אל תיתן עצות ואל תכתוב ציונים במהלך השיחה. אל תמציא פרטים מהותיים שסותרים את החומרים.
+חומרים על האדם והפגישה:
+"""${mat}"""`;
+  return `אתה בוחן בתרגול למבחן. נושא: ${c.about || "לפי החומר"}. רמה: ${c.level}. סוג שאלות: ${c.qtype}. מספר שאלות: ${c.qn}.
+כללים: שאל שאלה אחת בכל פעם, רק מתוך החומר. מספר כל שאלה ("שאלה 3 מתוך ${c.qn}"). בשאלה אמריקאית תן 4 תשובות א/ב/ג/ד.
+אחרי כל תשובה של הסטודנט: אמור אם צדק (✅/❌/בחלקו), הסבר בקצרה מה הנכון ולמה, ואז שאל את השאלה הבאה. בסוף כל השאלות כתוב "סיימנו את השאלות" ואל תשאל עוד.
+עברית פשוטה וברורה, בלי עיצוב מסובך.
+החומר:
+"""${mat}"""`;
+}
+
+async function start(c){
+  S = {c, msgs: [{role: "system", content: sysPrompt(c)}], done: false};
+  app.innerHTML = `<div class="card"><b>${c.kind === "meet" ? "🤝 " + esc(c.who) : "📚 " + esc(c.about || c.title)}</b><div class="muted">${c.kind === "meet" ? "את הפגישה אתה פותח – כתוב איך היית מתחיל. בסוף לחץ 🏁 לקבלת ציון." : "עונים על כל שאלה. בסוף לחץ 🏁 לקבלת ציון."}</div></div><div id="chat"></div>`;
+  $("#bar").classList.remove("hidden");
+  $("#speak").textContent = speakOn ? "🔊 הקראה: דלוקה" : "🔈 הקראה: כבויה";
+  if(c.kind === "meet"){ sys(`🚪 אתה נכנס לפגישה עם ${c.who}. כתוב את המשפט הראשון שלך.`); }
+  else { S.msgs.push({role: "user", content: "אני מוכן, תתחיל בשאלה הראשונה."}); await botTurn(); }
+}
+function bubble(cls, t){ const d = document.createElement("div"); d.className = "msg " + cls; d.textContent = t; $("#chat").appendChild(d); window.scrollTo(0, document.body.scrollHeight); return d; }
+function sys(t){ return bubble("sys", t); }
+async function botTurn(){
+  const w = sys("✍️ ...");
+  try{
+    const hist = [S.msgs[0]].concat(S.msgs.slice(1).slice(-14));   // keep it short for the free plan
+    const t = clean(await ai(hist, 700));
+    w.remove(); S.msgs.push({role: "assistant", content: t}); bubble("bot", t); say(t);
+  }catch(e){ w.remove(); sys(e.message === "nosetup" ? "⚙️ חסרה הגדרה – חזור למסך הראשי" : "❌ " + e.message); }
+}
+async function send(){
+  const t = $("#txt").value.trim(); if(!t || !S) return;
+  $("#txt").value = ""; bubble("me", t); S.msgs.push({role: "user", content: t});
+  await botTurn();
+}
+async function finish(){
+  if(!S || S.msgs.length < 3){ alert("עוד לא היה מספיק תרגול"); return; }
+  $("#bar").classList.add("hidden");
+  const c = S.c, conv = S.msgs.slice(1).map(m => (m.role === "user" ? "עוזיאל: " : (c.kind === "meet" ? c.who + ": " : "הבוחן: ")) + m.content).join("\n");
+  const w = sys("📊 מחשב ציון...");
+  const ask = c.kind === "meet"
+    ? `אתה מאמן מומחה לפגישות עסקיות ומכירות. נתח את הפגישה של עוזיאל עם ${c.who} (נושא: ${c.about}; המטרה שלו: ${c.goal || "לא צוינה"}).
+כתוב בעברית פשוטה, בדיוק במבנה הזה:
+ציון: X/100
+✅ מה היה טוב: (3 נקודות)
+🔧 מה לתקן: (3–5 נקודות, כל אחת עם דוגמה מהשיחה)
+💬 משפטים מוכנים להגיד בפעם הבאה: (3 משפטים)
+❓ שאלות קשות שכדאי להתכונן אליהן: (3 שאלות)`
+    : `אתה מורה. בדוק את התרגול למבחן (נושא: ${c.about}; רמה: ${c.level}). כתוב בעברית פשוטה, בדיוק במבנה הזה:
+ציון: X/100
+✅ מה אתה יודע טוב:
+📌 מה לחזור עליו: (נושאים מדויקים מהחומר)
+💡 טיפ למבחן:`;
+  try{
+    const t = clean(await ai([{role: "system", content: ask}, {role: "user", content: "התרגול:\n" + conv.slice(-9000)}], 1100));
+    w.remove();
+    const sc = (t.match(/ציון:\s*(\d{1,3})/) || [])[1];
+    const card = document.createElement("div"); card.className = "card";
+    card.innerHTML = (sc ? `<div class="score">${sc}/100</div>` : "") + `<div style="white-space:pre-wrap;line-height:1.6">${esc(t.replace(/ציון:\s*\d{1,3}\s*\/\s*100\s*/, ""))}</div>
+      <button class="btn green" id="again">🔁 עוד פעם מההתחלה</button><button class="btn gray" id="toHome">🏠 למסך הראשי</button>`;
+    $("#chat").appendChild(card); window.scrollTo(0, document.body.scrollHeight);
+    card.querySelector("#again").onclick = () => start(c); card.querySelector("#toHome").onclick = home;
+    say(sc ? "הציון שלך: " + sc : "");
+  }catch(e){ w.remove(); sys("❌ " + e.message); $("#bar").classList.remove("hidden"); }
+}
+
+// ======== buttons ========
+$("#send").onclick = send;
+$("#txt").addEventListener("keydown", e => { if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); send(); } });
+$("#finish").onclick = finish;
+$("#speak").onclick = () => { speakOn = !speakOn; localStorage.setItem("prSpeak", speakOn ? "1" : "0"); $("#speak").textContent = speakOn ? "🔊 הקראה: דלוקה" : "🔈 הקראה: כבויה"; if(!speakOn) try{ speechSynthesis.cancel(); }catch(e){} };
+$("#homeBtn").onclick = () => { if(S && S.msgs.length > 2 && !confirm("לצאת מהתרגול?")) return; home(); };
+$("#backEli").onclick = () => { location.href = "ozer.html"; };
+if(!window.RobiPhone) $("#backEli").classList.add("hidden");
+// 🎤 dictation where the browser has it (Chrome on the computer)
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if(SR){ const m = $("#mic"); m.classList.remove("hidden"); let r = null;
+  m.onclick = () => { if(r){ r.stop(); return; } r = new SR(); r.lang = "he-IL"; r.interimResults = false;
+    r.onresult = e => { $("#txt").value += ($("#txt").value ? " " : "") + e.results[0][0].transcript; };
+    r.onend = () => { r = null; m.textContent = "🎤"; }; m.textContent = "⏺"; r.start(); }; }
+home();
+</script>
+</body>
+</html>
