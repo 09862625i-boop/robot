@@ -6297,6 +6297,9 @@ if(window.ROBI_KIND === "ozer"){
     return new Promise(res => {
       if(!has()){ const m = "צריך קודם להתקין את האפליקציה החדשה של אליעזר"; if(!quiet) toast(m); return res(m); }
       navigator.geolocation.getCurrentPosition(p => {
+        // the same synagogue saved again (the location "jumps" a little indoors) → replace it, not a second line
+        try{ const R = Math.PI / 180, old = status().shuls || [], keep = old.filter(x => { const dx = (x.lon - p.coords.longitude) * R * Math.cos(x.lat * R), dy = (x.lat - p.coords.latitude) * R; return Math.sqrt(dx * dx + dy * dy) * 6371000 > 50; });
+          if(keep.length < old.length){ const cc = get(); cc.shul = true; cc.shuls = keep; RobiPhone.profileSet(JSON.stringify(cc)); } }catch(e){}
         const r = RobiPhone.profileAddShul(p.coords.latitude, p.coords.longitude, name || "בית כנסת");
         const c = get(); c.shul = true; localStorage.setItem("ozProfile", JSON.stringify(c));
         const m = r === "ok" ? "🕍 שמרתי את המקום. הטלפון בשקט עכשיו, ומעכשיו כל פעם שתהיה כאן – ישתיק לבד, ויחזור לרגיל כשתצא."
@@ -6332,7 +6335,7 @@ if(window.ROBI_KIND === "ozer"){
       box(sw("night", c.night) + '🌙 שעות שקט כל יום</label><div style="font-size:15px;color:#555;margin:6px 0">שקט מוחלט – <b>רק השעון המעורר</b> מצלצל. בלי שיחות, הודעות והתראות.</div>' +
         'מ-<input type="time" class="fr" value="' + c.from + '" style="font-size:18px;padding:4px"> עד <input type="time" class="to" value="' + c.to + '" style="font-size:18px;padding:4px">') +
       box(sw("shul", c.shul) + '🕍 שקט בבית כנסת</label><div style="font-size:15px;color:#555;margin-top:6px">כשאתה עומד כמה דקות בבית כנסת (לפי המפה), תקפוץ שאלה: <b>"אתה בבית כנסת? להשתיק?"</b>. עונים "כן" – והטלפון בשקט. כשמתרחקים כ-80 מטר – <b>חוזר לרגיל לבד</b>. בית כנסת שאמרת עליו "כן" – בפעם הבאה ישתיק בלי לשאול.</div>' +
-        ((st.shuls || []).length ? '<div style="margin-top:8px;font-size:15px"><b>בתי הכנסת שלי:</b>' + st.shuls.map((s, i) => '<div style="background:#f6f6f6;border-radius:10px;padding:8px;margin-top:6px"><div style="display:flex;align-items:center;gap:6px">🕍 <b style="flex:1">' + (i + 1) + '. ' + (s.name || "בית כנסת") + '</b><button data-map="' + i + '" style="border:0;background:#e3f2fd;border-radius:8px;padding:6px 8px">🗺 מפה</button><button data-del="' + i + '" style="border:0;background:#fdecea;border-radius:8px;padding:6px 8px">🗑 מחק</button></div><div class="shAd" data-i="' + i + '" style="font-size:14px;color:#555;margin-top:4px">📍 מחפש כתובת...</div></div>').join("") + '</div>' : "")) +
+        ((st.shuls || []).length ? '<div style="margin-top:8px;font-size:15px"><b>בתי הכנסת שלי:</b>' + st.shuls.map((s, i) => '<div style="background:#f6f6f6;border-radius:10px;padding:8px;margin-top:6px"><div style="display:flex;align-items:center;gap:6px">🕍 <b style="flex:1">' + (i + 1) + '. ' + (s.name || "בית כנסת") + '</b><button data-map="' + i + '" style="border:0;background:#e3f2fd;color:#123;border-radius:8px;padding:6px 8px">🗺 מפה</button><button data-del="' + i + '" style="border:0;background:#fdecea;color:#811;border-radius:8px;padding:6px 8px">🗑 מחק</button></div><div class="shAd" data-i="' + i + '" style="font-size:14px;color:#555;margin-top:4px">📍 מחפש כתובת...</div></div>').join("") + '</div>' : "")) +
       (has() && RobiPhone.homeSave ? box('<b style="font-size:18px">🏠 מצב בית</b><div style="font-size:15px;color:#555;margin-top:6px">' + (st.home ? (st.homeOn ? "✅ פועל. " : "כבוי. ") + (st.atHome ? "אתה בבית עכשיו." : "") : "עוד לא שמרת איפה הבית. כשאתה בבית – לחץ כאן למטה.") + '</div><button class="hh" style="width:100%;margin-top:8px;padding:12px;font-size:17px;border:0;border-radius:12px;background:#2c3e50;color:#fff">🏠 אני בבית – זכור את המקום</button>' + (st.home ? '<button class="ho" style="width:100%;margin-top:8px;padding:10px;font-size:16px;border:0;border-radius:12px;background:#e3e7ee;color:#222">' + (st.homeOn ? "כבה מצב בית" : "הפעל מצב בית") + '</button>' : "")) : "") +
       '<button class="sv" style="width:100%;padding:14px;font-size:19px;border:0;border-radius:14px;background:#27ae60;color:#fff">💾 שמור והפעל</button>' +
       '<div style="font-size:13px;color:#888;margin-top:8px">שקט בבית כנסת עובד לפי המיקום, ולכן תופיע למעלה התראה קטנה וקבועה "פרופיל חכם פעיל". אחרי הפעלה מחדש של הטלפון – לפתוח את אליעזר פעם אחת.</div></div>';
@@ -6351,8 +6354,9 @@ if(window.ROBI_KIND === "ozer"){
       try{ const j = await (await fetch("https://nominatim.openstreetmap.org/reverse?format=json&accept-language=he&zoom=18&lat=" + x.lat + "&lon=" + x.lon)).json(); const a = j.address || {};
         const t = [[a.road, a.house_number].filter(Boolean).join(" "), a.city || a.town || a.village || a.suburb].filter(Boolean).join(", ") || j.display_name || ""; if(t) localStorage.setItem(k, t); return t; }catch(e){ return ""; }
     }
-    async function fillAd(){ for(const el of o.querySelectorAll(".shAd")){ const x = shs[+el.dataset.i]; if(!x) continue; const t = await adr(x); let d = "";
-      if(me){ const m = dm(me.latitude, me.longitude, x.lat, x.lon); d = m < 120 ? " · ⭐ אתה כאן עכשיו" : " · " + (m < 1000 ? m + " מטר ממך" : (m / 1000).toFixed(1) + " ק\"מ ממך"); }
+    async function fillAd(){ const all = me ? shs.map(x => dm(me.latitude, me.longitude, x.lat, x.lon)) : [], near = Math.min(...all);   // only the closest one can be "here"
+      for(const el of o.querySelectorAll(".shAd")){ const x = shs[+el.dataset.i]; if(!x) continue; const t = await adr(x); let d = "";
+      if(me){ const m = dm(me.latitude, me.longitude, x.lat, x.lon); d = m < 120 && m === near ? " · ⭐ אתה כאן עכשיו" : " · " + (m < 1000 ? m + " מטר ממך" : (m / 1000).toFixed(1) + " ק\"מ ממך"); }
       el.textContent = "📍 " + (t || "לא מצאתי כתובת – לחץ 'מפה'") + d; } }
     fillAd();
     o.querySelectorAll("[data-del]").forEach(bt => bt.onclick = () => { if(!confirm("למחוק את בית כנסת מספר " + (+bt.dataset.del + 1) + "?")) return; const s = status().shuls || []; s.splice(+bt.dataset.del, 1); const cc = get(); cc.shuls = s; apply(cc); delete cc.shuls; localStorage.setItem("ozProfile", JSON.stringify(cc)); window.profilePanel(); });
