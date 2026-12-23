@@ -13,7 +13,7 @@
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
 
     <application android:label="${appLabel}" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
-        android:supportsRtl="true" android:usesCleartextTraffic="true" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:supportsRtl="true" android:networkSecurityConfig="@xml/net" android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <activity android:name=".MasnenActivity" android:exported="true" android:screenOrientation="portrait">
             <intent-filter>

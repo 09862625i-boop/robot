@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- new_roots: public root certificates (from Mozilla's list) that phones without system updates don't know. The Israeli government sites use them since Dec 2026. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/new_roots" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

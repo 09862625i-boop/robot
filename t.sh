@@ -24,19 +24,18 @@ adb shell settings put secure enabled_accessibility_services $P/com.uziel.robot.
 adb shell dpm set-active-admin $P/com.uziel.robot.AdminReceiver
 adb shell am start -n $P/com.uziel.robot.MasnenActivity; sleep 8; snap 01offer
 tap out/01offer.xml "הפעל"; sleep 5; snap 02role
-adb shell cmd role add-role-holder android.app.role.BROWSER $P
+tap out/02role.xml "משמרת הקודש"; sleep 2; snap 03role; tap out/03role.xml "Set as default"; sleep 3
+echo "@@ holder: $(adb shell cmd role get-role-holders android.app.role.BROWSER)"
 go(){ adb shell am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "$1"; sleep ${3:-14}; snap $2; }
-close(){ tap out/$1.xml "סגור"; sleep 3; }
-go "https://www.gov.il/he" 01gov 30; close 01gov
-go "https://www.btl.gov.il/" 02btl 22
-go "https://www.gov.il/he/service/israel-tax-refund" 03gov 25
-go "https://www.taasuka.gov.il/" 04taasuka 22; close 04taasuka
-go "https://www.misim.gov.il/" 05misim 20
-go "https://example.org/" 06ex 12
-go "https://www.iana.org/" 07iana 12
-adb shell input keyevent 4; sleep 3; snap 08back
-echo "@@ --- old way"; curl -s -m 20 -A "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36" -o /dev/null -w '@@ curl gov %{http_code} %{time_total}\n' https://www.gov.il/he
-adb logcat -d | grep -iE 'chromium|cr_' | tail -25 | sed 's/^/@@ /'
+go "https://www.gov.il/he" 11gov 28
+go "https://www.taasuka.gov.il/" 12taasuka 22
+go "https://login.gov.il/" 13login 20
+go "https://www.btl.gov.il/" 14btl 20
+go "https://expired.badssl.com/" 15badcert 12
+go "https://self-signed.badssl.com/" 16badcert 12
+go "https://example.org/" 17ex 12; adb shell input swipe 500 1500 500 300 300; sleep 2; snap 18ex; tap out/18ex.xml "Learn more"; sleep 1; adb exec-out screencap -p > out/19toast.png; sleep 4; snap 19other
+go "https://www.instagram.com/x" 20insta 6
+adb logcat -d | grep -iE 'cr_X509|handshake' | tail | sed 's/^/@@ /'
 adb logcat -d | grep -E 'FATAL|E AndroidRuntime' | head -30 | sed 's/^/@@ /'
 adb shell run-as $P cat shared_prefs/masnen.xml | grep -o 'קישור חסום[^&]*' | sed 's/^/@@ log /'
 true

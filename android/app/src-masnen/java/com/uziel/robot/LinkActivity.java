@@ -212,6 +212,10 @@ public class LinkActivity extends Activity {
             }
             @Override public void onPageCommitVisible(WebView v, String u) { if (u != null && !u.startsWith("about:") && !failed) { committed = true; status(null); } }
             @Override public void onPageFinished(WebView v, String u) { bar.setVisibility(View.INVISIBLE); if (u == null || u.startsWith("about:")) return; h.removeCallbacks(lockSoon); h.postDelayed(lockSoon, 2500); }
+            @Override public void onReceivedSslError(WebView v, android.webkit.SslErrorHandler sh, android.net.http.SslError e) {
+                sh.cancel();   // never skip this check
+                if (!committed) { failed = true; status("האתר לא נפתח, כי תעודת האבטחה שלו לא תקינה.\n\nבדוק שהתאריך והשעה בטלפון נכונים."); }
+            }
             @Override public void onReceivedError(WebView v, WebResourceRequest q, WebResourceError e) { if (q.isForMainFrame()) { failed = true; committed = false; status("האתר לא נפתח.\n\nבדוק שיש אינטרנט, ולחץ על ↻ למעלה."); } }
         });
         web.setWebChromeClient(new WebChromeClient() {
