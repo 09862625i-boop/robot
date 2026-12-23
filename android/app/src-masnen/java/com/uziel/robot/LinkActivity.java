@@ -134,10 +134,10 @@ public class LinkActivity extends Activity {
         final Uri a = Uri.parse(u); final String host = Links.clean(a.getHost()); final int my = nav;
         if (free()) { web.loadUrl(u); return; }
         if (Links.bad(host, a.getPath(), Uri.decode(u))) { blocked(host); return; }
-        if (fine(host)) { web.loadUrl(u); return; }
+        if (fine(host)) { if (!committed) status("טוען את האתר..."); web.loadUrl(u); return; }
         new Thread(() -> { final int v = ask(host); runOnUiThread(() -> {
             if (my != nav || isFinishing()) return;
-            if (v == 1) web.loadUrl(u); else if (v == 2) blocked(host);
+            if (v == 1) { if (!committed) status("טוען את האתר..."); web.loadUrl(u); } else if (v == 2) blocked(host);
             else if (committed) say("לא הצלחתי לבדוק את הדף. נסה שוב"); else status("לא הצלחתי לבדוק את הקישור.\n\nבדוק שיש אינטרנט, ולחץ על ↻ למעלה.");
         }); }).start();
     }
@@ -286,7 +286,7 @@ public class LinkActivity extends Activity {
         startActivity(new Intent(this, BlockActivity.class).putExtra("link", first).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
         close();
     }
-    private void status(String t) { msg.setText(t == null ? "" : t); msg.setVisibility(t == null ? View.GONE : View.VISIBLE); web.setVisibility(t == null ? View.VISIBLE : View.INVISIBLE); if (t != null && !t.startsWith("בודק")) bar.setVisibility(View.INVISIBLE); }
+    private void status(String t) { msg.setText(t == null ? "" : t); msg.setVisibility(t == null ? View.GONE : View.VISIBLE); web.setVisibility(t == null ? View.VISIBLE : View.INVISIBLE); if (t != null && !t.startsWith("בודק") && !t.startsWith("טוען")) bar.setVisibility(View.INVISIBLE); }
     private void say(String t) { Toast.makeText(this, t, Toast.LENGTH_LONG).show(); }
     private void close() { if (Build.VERSION.SDK_INT >= 21) finishAndRemoveTask(); else finish(); }
     @Override public void onBackPressed() { if (locked != null && web.getVisibility() == View.VISIBLE && web.canGoBack()) web.goBack(); else close(); }
