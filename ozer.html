@@ -414,11 +414,13 @@ async function start(){
   if(!window.ROBI_NAME){ status("מפעיל מצלמה...");
   try{ video.srcObject = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user", width:{ideal:640}, height:{ideal:480}}}); try{ await video.play(); }catch(e){} }
   catch(e){ throw new Error("המצלמה: " + explain(e)); } }
+  if(window.ROBI_KIND !== "ozer"){   // Eliezer: the microphone opens only when a conversation starts (an open microphone = the car shows a "call" and mutes the radio)
   status("מפעיל מיקרופון...");
   let mic;
   try{ mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:true, autoGainControl:false, channelCount:1}}); }
   catch(e){ throw new Error("המיקרופון: " + explain(e)); }
   try{ startAudio(mic); } catch(e){ throw new Error("האוזניים: " + e.message); }
+  }
   loadCalendar();
   status("מוכן ✔ – לחץ 'התחל שיחה'");
   appReady = true; faceTalk.style.opacity = 1; talkBtn.style.opacity = 1;
@@ -2357,7 +2359,7 @@ function forceReady(why){
   tech("ממשיך בלי לחכות: " + why);
   appReady = true; faceTalk.style.opacity = 1; talkBtn.style.opacity = 1;
   try{ faceMode(true); }catch(e){}
-  ensureMic();
+  if(window.ROBI_KIND !== "ozer") ensureMic();
   if(wantStart === "talk"){ wantStart = ""; toggleTalk(); } else if(wantStart === "meet"){ wantStart = ""; startMeeting(); }
   else if(!talking) setTimeout(showChooser, 600);
 }
@@ -6943,6 +6945,46 @@ if(window.ROBI_KIND === "ozer"){
   };
 })();
 }
+</script>
+<script>
+// ================= 📻 הרכב והרדיו: אליעזר לא מחזיק את המיקרופון והרמקול כשלא מדברים איתו =================
+// WHY: an open microphone (or a sound channel left running) makes the phone open a "call" over the car's Bluetooth, and the car mutes the radio.
+// This used to be done only inside driving mode; the automatic driving mode was removed (app 171), so in the car nothing let go any more.
+// Phone calls are not touched: Android itself sends them to the car or to the earpiece.
+if(window.ROBI_KIND === "ozer"){ (function(){
+  let openedAt = 0, triedAt = 0;
+  const micOn = () => !!(typeof audioCtx !== "undefined" && audioCtx && audioCtx.state !== "closed");
+  const live = () => isLive() && liveReady;
+  function needMic(){
+    if(meetingOn || window.videoOn) return true;            // recording a lesson / video – as before, also in the background
+    if(window.driveOn || !talking || typingMode) return false;
+    return !document.hidden || live();
+  }
+  function freeMic(){
+    try{ if(window.micStream) window.micStream.getTracks().forEach(t => t.stop()); }catch(e){}
+    try{ if(audioCtx && audioCtx.state !== "closed") audioCtx.close(); }catch(e){}
+    if(audioCtx || window.micStream) tech("📻 המיקרופון שוחרר (לא בשיחה)");
+    audioCtx = null; window.micStream = null; window.__micPaused = false; recording = false;
+  }
+  function tick(){
+    try{
+      const now = Date.now();
+      // a conversation left open with nobody talking for 2 minutes (and no live line) – end it
+      if(talking && !typingMode && !meetingOn && !window.videoOn && !document.hidden && !live() && micOn() && now - Math.max(lastActivity, openedAt) > 120000){ toggleTalk(); }
+      if(needMic()){
+        if(!micOn() && !micStarting && now - triedAt > 60000){ triedAt = now; openedAt = now; ensureMic(); }
+      } else if((micOn() || window.micStream) && !micStarting) freeMic();
+      if(micOn() && !openedAt) openedAt = now; if(!micOn()) openedAt = micStarting ? openedAt : 0;
+      // the speaker channel: open only while something is really playing
+      if(playCtx && playCtx.state === "running" && !songPlaying() && !meetingOn && !live() && playCtx.currentTime > playUntil + 1.5 && (document.hidden || window.driveOn || !talking || typingMode)) playCtx.suspend();
+    }catch(e){}
+  }
+  setInterval(tick, 1500);
+  document.addEventListener("visibilitychange", () => { triedAt = 0; tick(); });
+  const _tt = toggleTyping; toggleTyping = function(){ _tt.apply(this, arguments); triedAt = 0; setTimeout(tick, 300); };
+  const _tk = toggleTalk; toggleTalk = function(){ const r = _tk.apply(this, arguments); triedAt = Date.now() - 57000; openedAt = Date.now(); if(!talking) setTimeout(tick, 300); return r; };
+  window.__soundState = () => ({mic: micOn(), stream: !!window.micStream, play: playCtx ? playCtx.state : "none", need: needMic(), talking, typingMode});
+})(); }
 </script>
 </body>
 </html>
