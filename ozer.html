@@ -5094,15 +5094,13 @@ if(window.ROBI_KIND === "ozer"){
 if(window.ROBI_KIND === "ozer"){
   window.ozHidden = function(){
     document.querySelectorAll(".ozHid").forEach(x => x.remove());
-    const o = document.createElement("div"); o.className = "ozHid";
+    const o = document.createElement("div"); o.className = "ozHid"; o.dataset.noBackBtn = "1";
     o.style.cssText = "position:fixed;inset:0;z-index:100900;background:#000a;display:flex;align-items:center;justify-content:center;direction:rtl";
-    o.innerHTML = '<div style="background:#fff;border-radius:20px;padding:18px;width:85%;max-width:360px;display:grid;gap:12px">' +
-      '<button class="a" style="padding:18px;font-size:21px;border:0;border-radius:14px;background:#3b5bdb;color:#fff">🕊 מקום בטוח</button>' +
-      '<button class="b" style="padding:18px;font-size:21px;border:0;border-radius:14px;background:#008069;color:#fff">🔎 חיפוש</button>' +
-      '<button class="kd" style="padding:18px;font-size:21px;border:0;border-radius:14px;background:#8a6414;color:#fff">🔑 הקודים שלי</button>' +
-      '<button class="bk" style="padding:14px;font-size:18px;border:0;border-radius:14px;background:#7f8c8d;color:#fff">📦 גיבוי ושחזור</button>' +
-      '<button class="dc" style="padding:14px;font-size:18px;border:0;border-radius:14px;background:#7f8c8d;color:#fff">📖 מילון מילים</button>' +
-      '<button class="c" style="padding:12px;font-size:17px;border:0;border-radius:14px;background:#eee;color:#222">סגור</button></div>';
+    // squares, so that everything fits on a small, short phone screen without scrolling
+    const sq = (c, ic, tx, bg) => '<button class="' + c + '" style="aspect-ratio:1;min-width:0;padding:4px;border:0;border-radius:16px;background:' + bg + ';color:#fff;font-family:inherit;font-size:min(16px,4.6vw);font-weight:bold;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px"><span style="font-size:min(32px,9vw);line-height:1">' + ic + '</span>' + tx + '</button>';
+    o.innerHTML = '<div style="box-sizing:border-box;background:#fff;border-radius:20px;padding:12px;width:min(94vw,360px,84vh + 24px);max-height:96vh;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:9px">' +
+      sq("a", "🕊", "מקום בטוח", "#3b5bdb") + sq("b", "🔎", "חיפוש", "#008069") + sq("kd", "🔑", "הקודים שלי", "#8a6414") +
+      sq("bk", "📦", "גיבוי ושחזור", "#5f6f70") + sq("dc", "📖", "מילון מילים", "#7a4b8f") + sq("c", "✖", "סגור", "#a33a3a") + '</div>';
     o.onclick = e => { if(e.target === o) o.remove(); };
     o.querySelector(".kd").onclick = () => { o.remove(); window.ozCodes(); };
     o.querySelector(".bk").onclick = () => { o.remove(); try{ backupPanel(); }catch(e){ toast("לא נמצא"); } };
@@ -5135,12 +5133,11 @@ if(window.ROBI_KIND === "ozer"){
     if(!Array.isArray(list)) list = START.map(n => ({n, v: ""}));
     if(document.hidden) return;
     try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
-    const o = document.createElement("div"); o.className = "ozCodes";
+    const o = document.createElement("div"); o.className = "ozCodes"; o.dataset.noBackBtn = "1";
     o.style.cssText = "position:fixed;inset:0;z-index:100950;background:#f6efdc;direction:rtl;display:flex;flex-direction:column;font-family:inherit;color:#222";
-    o.innerHTML = '<div style="background:#8a6414;color:#fff;padding:12px;display:flex;align-items:center;gap:12px"><button class="x" style="background:#fff3;border:0;border-radius:12px;color:#fff;font-size:17px;padding:8px 14px">→ סגור</button><b style="font-size:20px">🔑 הקודים שלי</b></div>' +
+    o.innerHTML = '<div style="background:#8a6414;color:#fff;padding:8px;display:flex;align-items:center;gap:8px"><button class="x" style="background:#fff3;border:0;border-radius:12px;color:#fff;font-size:17px;padding:8px 14px">✕</button><b style="font-size:18px;flex:1;white-space:nowrap">🔑 הקודים שלי</b><button class="sv" style="border:0;border-radius:12px;background:#008069;color:#fff;font-size:17px;font-weight:bold;padding:8px 14px">💾 שמירה</button></div>' +
       '<div style="flex:1;overflow:auto;padding:12px"><div style="font-size:15px;line-height:1.5;margin-bottom:10px">נשמר רק בטלפון הזה. לא נשלח לאף אחד ולא נכנס לגיבוי בדרייב, לכן כדאי לרשום את הקודים גם על דף במקום נעול.</div><div class="ls"></div>' +
-      '<button class="ad" style="width:100%;padding:12px;font-size:17px;border:2px dashed #8a6414;border-radius:12px;background:none;color:#8a6414">➕ הוספת קוד</button></div>' +
-      '<div style="padding:10px"><button class="sv" style="width:100%;padding:15px;font-size:20px;border:0;border-radius:14px;background:#008069;color:#fff">💾 שמירה</button></div>';
+      '<button class="ad" style="width:100%;padding:12px;font-size:17px;border:2px dashed #8a6414;border-radius:12px;background:none;color:#8a6414">➕ הוספת קוד</button></div>';
     ["click","touchstart","touchend","pointerdown","keydown"].forEach(ev => o.addEventListener(ev, e => e.stopPropagation()));
     const ls = o.querySelector(".ls"); let dirty = false;
     const row = r => {
@@ -5155,13 +5152,13 @@ if(window.ROBI_KIND === "ozer"){
       ls.appendChild(w); return n; };
     list.forEach(row);
     o.querySelector(".ad").onclick = () => { dirty = true; row({}).focus(); };
-    o.querySelector(".sv").onclick = async () => {
-      const z = [...ls.querySelectorAll(".rw")].map(w => ({n: w.querySelector(".n").value.trim(), v: w.querySelector(".v").value.trim()})).filter(x => x.n || x.v);
-      try{ await save(z); dirty = false; o.remove(); alert("✅ הקודים נשמרו בטלפון"); }catch(e){ alert("❌ השמירה לא הצליחה. נסה שוב."); } };
-    o.querySelector(".x").onclick = () => { if(dirty && !confirm("לא שמרת את השינויים. לצאת בלי לשמור?")) return; o.remove(); };
+    const keep = () => save([...ls.querySelectorAll(".rw")].map(w => ({n: w.querySelector(".n").value.trim(), v: w.querySelector(".v").value.trim()})).filter(x => x.n || x.v)).then(() => { dirty = false; });
+    o.querySelector(".sv").onclick = () => keep().then(() => { o.remove(); alert("✅ הקודים נשמרו בטלפון"); }, () => alert("❌ השמירה לא הצליחה. נסה שוב."));
+    o._hide = () => { if(dirty) keep().catch(() => {}); };   // a call came in / left the app: what was typed is not lost
+    o.querySelector(".x").onclick = () => { if(dirty && confirm("לשמור את השינויים?")) o.querySelector(".sv").click(); else o.remove(); };
     document.body.appendChild(o);
   };
-  document.addEventListener("visibilitychange", () => { if(document.hidden) close(); });   // leaving the app closes it
+  document.addEventListener("visibilitychange", () => { if(document.hidden){ document.querySelectorAll(".ozCodes").forEach(x => x._hide()); close(); } });   // leaving the app closes it
 })();
 }
 </script>
@@ -6234,7 +6231,7 @@ if(window.ROBI_KIND === "ozer"){
   const btn = document.createElement("button"); btn.id = "ozBackBtn"; btn.textContent = "↩ חזור לדף הקודם";
   btn.style.cssText = "position:fixed;left:10px;bottom:62px;z-index:2147483000;display:none;padding:10px 16px;font-size:16px;font-weight:bold;border:0;border-radius:22px;background:#34495e;color:#fff;box-shadow:0 2px 8px #0006;direction:rtl";
   btn.onclick = () => history.back();
-  const show = () => { btn.style.display = stack.length ? "block" : "none"; };
+  const show = () => { const top = stack[stack.length - 1]; btn.style.display = top && !top.dataset.noBackBtn ? "block" : "none"; };
   function closeTop(){
     const el = stack.pop(); show(); if(!el || !el.isConnected) return;
     // use the page's own ✕ (so it can stop sounds, GPS etc.), otherwise just remove it
