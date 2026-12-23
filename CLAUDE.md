@@ -27,3 +27,8 @@
 - `res/raw/new_roots.pem`: תעודות שורש ציבוריות חדשות. בלעדיהן אתרי הממשלה לא נפתחים בטלפונים בלי עדכוני מערכת.
 - `Saver`: חיסכון בסוללה במצב בית כנסת. דורש פעם אחת מהמחשב: `adb shell pm grant com.uziel.masnen android.permission.WRITE_SECURE_SETTINGS`
 - בדיקה על טלפון מדומה: אפשר להריץ אמולטור ב-GitHub Actions, בענף נפרד **שבו נמחק `main.yml`** (אחרת הוא מפרסם לטלפון).
+
+## ניקיון (אפליקציה נפרדת)
+- הקוד בתיקייה `nikayon/`. **לא** נבנית דרך `robi-app-N.zip` ולא דרך `main.yml`, ואין לה דגל.
+- בנייה: `cd nikayon && gradle assembleRelease`, ואז להעתיק ל-`updates/nikayon.apk`, לכתוב את ה-`versionCode` ב-`updates/nikayon.txt`, ולדחוף עם `[skip ci]` בהודעה. האפליקציה מציעה את העדכון לבד.
+- בדיקה על טלפון מדומה: `nikayon/test/emu.py`.

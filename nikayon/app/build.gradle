@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.uziel.nikayon'
+    compileSdk 34
+    defaultConfig {
+        applicationId "com.uziel.nikayon"
+        minSdk 30
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+    signingConfigs { fixed { storeFile file('robot.keystore'); storePassword 'robot123'; keyAlias 'robot'; keyPassword 'robot123' } }
+    buildTypes {
+        debug { signingConfig signingConfigs.fixed }
+        release { signingConfig signingConfigs.fixed; minifyEnabled false }
+    }
+    buildFeatures { buildConfig true }
+    lint { checkReleaseBuilds false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+}

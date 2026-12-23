@@ -1,0 +1,77 @@
+# runs on an emulator: real files, real deletion. Talks to the page through WebView debugging.
+import subprocess,json,time,urllib.request,websocket,sys
+def adb(*a): return subprocess.run(['adb',*a],capture_output=True,text=True).stdout.strip()
+sh=lambda c:adb('shell',c)
+P='com.uziel.nikayon';APK='nikayon/app/build/outputs/apk/'
+fail=[]
+sh('settings put global hide_error_dialogs 1');time.sleep(40);sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS')
+def ck(n,ok,extra=''):
+    print('PASS' if ok else 'FAIL',n,extra,flush=True)
+    if not ok: fail.append(n)
+print(adb('install','-r',APK+'release/app-release.apk'));print(adb('uninstall',P));print(adb('install',APK+'debug/app-debug.apk'))
+sh('mkdir -p /sdcard/DCIM/Camera /sdcard/Download /sdcard/Android/media/com.whatsapp/WhatsApp/Databases "/sdcard/Download/תיקייה שלי"')
+sh('screencap -p /sdcard/DCIM/Camera/a.png; cp /sdcard/DCIM/Camera/a.png "/sdcard/Download/תמונה כפולה.png"')
+sh('dd if=/dev/urandom of=/sdcard/Download/big.mp4 bs=1000000 count=30; cp /sdcard/Download/big.mp4 "/sdcard/Download/תיקייה שלי/big2.mp4"; printf X | dd of="/sdcard/Download/תיקייה שלי/big2.mp4" bs=1 seek=29000000 conv=notrunc')
+sh('echo hello > /sdcard/Android/media/com.whatsapp/WhatsApp/Databases/msgstore.db.crypt14')
+sh(f'am start -n {P}/.MainActivity');time.sleep(8)
+def conn():
+    pid=sh('pidof '+P);adb('forward','tcp:9333','localabstract:webview_devtools_remote_'+pid)
+    t=json.load(urllib.request.urlopen('http://localhost:9333/json'))[0]
+    return websocket.create_connection(t['webSocketDebuggerUrl'],suppress_origin=True)
+w=None
+for _ in range(20):
+    try: w=conn();break
+    except Exception as e: print('wait',repr(e)[:80],sh('pidof '+P));time.sleep(3)
+n=0
+def ev(e):
+    global n;n+=1;w.send(json.dumps({'id':n,'method':'Runtime.evaluate','params':{'expression':e,'awaitPromise':True,'returnByValue':True}}))
+    while True:
+        m=json.loads(w.recv())
+        if m.get('id')==n:
+            r=m['result']; 
+            if 'exceptionDetails' in r: print('JS',e,r['exceptionDetails'].get('exception',{}).get('description'));return None
+            return r['result'].get('value')
+def until(e,t=60):
+    for _ in range(t*2):
+        if ev('!!('+e+')'): return True
+        time.sleep(.5)
+    return False
+k=0
+def shot(x): open(f'shot-{x}.png','wb').write(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)
+ck('first screen',ev('view')=='first');shot('first')
+ev('document.querySelector("[data-a=perm]").click()');time.sleep(4);shot('perm')
+print(sh('dumpsys activity activities | grep -m1 -i resumedActivity'))
+ck('permission window opens','settings' in sh('dumpsys activity activities | grep -i resumedActivity').lower())
+sh(f'appops set {P} MANAGE_EXTERNAL_STORAGE allow');sh('input keyevent 4');time.sleep(3)
+if ev('view')!='home': ev('onBack2App()')
+ck('scan after permission',until('view=="home"&&files&&files.length>0&&!busy'),str(ev('files.length')));time.sleep(1);shot('home')
+ck('whatsapp backup locked',ev('files.find(f=>f.n.startsWith("msgstore")).x')is True)
+ev('go("dup")');until('groups&&cur&&cur.length');d=ev('JSON.stringify(cur.map(x=>[x.n,x.k0]))');ck('duplicates exact',d=='[["a.png",0],["תמונה כפולה.png",1]]',d)
+ev('document.querySelector("[data-a=extra]").click()');time.sleep(3);shot('dup')
+ck('thumbnail',ev('[...document.querySelectorAll(".row .t img")].filter(i=>i.naturalWidth>0).length')==2)
+ev('document.querySelector("[data-a=del]").click()');time.sleep(.5);ev('document.querySelector(".dlg .red").click()');until('!busy&&binD.length==1')
+time.sleep(1);ls=sh('ls /sdcard/Download');ck('file left its folder','כפולה' not in ls,ls);ck('camera copy kept','a.png' in sh('ls /sdcard/DCIM/Camera'))
+ev('document.querySelector(".dlg .line").click()');until('view=="bin"&&document.querySelector(".row")');time.sleep(1);shot('bin')
+ck('bin thumbnail',ev('document.querySelector(".row .t img")?.naturalWidth>0'))
+ev('document.querySelector(".ck").click();document.querySelector("[data-a=restore]").click()');until('!busy&&view=="bin"&&binD.length==0');time.sleep(1)
+ck('restored, identical','כפולה' in sh('ls /sdcard/Download') and len(set(l.split()[0] for l in sh('md5sum /sdcard/DCIM/Camera/a.png /sdcard/Download/*.png').splitlines()))==1)
+ev('go("big")');time.sleep(1);ck('big list',ev('cur.length')==2)
+ev('[...document.querySelectorAll(".row")].find(r=>r.innerText.includes("big2")).querySelector(".ck").click();document.querySelector("[data-a=del]").click()');time.sleep(.5);ev('document.querySelector(".dlg .red").click()');until('!busy&&binD.length==1')
+ev('document.querySelector(".dlg .line").click()');until('view=="bin"&&document.querySelector("[data-a=empty]")');f0=ev('JSON.parse(P.space()).free')
+ev('document.querySelector("[data-a=empty]").click()');time.sleep(.5);ev('document.querySelector(".dlg .red").click()');until('!busy&&binD.length==0');time.sleep(2)
+f1=ev('JSON.parse(P.space()).free');ck('purge frees space',f1-f0>20e6,str(f1-f0));ck('bin folder empty',sh('ls /sdcard/.nikayon_sal')=='',sh('ls /sdcard/.nikayon_sal'));ck('other big file kept','big.mp4' in sh('ls /sdcard/Download'))
+bad=ev('call("toBin",JSON.stringify([files.find(f=>f.x).i])).then(r=>r.bad.length)');ck('locked refused natively',bad==1 and 'msgstore' in sh('ls /sdcard/Android/media/com.whatsapp/WhatsApp/Databases'))
+ev('P.open(String(files.find(f=>f.n=="a.png").i))');time.sleep(4);print(sh('dumpsys activity activities | grep -i -m1 resumedActivity'));shot('open');sh('input keyevent 4');time.sleep(3);sh(f'am start -n {P}/.MainActivity');time.sleep(2)
+# apps: a small victim app = our own release build under another name
+adb('install','victim.apk');sh(f'appops set {P} GET_USAGE_STATS allow')
+ev('go("apps")');until('appsD&&view=="apps"&&document.querySelector(".row")');time.sleep(1);shot('apps')
+a=ev('JSON.stringify(appsD)');print(a);ck('own app locked',ev('appsD.apps.find(a=>a.i=="com.uziel.nikayon").x')is True)
+ck('victim listed',ev('!!appsD.apps.find(a=>a.i=="com.uziel.victim")'))
+ev('document.querySelector(\'[data-i="com.uziel.victim"] .ck\').click();document.querySelector("[data-a=del]").click()');time.sleep(.5);ev('document.querySelector(".dlg .red").click()');time.sleep(4);shot('uninst')
+print(sh('dumpsys activity activities | grep -i -m1 resumedActivity'));sh('uiautomator dump /sdcard/u.xml');x=sh('cat /sdcard/u.xml');import re
+m=re.search(r'text="OK"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x)
+ck('system uninstall window',bool(m))
+if m: g=list(map(int,m.groups()));sh(f'input tap {(g[0]+g[2])//2} {(g[1]+g[3])//2}')
+time.sleep(5);ck('victim removed','victim' not in sh('pm list packages'));ck('list refreshed',until('!appsD.apps.find(a=>a.i=="com.uziel.victim")',10));shot('end')
+crash=sh('logcat -d -b crash');ck('no crash',P not in crash,crash[-1500:])
+print('FAILED',fail);sys.exit(bool(fail))
