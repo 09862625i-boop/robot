@@ -1,14 +1,38 @@
 plugins { id 'com.android.application' }
+// if android/tomi.flag exists we build "תומי" (the learning-support app) instead of Robi
+def tomi = rootProject.file('tomi.flag').exists()
+// if android/eliezer.flag exists we build "אליעזר" (the personal assistant: Robi's phone powers, its own page and icon)
+def eliezer = rootProject.file('eliezer.flag').exists()
+// if android/claude.flag exists we build "קלוד" – a small app that opens claude.ai directly
+def talpiot = rootProject.file('talpiot.flag').exists()
+// if android/mazgan.flag exists we build "מזגן" – an infrared remote for the air conditioners (+ Shabbat clock)
+def mazgan = rootProject.file('mazgan.flag').exists()
+// if android/gai.flag exists we build "גוגל AI" – Google search in AI mode
+def gai = rootProject.file('gai.flag').exists()
+// if android/search.flag exists we build "חיפוש" – a private Hebrew browser (DuckDuckGo, no history)
+def search = rootProject.file('search.flag').exists()
+def gemini = rootProject.file('gemini.flag').exists()
+// if android/chaniti.flag exists we build "חניתי" – remembers where the car is parked
+def chaniti = rootProject.file('chaniti.flag').exists()
+// if android/masnen.flag exists we build "משמרת הקודש" – the phone filter (blocks apps, hidden code)
+def masnen = rootProject.file('masnen.flag').exists()
+def claude = !masnen && !mazgan && !search && !chaniti && (talpiot || gai || gemini || rootProject.file('claude.flag').exists())
 android {
     namespace 'com.uziel.robot'
     compileSdk 34
     defaultConfig {
-        applicationId "com.uziel.robot"
+        applicationId masnen ? "com.uziel.masnen" : chaniti ? "com.uziel.chaniti" : search ? "com.uziel.search" : gemini ? "com.uziel.gemini" : mazgan ? "com.uziel.mazgan" : gai ? "com.uziel.googleai" : talpiot ? "com.uziel.talpiot" : claude ? "com.uziel.claude" : tomi ? "com.uziel.tomi" : (eliezer ? "com.uziel.eliezer" : "com.uziel.robot")
+        buildConfigField "boolean", "HEB_BAR", (talpiot || gai || gemini) ? "false" : "true"
+        buildConfigField "boolean", "GEM_BAR", gemini ? "true" : "false"
+        buildConfigField "boolean", "GAI_BAR", gai ? "true" : "false"
+        manifestPlaceholders = [appLabel: masnen ? "משמרת הקודש" : chaniti ? "חניתי" : search ? "חיפוש" : gemini ? "ג'מיני" : mazgan ? "מזגן" : gai ? "גוגל AI" : talpiot ? "תלפיות" : "קלוד"]
+        buildConfigField "String", "SITE_URL", gemini ? '"https://gemini.google.com/app"' : gai ? '"https://www.google.com/search?udm=50"' : talpiot ? '"https://moodle4.talpiot.ac.il/login/index.php"' : '"https://claude.ai/new"'
+        buildConfigField "String", "START_URL", eliezer ? '"https://09862625i-boop.github.io/robot/ozer.html"' : '"https://09862625i-boop.github.io/robot/robot.html"'
         minSdk 24
         targetSdk 34
-        versionCode 3
-        versionName "1.2"
-        buildConfigField "String", "GEMINI_KEYS", "\"" + (System.getenv("GEMINI_KEYS") ?: "").replaceAll("[^A-Za-z0-9._,\\-]", "") + "\""
+        versionCode 188
+        versionName "5.5"
+        buildConfigField "String", "GEMINI_KEYS", "\"" + (masnen || claude || mazgan || search || chaniti ? "" : (System.getenv("GEMINI_KEYS") ?: "")).replaceAll("[\\s;|]+", ",").replaceAll("[^A-Za-z0-9._,\\-]", "").replaceAll(",+", ",").replaceAll("^,|,\$", "") + "\""
     }
     signingConfigs {
         fixed {
@@ -22,5 +46,67 @@ android {
         debug { signingConfig signingConfigs.fixed }
     }
     buildFeatures { buildConfig true }
+    if (eliezer) {
+        sourceSets {
+            main {
+                manifest.srcFile 'src-eliezer/AndroidManifest.xml'
+                res.srcDirs = ['src/main/res', 'src-eliezer/res']
+            }
+        }
+    }
+    if (claude) {
+        sourceSets {
+            main {
+                manifest.srcFile 'src-claude/AndroidManifest.xml'
+                java.srcDirs = ['src-claude/java']
+                res.srcDirs = gemini ? ['src-gemini/res'] : gai ? ['src-gai/res'] : talpiot ? ['src-talpiot/res'] : ['src-claude/res']
+            }
+        }
+    }
+    if (search) {
+        sourceSets {
+            main {
+                manifest.srcFile 'src-search/AndroidManifest.xml'
+                java.srcDirs = ['src-search/java']
+                res.srcDirs = ['src-search/res']
+            }
+        }
+    }
+    if (mazgan) {
+        sourceSets {
+            main {
+                manifest.srcFile 'src-mazgan/AndroidManifest.xml'
+                java.srcDirs = ['src-mazgan/java']
+                res.srcDirs = ['src-mazgan/res']
+            }
+        }
+    }
+    if (masnen) {
+        sourceSets {
+            main {
+                manifest.srcFile 'src-masnen/AndroidManifest.xml'
+                java.srcDirs = ['src-masnen/java']
+                res.srcDirs = ['src-masnen/res']
+            }
+        }
+    }
+    if (chaniti) {
+        sourceSets {
+            main {
+                manifest.srcFile 'src-chaniti/AndroidManifest.xml'
+                java.srcDirs = ['src-chaniti/java']
+                res.srcDirs = ['src-chaniti/res']
+            }
+        }
+    }
+    if (tomi) {
+        sourceSets {
+            main {
+                manifest.srcFile 'src-tomi/AndroidManifest.xml'
+                java.srcDirs = ['src-tomi/java']
+                res.srcDirs = ['src-tomi/res']
+            }
+        }
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
 }

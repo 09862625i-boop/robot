@@ -1,3 +1,0 @@
-# masechet(hebrew) sefaria-name from-chapter to-chapter
-ברכות Berakhot 1 2
-אבות Pirkei_Avot 1 2
