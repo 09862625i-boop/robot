@@ -5099,10 +5099,12 @@ if(window.ROBI_KIND === "ozer"){
     o.innerHTML = '<div style="background:#fff;border-radius:20px;padding:18px;width:85%;max-width:360px;display:grid;gap:12px">' +
       '<button class="a" style="padding:18px;font-size:21px;border:0;border-radius:14px;background:#3b5bdb;color:#fff">🕊 מקום בטוח</button>' +
       '<button class="b" style="padding:18px;font-size:21px;border:0;border-radius:14px;background:#008069;color:#fff">🔎 חיפוש</button>' +
+      '<button class="kd" style="padding:18px;font-size:21px;border:0;border-radius:14px;background:#8a6414;color:#fff">🔑 הקודים שלי</button>' +
       '<button class="bk" style="padding:14px;font-size:18px;border:0;border-radius:14px;background:#7f8c8d;color:#fff">📦 גיבוי ושחזור</button>' +
       '<button class="dc" style="padding:14px;font-size:18px;border:0;border-radius:14px;background:#7f8c8d;color:#fff">📖 מילון מילים</button>' +
       '<button class="c" style="padding:12px;font-size:17px;border:0;border-radius:14px;background:#eee;color:#222">סגור</button></div>';
     o.onclick = e => { if(e.target === o) o.remove(); };
+    o.querySelector(".kd").onclick = () => { o.remove(); window.ozCodes(); };
     o.querySelector(".bk").onclick = () => { o.remove(); try{ backupPanel(); }catch(e){ toast("לא נמצא"); } };
     o.querySelector(".dc").onclick = () => { o.remove(); window.dictPanel && window.dictPanel(); };
     o.querySelector(".a").onclick = () => { o.remove(); window.openRegesh && window.openRegesh(true); };
@@ -5112,6 +5114,55 @@ if(window.ROBI_KIND === "ozer"){
     o.querySelector(".c").onclick = () => o.remove();
     document.body.appendChild(o);
   };
+}
+</script>
+
+<script>
+// ================= 🔑 הקודים שלי – kept only on this phone =================
+// Stored in its own database on purpose: localStorage is copied to Drive by the backup. Nothing here is sent anywhere.
+if(window.ROBI_KIND === "ozer"){
+(function(){
+  const db = () => new Promise((ok, no) => { const r = indexedDB.open("ozCodesDb", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("k"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const load = async () => { const d = await db(); return new Promise((ok, no) => { const q = d.transaction("k").objectStore("k").get("list"); q.onsuccess = () => { d.close(); ok(q.result); }; q.onerror = () => no(q.error); }); };
+  const save = async v => { const d = await db(); return new Promise((ok, no) => { const x = d.transaction("k", "readwrite"); x.objectStore("k").put(v, "list"); x.oncomplete = () => { d.close(); ok(); }; x.onerror = x.onabort = () => no(x.error); }); };
+  const START = ["מחשבים – קוד רגיל", "מחשבים – קוד חירום", "טלפון – קוד רגיל", "טלפון – קוד חירום"];
+  const close = () => document.querySelectorAll(".ozCodes").forEach(x => x.remove());
+  window.ozCodes = async function(){
+    close();
+    let list;
+    try{ list = await load(); }catch(e){ alert("לא הצלחתי לפתוח את הקודים. נסה שוב."); return; }
+    if(!Array.isArray(list)) list = START.map(n => ({n, v: ""}));
+    if(document.hidden) return;
+    try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
+    const o = document.createElement("div"); o.className = "ozCodes";
+    o.style.cssText = "position:fixed;inset:0;z-index:100950;background:#f6efdc;direction:rtl;display:flex;flex-direction:column;font-family:inherit;color:#222";
+    o.innerHTML = '<div style="background:#8a6414;color:#fff;padding:12px;display:flex;align-items:center;gap:12px"><button class="x" style="background:#fff3;border:0;border-radius:12px;color:#fff;font-size:17px;padding:8px 14px">→ סגור</button><b style="font-size:20px">🔑 הקודים שלי</b></div>' +
+      '<div style="flex:1;overflow:auto;padding:12px"><div style="font-size:15px;line-height:1.5;margin-bottom:10px">נשמר רק בטלפון הזה. לא נשלח לאף אחד ולא נכנס לגיבוי בדרייב, לכן כדאי לרשום את הקודים גם על דף במקום נעול.</div><div class="ls"></div>' +
+      '<button class="ad" style="width:100%;padding:12px;font-size:17px;border:2px dashed #8a6414;border-radius:12px;background:none;color:#8a6414">➕ הוספת קוד</button></div>' +
+      '<div style="padding:10px"><button class="sv" style="width:100%;padding:15px;font-size:20px;border:0;border-radius:14px;background:#008069;color:#fff">💾 שמירה</button></div>';
+    ["click","touchstart","touchend","pointerdown","keydown"].forEach(ev => o.addEventListener(ev, e => e.stopPropagation()));
+    const ls = o.querySelector(".ls"); let dirty = false;
+    const row = r => {
+      const w = document.createElement("div"); w.className = "rw"; w.style.cssText = "background:#fff;border-radius:14px;padding:10px;margin-bottom:10px";
+      w.innerHTML = '<input class="n" autocomplete="off" placeholder="שם הקוד" style="width:100%;box-sizing:border-box;border:0;font-size:17px;font-weight:bold;padding:4px;background:none;color:#222">' +
+        '<div style="display:flex;gap:6px;margin-top:4px"><input class="v" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="הקוד" style="flex:1;min-width:0;font-size:20px;padding:9px;border:1px solid #bbb;border-radius:10px;background:#fff;color:#222;-webkit-text-security:disc">' +
+        '<button class="s" style="border:0;border-radius:10px;font-size:16px;padding:0 12px;background:#eee;color:#222">👁 הצג</button><button class="d" aria-label="מחיקה" style="border:0;border-radius:10px;font-size:16px;padding:0 10px;background:#eee">🗑</button></div>';
+      const n = w.querySelector(".n"), v = w.querySelector(".v"), s = w.querySelector(".s"); n.value = r.n || ""; v.value = r.v || "";
+      n.oninput = v.oninput = () => { dirty = true; };
+      s.onclick = () => { const hid = v.style.webkitTextSecurity !== "none"; v.style.webkitTextSecurity = hid ? "none" : "disc"; s.textContent = hid ? "🙈 הסתר" : "👁 הצג"; };
+      w.querySelector(".d").onclick = () => { if((n.value || v.value) && !confirm("למחוק את '" + (n.value || "הקוד") + "'?")) return; w.remove(); dirty = true; };
+      ls.appendChild(w); return n; };
+    list.forEach(row);
+    o.querySelector(".ad").onclick = () => { dirty = true; row({}).focus(); };
+    o.querySelector(".sv").onclick = async () => {
+      const z = [...ls.querySelectorAll(".rw")].map(w => ({n: w.querySelector(".n").value.trim(), v: w.querySelector(".v").value.trim()})).filter(x => x.n || x.v);
+      try{ await save(z); dirty = false; o.remove(); alert("✅ הקודים נשמרו בטלפון"); }catch(e){ alert("❌ השמירה לא הצליחה. נסה שוב."); } };
+    o.querySelector(".x").onclick = () => { if(dirty && !confirm("לא שמרת את השינויים. לצאת בלי לשמור?")) return; o.remove(); };
+    document.body.appendChild(o);
+  };
+  document.addEventListener("visibilitychange", () => { if(document.hidden) close(); });   // leaving the app closes it
+})();
 }
 </script>
 <script>
