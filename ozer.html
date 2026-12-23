@@ -6305,6 +6305,17 @@ if(window.ROBI_KIND === "ozer"){
       }, () => { const m = "לא הצלחתי לקבל מיקום – בדוק שה-GPS דולק"; if(!quiet) toast(m); res(m); }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 30000});
     });
   };
+  window.placeHere = k => k === "home" ? window.homeHere() : window.shulHere("");   // from the settings screen of משמרת הקודש
+  // 🏠 "I'm at home now – remember it"
+  window.homeHere = function(){
+    if(!has() || !RobiPhone.homeSave) return toast("צריך קודם לעדכן את אליעזר לגרסה החדשה");
+    toast("🏠 מחפש את המיקום...");
+    navigator.geolocation.getCurrentPosition(p => {
+      if(p.coords.accuracy > 100) return toast("המיקום לא מדויק כרגע (" + Math.round(p.coords.accuracy) + " מטר). התקרב לחלון ונסה שוב");
+      const r = String(RobiPhone.homeSave(p.coords.latitude, p.coords.longitude)), n = +(r.split("|")[1] || 0);
+      toast(r.startsWith("ok") ? "🏠 שמרתי שזה הבית. מצב בית הופעל." + (n ? " מחקתי בית כנסת שהיה שמור בדיוק כאן." : "") : "❌ " + r);
+    }, () => toast("לא הצלחתי לקבל מיקום – בדוק שה-GPS דולק"), {enableHighAccuracy: true, timeout: 20000, maximumAge: 15000});
+  };
   window.profilePanel = function(){
     document.querySelectorAll(".ozProf").forEach(x => x.remove());
     const c = Object.assign({night: false, from: "21:00", to: "07:00", shul: false, drive: false}, get());
@@ -6322,11 +6333,14 @@ if(window.ROBI_KIND === "ozer"){
         'מ-<input type="time" class="fr" value="' + c.from + '" style="font-size:18px;padding:4px"> עד <input type="time" class="to" value="' + c.to + '" style="font-size:18px;padding:4px">') +
       box(sw("shul", c.shul) + '🕍 שקט בבית כנסת</label><div style="font-size:15px;color:#555;margin-top:6px">כשאתה עומד כמה דקות בבית כנסת (לפי המפה), תקפוץ שאלה: <b>"אתה בבית כנסת? להשתיק?"</b>. עונים "כן" – והטלפון בשקט. כשמתרחקים כ-80 מטר – <b>חוזר לרגיל לבד</b>. בית כנסת שאמרת עליו "כן" – בפעם הבאה ישתיק בלי לשאול.</div>' +
         ((st.shuls || []).length ? '<div style="margin-top:8px;font-size:15px"><b>בתי הכנסת שלי:</b>' + st.shuls.map((s, i) => '<div style="background:#f6f6f6;border-radius:10px;padding:8px;margin-top:6px"><div style="display:flex;align-items:center;gap:6px">🕍 <b style="flex:1">' + (i + 1) + '. ' + (s.name || "בית כנסת") + '</b><button data-map="' + i + '" style="border:0;background:#e3f2fd;border-radius:8px;padding:6px 8px">🗺 מפה</button><button data-del="' + i + '" style="border:0;background:#fdecea;border-radius:8px;padding:6px 8px">🗑 מחק</button></div><div class="shAd" data-i="' + i + '" style="font-size:14px;color:#555;margin-top:4px">📍 מחפש כתובת...</div></div>').join("") + '</div>' : "")) +
+      (has() && RobiPhone.homeSave ? box('<b style="font-size:18px">🏠 מצב בית</b><div style="font-size:15px;color:#555;margin-top:6px">' + (st.home ? (st.homeOn ? "✅ פועל. " : "כבוי. ") + (st.atHome ? "אתה בבית עכשיו." : "") : "עוד לא שמרת איפה הבית. כשאתה בבית – לחץ כאן למטה.") + '</div><button class="hh" style="width:100%;margin-top:8px;padding:12px;font-size:17px;border:0;border-radius:12px;background:#2c3e50;color:#fff">🏠 אני בבית – זכור את המקום</button>' + (st.home ? '<button class="ho" style="width:100%;margin-top:8px;padding:10px;font-size:16px;border:0;border-radius:12px;background:#e3e7ee;color:#222">' + (st.homeOn ? "כבה מצב בית" : "הפעל מצב בית") + '</button>' : "")) : "") +
       '<button class="sv" style="width:100%;padding:14px;font-size:19px;border:0;border-radius:14px;background:#27ae60;color:#fff">💾 שמור והפעל</button>' +
       '<div style="font-size:13px;color:#888;margin-top:8px">שקט בבית כנסת עובד לפי המיקום, ולכן תופיע למעלה התראה קטנה וקבועה "פרופיל חכם פעיל". אחרי הפעלה מחדש של הטלפון – לפתוח את אליעזר פעם אחת.</div></div>';
     document.body.appendChild(o);
     o.querySelector(".x").onclick = () => o.remove();
     const dn = o.querySelector(".dn"); if(dn) dn.onclick = () => { try{ RobiPhone.openDndAccess(); }catch(e){} };
+    const hh = o.querySelector(".hh"); if(hh) hh.onclick = () => { o.remove(); window.homeHere(); };
+    const ho = o.querySelector(".ho"); if(ho) ho.onclick = () => { RobiPhone.homeSet(!st.homeOn); toast(st.homeOn ? "מצב בית כבוי" : "🏠 מצב בית הופעל"); window.profilePanel(); };
     const nm = o.querySelector(".nm"); if(nm) nm.onclick = () => { try{ RobiPhone.profileNormal(); }catch(e){} toast("🔔 הטלפון חזר לרגיל"); window.profilePanel(); };
     const shs = status().shuls || [];
     o.querySelectorAll("[data-map]").forEach(bt => bt.onclick = () => { const x = shs[+bt.dataset.map]; const u = "https://www.google.com/maps/search/?api=1&query=" + x.lat + "," + x.lon; try{ RobiPhone.openUrl(u); }catch(e){ location.href = u; } });
@@ -6372,6 +6386,8 @@ if(window.ROBI_KIND === "ozer"){
     const sh = document.createElement("div"); sh.textContent = "🕍 אני בבית כנסת – זכור את המקום";
     sh.onclick = ev => { ev.stopPropagation(); m.remove(); window.shulHere(""); };
     m.appendChild(sh);
+    if(has() && RobiPhone.homeSave){ const hm = document.createElement("div"); hm.textContent = "🏠 אני בבית – זכור את המקום";
+      hm.onclick = ev => { ev.stopPropagation(); m.remove(); window.homeHere(); }; m.appendChild(hm); }
   };
 })();
 }
@@ -6805,6 +6821,7 @@ if(window.ROBI_KIND === "ozer"){
     o.querySelector(".nm").textContent = name || "";
   }
   function check(){
+    if(window.RobiPhone && RobiPhone.homeSave) return;   // from version 178 משמרת הקודש covers the whole phone (with a hidden exit)
     let st = {}; try{ st = JSON.parse(RobiPhone.profileStatus() || "{}"); }catch(e){ return; }
     let name = ""; if(st.shul){ try{ name = JSON.parse(st.shul).name || "בית כנסת"; }catch(e){ name = "בית כנסת"; } }
     const o = document.getElementById("ozShul");
