@@ -514,6 +514,7 @@ window.onIncomingCall = (name, num) => {
   if(songPlaying()) stopSong();
   setCaption("📞 מתקשר אליך: " + (name || num));
   faceMode(true);
+  if(window.__earSays) return;   // 🎧 the earpiece already says who is calling
   if(isLive() && liveReady){ singUntil = 0; liveSendText("[הודעת מערכת – לא מהאדם] יש עכשיו שיחת טלפון נכנסת. תגיד מיד ובקצרה, בעברית: 'שים לב, מתקשר אליך " + spoken + "'. אם זה מספר – הקרא אותו ספרה אחרי ספרה. אל תוסיף שום דבר אחר."); }
   else { try{ const u = new SpeechSynthesisUtterance("מתקשר אליך " + spoken); u.lang = "he-IL"; speechSynthesis.speak(u); }catch(e){} }
 };
@@ -6834,6 +6835,63 @@ if(window.ROBI_KIND === "ozer"){
   const SVG = '<svg viewBox="0 0 400 300" style="width:92%;max-width:520px"><defs><linearGradient id="skyM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1d4a"/><stop offset="1" stop-color="#f6b26b"/></linearGradient><linearGradient id="gldM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#c9932e"/></linearGradient><linearGradient id="stnM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf3e0"/><stop offset="1" stop-color="#d8c39a"/></linearGradient></defs><rect width="400" height="300" rx="22" fill="url(#skyM)"/><circle cx="200" cy="70" r="46" fill="#fff6d5" opacity=".35"/><g fill="#fff" opacity=".8"><circle cx="40" cy="30" r="1.5"/><circle cx="90" cy="55" r="1"/><circle cx="330" cy="35" r="1.5"/><circle cx="365" cy="70" r="1"/><circle cx="270" cy="22" r="1"/></g><path d="M0 255 Q100 225 200 240 T400 250 V300 H0Z" fill="#7a5c34"/><rect x="40" y="215" width="320" height="40" fill="url(#stnM)" stroke="#a88a5a"/><g stroke="#b79b68" stroke-width="1"><line x1="60" y1="215" x2="60" y2="255"/><line x1="80" y1="215" x2="80" y2="255"/><line x1="100" y1="215" x2="100" y2="255"/><line x1="120" y1="215" x2="120" y2="255"/><line x1="140" y1="215" x2="140" y2="255"/><line x1="160" y1="215" x2="160" y2="255"/><line x1="180" y1="215" x2="180" y2="255"/><line x1="200" y1="215" x2="200" y2="255"/><line x1="220" y1="215" x2="220" y2="255"/><line x1="240" y1="215" x2="240" y2="255"/><line x1="260" y1="215" x2="260" y2="255"/><line x1="280" y1="215" x2="280" y2="255"/><line x1="300" y1="215" x2="300" y2="255"/><line x1="320" y1="215" x2="320" y2="255"/><line x1="340" y1="215" x2="340" y2="255"/></g><rect x="100" y="120" width="200" height="95" fill="url(#stnM)" stroke="#a88a5a"/><rect x="140" y="70" width="120" height="145" fill="url(#stnM)" stroke="#a88a5a"/><rect x="132" y="62" width="136" height="10" fill="url(#gldM)"/><rect x="92" y="112" width="216" height="9" fill="url(#gldM)"/><g fill="url(#gldM)"><rect x="136" y="54" width="6" height="9"/><rect x="148" y="54" width="6" height="9"/><rect x="160" y="54" width="6" height="9"/><rect x="172" y="54" width="6" height="9"/><rect x="184" y="54" width="6" height="9"/><rect x="196" y="54" width="6" height="9"/><rect x="208" y="54" width="6" height="9"/><rect x="220" y="54" width="6" height="9"/><rect x="232" y="54" width="6" height="9"/><rect x="244" y="54" width="6" height="9"/><rect x="256" y="54" width="6" height="9"/></g><path d="M180 215 V150 Q200 128 220 150 V215Z" fill="#5a3b12" stroke="url(#gldM)" stroke-width="4"/><rect x="152" y="140" width="12" height="75" fill="url(#gldM)"/><rect x="236" y="140" width="12" height="75" fill="url(#gldM)"/><g fill="#6b4a1e"><rect x="110" y="160" width="12" height="22" rx="6"/><rect x="272" y="160" width="12" height="22" rx="6"/><rect x="168" y="88" width="10" height="20" rx="5"/><rect x="222" y="88" width="10" height="20" rx="5"/></g><path d="M200 30 v24 M188 38 h24" stroke="#ffe9a8" stroke-width="0"/></svg>';
   setTimeout(check, 2500); setInterval(check, 10000);
   document.addEventListener("visibilitychange", () => { if(!document.hidden) check(); });
+})();
+}
+</script>
+<script>
+// ================= 🎧 אוזנייה – "אוזנייה דלוקה", מי מתקשר, והתראה כשהיא מתנתקת (גרסה 180 ומעלה) =================
+if(window.ROBI_KIND === "ozer"){
+(function(){
+  const RP = () => window.RobiPhone || {};
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  const status = () => { try{ return JSON.parse(RP().earStatus()); }catch(e){ return {}; } };
+  window.earPanel = function(){
+    document.querySelectorAll(".ozEar").forEach(x => x.remove());
+    const has = !!RP().earStatus, st = has ? status() : {}, list = st.list || [];
+    const o = document.createElement("div"); o.className = "ozEar";
+    o.style.cssText = "position:fixed;inset:0;z-index:100800;background:#f4f6fb;color:#222;display:flex;flex-direction:column;direction:rtl;font-family:Arial,sans-serif";
+    const box = h => '<div style="background:#fff;border-radius:14px;padding:12px;margin-bottom:10px;font-size:17px">' + h + '</div>';
+    const btn = (c, t, bg) => '<button class="' + c + '" style="width:100%;margin-top:8px;padding:12px;font-size:17px;border:0;border-radius:12px;background:' + bg + ';color:#fff">' + t + '</button>';
+    const sw = (k, t, sub) => '<label style="display:flex;align-items:center;gap:10px;font-size:18px;font-weight:bold"><input type="checkbox" data-e="' + k + '"' + (st[k] !== false ? " checked" : "") + ' style="width:24px;height:24px">' + t + '</label><div style="font-size:15px;color:#555;margin:6px 0 12px">' + sub + '</div>';
+    let h = "";
+    if(!has) h = box("⚠️ צריך קודם לעדכן את אליעזר לגרסה החדשה – הפס הירוק למטה.");
+    else if(!st.perm) h = box("⚠️ חסר אישור אחד: <b>מכשירים בקרבת מקום</b> (בלוטוס)." + btn("pm", "🔓 אשר", "#2c3e50"));
+    else if(!st.bt) h = box("⚠️ הבלוטוס כבוי. הדלק אותו ולחץ כאן." + btn("rf", "🔄 בדוק שוב", "#2c3e50"));
+    else {
+      const chosen = list.some(d => d.a === st.addr);
+      const srt = list.slice().sort((a, b) => (b.s ? 1 : 0) - (a.s ? 1 : 0));
+      h = box("<b>1. איזו מהן האוזנייה שלך?</b>" + (srt.length ? srt.map(d => '<label style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eee;font-size:18px"><input type="radio" name="ear" value="' + esc(d.a) + '"' + (d.a === st.addr ? " checked" : "") + ' style="width:24px;height:24px">' + (d.s ? "🎧 " : "📱 ") + '<bdi>' + esc(d.n) + '</bdi></label>').join("") : '<div style="margin-top:8px">אין עדיין אוזנייה מחוברת לטלפון. חבר אותה בהגדרות הבלוטוס וחזור לכאן.</div>') +
+          '<div style="font-size:14px;color:#888;margin-top:6px">לא לבחור את המולטימדיה של הרכב.</div>') +
+        box("<b>2. מה לעשות?</b><div style='height:8px'></div>" +
+          sw("hello", "להגיד \"אוזנייה דלוקה\"", "כמה שניות אחרי שהיא מתחברת לטלפון.") +
+          sw("call", "להקריא מי מתקשר", "השם מאנשי הקשר, ואם אין – המספר. עד 3 פעמים, והטלפון רוטט. בבית כנסת ובשעות שקט – לא מקריא.") +
+          sw("gone", "להתריע כשהיא מתנתקת", "הטלפון מצפצף ורוטט 10 שניות בכל דקה, 3 דקות. כיבית אותה בכוונה? לחץ \"עצור\" בהתראה. במצב טיסה ובבית כנסת – לא מצפצף.") + btn("sv", "💾 שמור", "#27ae60")) +
+        (chosen ? box("<b>3. בדיקה</b><div style='margin-top:6px'>" + (st.up ? "✅ האוזנייה מחוברת" + (st.bat > 0 ? " · סוללה " + st.bat + "%" : "") : "⚪ האוזנייה לא מחוברת כרגע") + "</div>" +
+          (st.up ? btn("t1", "🔊 נסה \"אוזנייה דלוקה\"", "#2a6f97") + btn("t2", "📞 נסה הקראת שיחה", "#2a6f97") : "") + btn("t3", "📳 נסה התראת ניתוק (10 שניות)", "#e67e22") +
+          (st.info ? '<div style="font-size:13px;color:#888;margin-top:8px">פרטים לקלוד: <bdi>' + esc(st.info) + '</bdi></div>' : "")) : "");
+    }
+    o.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#2c3e50;color:#fff"><button class="x" style="font-size:22px;background:none;border:0;color:#fff">✕</button><b style="font-size:20px;flex:1">🎧 אוזנייה</b></div><div style="flex:1;overflow:auto;padding:12px">' + h + '</div>';
+    document.body.appendChild(o);
+    const on = (c, f) => { const b = o.querySelector("." + c); if(b) b.onclick = f; };
+    on("x", () => o.remove());
+    on("rf", () => window.earPanel());
+    on("pm", () => { RP().earAskPerm(); });
+    on("sv", () => {
+      const r = o.querySelector('input[name="ear"]:checked'); if(!r) return toast("קודם בחר את האוזנייה מהרשימה");
+      const c = {addr: r.value, name: (list.find(d => d.a === r.value) || {}).n || ""};
+      o.querySelectorAll("[data-e]").forEach(i => c[i.dataset.e] = i.checked);
+      const a = RP().earSet(JSON.stringify(c)); toast(a === "ok" ? "✅ נשמר" : "❌ " + a); if(a === "ok") window.earPanel();
+    });
+    [["t1", "UP"], ["t2", "CALL"], ["t3", "DOWN"]].forEach(([c, w]) => on(c, () => { RP().earTest(w); setTimeout(() => { if(o.isConnected) window.earPanel(); }, 14000); }));
+  };
+  const _menu = window.openChatMenu;
+  if(_menu) window.openChatMenu = function(){
+    _menu.apply(this, arguments);
+    const m = document.getElementById("chatMenu"); if(!m || m.querySelector("[data-ear]")) return;
+    const it = document.createElement("div"); it.dataset.ear = "1"; it.textContent = "🎧 אוזנייה";
+    it.onclick = ev => { ev.stopPropagation(); m.remove(); window.earPanel(); };
+    m.appendChild(it);
+  };
 })();
 }
 </script>
