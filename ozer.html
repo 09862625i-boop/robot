@@ -3558,7 +3558,8 @@ ${lists ? "הרשימות:\n" + lists : ""}`;
 
   // ---------- ☀️ smart agenda: spots tasks (mail, WhatsApp notifications, what you told me) → ✅/✖ → when to remind ----------
   const INB = () => J("ozInbox", []), INBs = v => { S("ozInbox", v); markAgenda(); };
-  const updBadge = () => { try{ const n = INB().length; window.RobiPhone && RobiPhone.setBadge && RobiPhone.setBadge(n, n === 1 ? "דבר אחד מחכה לאישור שלך" : n + " דברים מחכים לאישור שלך"); }catch(e){} };
+  // he asked: no "N things waiting" notice / number on the icon at all – always clear it
+  const updBadge = () => { try{ window.RobiPhone && RobiPhone.setBadge && RobiPhone.setBadge(0, ""); }catch(e){} };
   const ymd = d => new Date(d).toLocaleDateString("sv-SE", {timeZone:"Asia/Jerusalem"});
   function markAgenda(){ const n = INB().length; const b = document.querySelector("#chatHead .menuBtn, #chatMenuBtn"); updBadge(); 
     document.querySelectorAll(".agDot").forEach(x => x.remove());
