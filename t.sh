@@ -19,17 +19,17 @@ for n in [x for x in re.findall(r'<node [^>]*>',s) if '[0,0][0,0]' not in x][::-
 else: print('@@ NOT FOUND',sys.argv[2])
 PY
 }
-touch nobox; node srv.js & sleep 1
+touch nobox; (node srv.js >/dev/null 2>&1 & echo $! > srv.pid); sleep 1
 adb shell settings put secure enabled_accessibility_services $P/com.uziel.robot.Guard; adb shell settings put secure accessibility_enabled 1; sleep 4
 adb shell dpm set-active-admin $P/com.uziel.robot.AdminReceiver; sleep 2
 adb shell am start -n $P/com.uziel.robot.RemoteActivity; sleep 8; snap 01nobox; rm nobox
 C=$(adb shell cat /data/data/$P/shared_prefs/masnen.xml | grep -o 'pcCode">[0-9]*' | grep -o '[0-9]*$'); echo "@@ code digits: ${#C}"
 sleep 9; snap 02empty; tap out/02empty.xml "חיבור מחשב"; sleep 2; snap 03code; adb shell input keyevent 4
-node pc.mjs $C show r; node pc.mjs $C report 0; node pc.mjs $C ask req11111 aaaa11 "מחשב חדש – הילדים" "משה"; sleep 9; snap 04request
-tap out/04request.xml "חצי שעה"; sleep 7; snap 05after; node pc.mjs $C show a; node pc.mjs $C show q
-node pc.mjs $C report 1; sleep 8; snap 06open; tap out/06open.xml "נעל עכשיו"; sleep 5; node pc.mjs $C show a; tap out/06open.xml "יומן"; sleep 2; snap 07diary; adb shell input keyevent 4; adb shell input keyevent 4
-node pc.mjs $C ask req22222 aaaa11 "מחשב חדש – הילדים" "דוד"; node pc.mjs $C ask req33333 bbbb22 "מחשב ישן" ""; node pc.mjs 111122223333 ask req44444 cccc33 "זר" "זר"
-adb shell am force-stop $P; adb shell am start -n $P/com.uziel.robot.MasnenActivity --ez menu true; sleep 10; snap 08popup; tap out/08popup.xml "לא לאשר"; sleep 5; snap 09second; tap out/09second.xml "^שעה$"; sleep 5; snap 10done; node pc.mjs $C show a
+timeout 30 node pc.mjs $C show r; timeout 30 node pc.mjs $C report 0; timeout 30 node pc.mjs $C ask req11111 aaaa11 "מחשב חדש – הילדים" "משה"; sleep 9; snap 04request
+tap out/04request.xml "חצי שעה"; sleep 7; snap 05after; timeout 30 node pc.mjs $C show a; timeout 30 node pc.mjs $C show q
+timeout 30 node pc.mjs $C report 1; sleep 8; snap 06open; tap out/06open.xml "נעל עכשיו"; sleep 5; timeout 30 node pc.mjs $C show a; tap out/06open.xml "יומן"; sleep 2; snap 07diary; adb shell input keyevent 4; adb shell input keyevent 4
+timeout 30 node pc.mjs $C ask req22222 aaaa11 "מחשב חדש – הילדים" "דוד"; timeout 30 node pc.mjs $C ask req33333 bbbb22 "מחשב ישן" ""; timeout 30 node pc.mjs 111122223333 ask req44444 cccc33 "זר" "זר"
+adb shell am force-stop $P; adb shell am start -n $P/com.uziel.robot.MasnenActivity --ez menu true; sleep 10; snap 08popup; tap out/08popup.xml "לא לאשר"; sleep 5; snap 09second; tap out/09second.xml "^שעה$"; sleep 5; snap 10done; timeout 30 node pc.mjs $C show a
 tap out/10done.xml "המשך"; sleep 3; snap 11menu
 adb logcat -d | grep -E 'FATAL|E AndroidRuntime' | head -20 | sed 's/^/@@ /'
-true
+kill $(cat srv.pid); true
