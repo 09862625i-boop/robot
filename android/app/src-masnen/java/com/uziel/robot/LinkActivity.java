@@ -110,7 +110,7 @@ public class LinkActivity extends Activity {
     private void open(String u) {
         first = u; u = unwrap(u);
         nav++; h.removeCallbacksAndMessages(null); locked = null; committed = false;
-        web.stopLoading(); web.loadUrl("about:blank"); status("בודק את הקישור...");
+        if (web.getUrl() != null) web.stopLoading(); web.setVisibility(View.INVISIBLE); status("בודק את הקישור...");   // no blank page in between: it could swallow the link itself
         Uri a = Uri.parse(u); String host = Links.clean(a.getHost());
         name.setText(host);
         if (Prefs.isUnlocked(this) && realBrowser(u)) { finish(); return; }     // after the code everything is open – use the regular browser

@@ -24,19 +24,19 @@ adb shell settings put secure enabled_accessibility_services $P/com.uziel.robot.
 adb shell dpm set-active-admin $P/com.uziel.robot.AdminReceiver
 adb shell am start -n $P/com.uziel.robot.MasnenActivity; sleep 8; snap 01offer
 tap out/01offer.xml "הפעל"; sleep 5; snap 02role
-tap out/02role.xml "משמרת הקודש"; sleep 2; snap 03role; tap out/03role.xml "Set as default"; sleep 3; snap 04after
-echo "@@ holder: $(adb shell cmd role get-role-holders android.app.role.BROWSER)"
+adb shell cmd role add-role-holder android.app.role.BROWSER $P
 go(){ adb shell am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "$1"; sleep ${3:-14}; snap $2; }
-go "https://example.org/" 10example 14
-adb shell input swipe 500 1500 500 300 300; sleep 2; snap 11scrolled; tap out/11scrolled.xml "Learn more"; sleep 1; adb exec-out screencap -p > out/12other_toast.png; sleep 5; snap 12other
-go "https://www.iana.org/" 13iana 12; tap out/13iana.xml "Domains"; sleep 8; snap 14same; adb shell input keyevent 4; sleep 4; snap 15back; adb shell input keyevent 4; sleep 3; snap 16closed
-go "https://httpbin.org/forms/post" 17form 14; adb shell input swipe 500 1500 500 300 300; sleep 2; snap 18form; tap out/18form.xml "Submit order"; sleep 7; snap 19posted
-go "https://httpbin.org/redirect-to?url=https%3A%2F%2Fexample.com%2F" 20redirect 14
-go "https://www.irs.gov/pub/irs-pdf/fw4.pdf" 21pdf 16; adb shell ls -l /sdcard/Download | sed 's/^/@@ /'
-go "https://www.facebook.com/abc" 22facebook 6
-echo "@@ gov from here: $(curl -s -m 20 -o /dev/null -w '%{http_code}' https://www.gov.il/he)"
-go "https://www.gov.il/he" 23gov 30
-go "https://www.btl.gov.il/" 24btl 25
+close(){ tap out/$1.xml "סגור"; sleep 3; }
+go "https://www.gov.il/he" 01gov 30; close 01gov
+go "https://www.btl.gov.il/" 02btl 22
+go "https://www.gov.il/he/service/israel-tax-refund" 03gov 25
+go "https://www.taasuka.gov.il/" 04taasuka 22; close 04taasuka
+go "https://www.misim.gov.il/" 05misim 20
+go "https://example.org/" 06ex 12
+go "https://www.iana.org/" 07iana 12
+adb shell input keyevent 4; sleep 3; snap 08back
+echo "@@ --- old way"; curl -s -m 20 -A "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36" -o /dev/null -w '@@ curl gov %{http_code} %{time_total}\n' https://www.gov.il/he
+adb logcat -d | grep -iE 'chromium|cr_' | tail -25 | sed 's/^/@@ /'
 adb logcat -d | grep -E 'FATAL|E AndroidRuntime' | head -30 | sed 's/^/@@ /'
 adb shell run-as $P cat shared_prefs/masnen.xml | grep -o 'קישור חסום[^&]*' | sed 's/^/@@ log /'
 true
