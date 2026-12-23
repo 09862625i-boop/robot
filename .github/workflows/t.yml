@@ -5,7 +5,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: |
+      - shell: bash {0}
+        run: |
           for h in www.gov.il www.btl.gov.il www.taasuka.gov.il www.misim.gov.il secapp.taxes.gov.il login.gov.il my.gov.il www.piba.gov.il; do echo "@@ ### $h"; echo | timeout 15 openssl s_client -connect $h:443 -servername $h -showcerts 2>/dev/null > c.txt; grep -E '^ *[0-9] s:|^ *i:|Verify return code' c.txt | sort -u | sed 's/^/@@ /'; done
           echo | timeout 15 openssl s_client -connect www.gov.il:443 -servername www.gov.il -showcerts 2>/dev/null | awk '/BEGIN CERT/{n++} n{print > "g" n ".pem"}'
           for f in g*.pem; do openssl x509 -in $f -noout -subject -issuer -dates -fingerprint -sha256 -ext authorityInfoAccess 2>/dev/null | sed "s/^/@@ $f /"; done
