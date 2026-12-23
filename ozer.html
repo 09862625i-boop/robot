@@ -6578,7 +6578,7 @@ if(window.ROBI_KIND === "ozer"){
   function tick(){
     if(!RP().wakeListen) return;
     const want = shouldListen();
-    if(want !== listening){ listening = want; try{ RP().wakeListen(want); }catch(e){} }
+    if(want || listening || !tick.once){ tick.once = 1; listening = want; try{ RP().wakeListen(want); }catch(e){} }   // also turns off a listening left from before the page was loaded again
     // no Gemini now → don't hold the microphone with the old voice mode while driving, so "אליעזר" can be heard
     try{ if(window.driveOn && localStorage.getItem("keysDeadAt") && typeof talking !== "undefined" && talking && typeof toggleTalk === "function") toggleTalk(); }catch(e){}
     if(new Date().getHours() === 12){ const x = X(); if(x.noWakeTonight){ delete x.noWakeTonight; setX(x); } }
