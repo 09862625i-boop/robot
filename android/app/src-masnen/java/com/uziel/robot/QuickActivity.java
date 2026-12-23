@@ -31,6 +31,8 @@ public class QuickActivity extends Activity {
         l.addView(Ui.bigButton(this, "📍 שמור את המקום כבית כנסת", v -> place("shul")));
         note(l, "הכניסה עובדת בכל מקום, גם בלי לשמור. שמירת המקום – כדי שבפעם הבאה זה יקרה לבד.");
 
+        note(l, "🔋 חיסכון בסוללה בבית כנסת: " + (!Saver.wanted(this) ? "כבוי בהגדרות האפליקציה." : Saver.allowed(this) ? "✅ פועל לבד." : "המסך מתעמעם לבד. לחיסכון המלא חסר אישור חד-פעמי מהמחשב."));
+
         head(l, "🏠 בית");
         l.addView(Ui.bigButton(this, "🏠 כניסה למצב בית", v -> { if (!Shul.homeEnabled(this)) { say("מצב בית כבוי בהגדרות האפליקציה"); return; } Shul.home(this, true, true); }));
         l.addView(Ui.bigButton(this, "📍 שמור את המקום כבית שלי", v -> place("home")));

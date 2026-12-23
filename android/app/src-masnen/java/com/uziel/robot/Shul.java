@@ -45,7 +45,7 @@ class Shul {
         if (Prefs.sp(c).getLong("shulUntil", 0) > System.currentTimeMillis())
             Prefs.sp(c).edit().putLong("shulUntil", System.currentTimeMillis() + LIMIT_MS).apply();
     }
-    static void off(Context c) { Prefs.sp(c).edit().putLong("shulUntil", 0).putLong("shulPause", 0).apply(); Guard.shulChanged(); }
+    static void off(Context c) { Prefs.sp(c).edit().putLong("shulUntil", 0).putLong("shulPause", 0).apply(); Guard.shulChanged(); Saver.sync(c); }
 
     static volatile long callUntil = 0;   // Eliezer said a call is ringing / going on
     static final long PAUSE_MS = 5 * 60_000L;
@@ -90,7 +90,7 @@ class Shul {
     Shul(AccessibilityService s) { sv = s; wm = (WindowManager) s.getSystemService(Context.WINDOW_SERVICE); }
 
     void check() {
-        h.removeCallbacks(tick);
+        h.removeCallbacks(tick); Saver.sync(sv);
         if (!waiting(sv)) { hide(); return; }
         String m = mode(sv);
         if (view != null && !m.equals(shown)) hide();
@@ -126,6 +126,7 @@ class Shul {
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.OPAQUE);
         lp.gravity = Gravity.TOP | Gravity.START;
+        if ("shul".equals(shown)) lp.screenBrightness = 0.15f;   // a dim screen saves battery, and doesn't disturb others
         if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         if (Build.VERSION.SDK_INT >= 30) lp.setFitInsetsTypes(0);
         try { wm.addView(v, lp); view = v; } catch (Exception e) { view = null; }
