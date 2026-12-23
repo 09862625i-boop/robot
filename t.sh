@@ -14,27 +14,22 @@ tap(){ python3 - "$1" "$2" <<'PY'
 import re,sys,subprocess
 s=open(sys.argv[1],encoding='utf-8').read()
 for n in [x for x in re.findall(r'<node [^>]*>',s) if '[0,0][0,0]' not in x][::-1]:
-    if re.search(r'(text|content-desc)="[^"]*'+sys.argv[2],n):
+    if re.search(sys.argv[2], (re.search(r' text="([^"]*)"',n) or [0,''])[1]):
         a=list(map(int,re.findall(r'\d+',re.search(r'bounds="([^"]+)"',n).group(1)))); print('@@ tap',sys.argv[2],a); subprocess.run(['adb','shell','input','tap',str((a[0]+a[2])//2),str((a[1]+a[3])//2)]); break
 else: print('@@ NOT FOUND',sys.argv[2])
 PY
 }
-# the guard, as on his phone
-adb shell settings put secure enabled_accessibility_services $P/com.uziel.robot.Guard; adb shell settings put secure accessibility_enabled 1; sleep 5
-adb shell dpm set-active-admin $P/com.uziel.robot.AdminReceiver
-adb shell am start -n $P/com.uziel.robot.MasnenActivity; sleep 8; snap 01offer
-tap out/01offer.xml "הפעל"; sleep 5; snap 02role
-adb shell input keyevent 4; sleep 1; adb shell dumpsys battery unplug
-pw(){ echo "@@ $1 saver=$(adb shell settings get global low_power) real=$(adb shell dumpsys power | grep -m1 mIsPowerSaveMode= ; adb shell dumpsys power | grep -m1 'mBatterySaverEnabled\|Full Enabled\|Is Enabled') const=$(adb shell settings get global battery_saver_constants)"; }
-sh(){ adb shell am broadcast -n $P/com.uziel.robot.ShulReceiver -a com.uziel.$1 >/dev/null; sleep 5; }
-pw start; sh SHUL_ON; snap 30shul_noperm; pw in_noperm; sh SHUL_OFF; pw out_noperm
-adb shell pm grant $P android.permission.WRITE_SECURE_SETTINGS
-sh SHUL_ON; snap 31shul; pw in; adb shell dumpsys power | grep -i 'location' | head -3 | sed 's/^/@@ /'; sh SHUL_OFF; pw out
-adb shell cmd power set-mode 1; sleep 2; pw byhand; sh SHUL_ON; pw byhand_in; sh SHUL_OFF; pw byhand_out; adb shell cmd power set-mode 0
-adb shell am start -n $P/com.uziel.robot.QuickActivity; sleep 4; snap 32quick; adb shell input swipe 500 1500 500 500 300; sleep 2; snap 33quick
-adb shell am start -n $P/com.uziel.robot.SettingsActivity; sleep 4; adb shell input swipe 500 1500 500 500 300; sleep 2; snap 34settings
-adb shell cmd role add-role-holder android.app.role.BROWSER $P
-adb shell am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "https://www.gov.il/he"; sleep 25; snap 35gov
-adb logcat -d | grep -E 'FATAL|E AndroidRuntime' | head -30 | sed 's/^/@@ /'
-adb shell run-as $P cat shared_prefs/masnen.xml | grep -o 'קישור חסום[^&]*' | sed 's/^/@@ log /'
+touch nobox; node srv.js & sleep 1
+adb shell settings put secure enabled_accessibility_services $P/com.uziel.robot.Guard; adb shell settings put secure accessibility_enabled 1; sleep 4
+adb shell dpm set-active-admin $P/com.uziel.robot.AdminReceiver; sleep 2
+adb shell am start -n $P/com.uziel.robot.RemoteActivity; sleep 8; snap 01nobox; rm nobox
+C=$(adb shell cat /data/data/$P/shared_prefs/masnen.xml | grep -o 'pcCode">[0-9]*' | grep -o '[0-9]*$'); echo "@@ code digits: ${#C}"
+sleep 9; snap 02empty; tap out/02empty.xml "חיבור מחשב"; sleep 2; snap 03code; adb shell input keyevent 4
+node pc.mjs $C show r; node pc.mjs $C report 0; node pc.mjs $C ask req11111 aaaa11 "מחשב חדש – הילדים" "משה"; sleep 9; snap 04request
+tap out/04request.xml "חצי שעה"; sleep 7; snap 05after; node pc.mjs $C show a; node pc.mjs $C show q
+node pc.mjs $C report 1; sleep 8; snap 06open; tap out/06open.xml "נעל עכשיו"; sleep 5; node pc.mjs $C show a; tap out/06open.xml "יומן"; sleep 2; snap 07diary; adb shell input keyevent 4; adb shell input keyevent 4
+node pc.mjs $C ask req22222 aaaa11 "מחשב חדש – הילדים" "דוד"; node pc.mjs $C ask req33333 bbbb22 "מחשב ישן" ""; node pc.mjs 111122223333 ask req44444 cccc33 "זר" "זר"
+adb shell am force-stop $P; adb shell am start -n $P/com.uziel.robot.MasnenActivity --ez menu true; sleep 10; snap 08popup; tap out/08popup.xml "לא לאשר"; sleep 5; snap 09second; tap out/09second.xml "^שעה$"; sleep 5; snap 10done; node pc.mjs $C show a
+tap out/10done.xml "המשך"; sleep 3; snap 11menu
+adb logcat -d | grep -E 'FATAL|E AndroidRuntime' | head -20 | sed 's/^/@@ /'
 true

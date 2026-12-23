@@ -141,6 +141,7 @@ public class MasnenActivity extends Activity {
 
     /** Shown right after a correct code, so it is clear that the code worked. */
     private void welcome() {
+        RemoteActivity.popup(this);   // a computer waits for approval?
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
@@ -262,6 +263,7 @@ public class MasnenActivity extends Activity {
                 show();
             }));
         }
+        root.addView(Ui.bigButton(this, "🖥️ המחשבים שלי", v -> startActivity(new Intent(this, RemoteActivity.class))));
         root.addView(Ui.bigButton(this, "🖼️ הגדרת רקע הטלפון", v -> setWallpaper()));
         root.addView(Ui.bigButton(this, "⚙️ הגדרות סינון", v -> startActivity(new Intent(this, AppsActivity.class))));
         root.addView(Ui.bigButton(this, "🛠️ הגדרות האפליקציה", v -> startActivity(new Intent(this, SettingsActivity.class))));
