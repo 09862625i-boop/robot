@@ -72,10 +72,10 @@ class Lock extends FrameLayout {
     // ---------- the screen ----------
     private void build() {
         LinearLayout col = new LinearLayout(act); col.setOrientation(LinearLayout.VERTICAL); col.setGravity(Gravity.CENTER_HORIZONTAL);
-        col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); int p = dp(24); col.setPadding(p, dp(40), p, p);
-        TextView logo = new TextView(act); logo.setText("🔒"); logo.setTextSize(44); logo.setGravity(Gravity.CENTER);
+        col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); int p = dp(24); col.setPadding(p, dp(16), p, dp(10));
+        TextView logo = new TextView(act); logo.setText("🔒"); logo.setTextSize(34); logo.setGravity(Gravity.CENTER);
         title = tv("", 25, true); sub = tv("", 17, false); sub.setGravity(Gravity.CENTER);
-        dots = tv("", 40, true); dots.setGravity(Gravity.CENTER); dots.setPadding(0, dp(14), 0, dp(14));
+        dots = tv("", 34, true); dots.setGravity(Gravity.CENTER); dots.setPadding(0, dp(8), 0, dp(8));
         err = tv("", 16, false); err.setTextColor(Color.rgb(170, 30, 30)); err.setGravity(Gravity.CENTER);
         col.addView(logo); col.addView(title); col.addView(sub); col.addView(dots); col.addView(err);
 
@@ -94,21 +94,21 @@ class Lock extends FrameLayout {
             for (String k : r) row.addView(key(k));
             pad.addView(row);
         }
-        col.addView(pad);
-
-        // small links at the bottom: change the code / forgot the code
-        LinearLayout links = new LinearLayout(act); links.setGravity(Gravity.CENTER); links.setPadding(0, dp(10), 0, 0);
+        // change the code / forgot the code – above the keypad so they stay reachable on a small screen
+        LinearLayout links = new LinearLayout(act); links.setGravity(Gravity.CENTER); links.setPadding(0, dp(2), 0, dp(4));
         links.addView(link("החלף קוד", () -> { if (state == S.ENTER) { typed = ""; go(S.OLD); } }));
         links.addView(link("שכחתי קוד", () -> { if (state == S.ENTER || state == S.OLD) { typed = ""; go(S.RESCUE); } }));
         col.addView(links);
+
+        col.addView(pad);
 
         android.widget.ScrollView sc = new android.widget.ScrollView(act); sc.addView(col);
         addView(sc, new FrameLayout.LayoutParams(-1, -1));
     }
 
     private Button key(String k) {
-        Button b = new Button(act); b.setText(k); b.setTextSize(26); b.setAllCaps(false);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(78), dp(72)); lp.setMargins(dp(6), dp(6), dp(6), dp(6)); b.setLayoutParams(lp);
+        Button b = new Button(act); b.setText(k); b.setTextSize(24); b.setAllCaps(false);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(68), dp(58)); lp.setMargins(dp(5), dp(5), dp(5), dp(5)); b.setLayoutParams(lp);
         if (k.isEmpty()) { b.setVisibility(INVISIBLE); return b; }
         b.setTextColor(Color.rgb(60, 40, 10));
         android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(); g.setColor(Color.WHITE); g.setCornerRadius(dp(16)); g.setStroke(dp(1), Color.rgb(210, 200, 180)); b.setBackground(g);
