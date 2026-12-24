@@ -14,6 +14,8 @@
     <!-- given once from the computer; only for the battery saver in the synagogue (Saver) -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
 
+    <permission android:name="com.uziel.permission.RESCUE" android:protectionLevel="signature" />
+
     <application android:label="${appLabel}" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true" android:networkSecurityConfig="@xml/net" android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
@@ -72,5 +74,7 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <provider android:name=".RescueProvider" android:authorities="com.uziel.masnen.rescue"
+            android:exported="true" android:permission="com.uziel.permission.RESCUE" />
     </application>
 </manifest>

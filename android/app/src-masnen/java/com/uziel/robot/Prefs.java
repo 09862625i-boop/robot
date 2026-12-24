@@ -137,6 +137,7 @@ public class Prefs {
     // --- the long rescue code, for when the regular code is forgotten. Only its fingerprint is kept, only on this phone. ---
     static boolean hasRescue(Context c) { return !sp(c).getString("rescue", "").isEmpty(); }
     static void setRescue(Context c, String code) { sp(c).edit().putString("rescue", hash(code)).apply(); }
+    static boolean checkRescue(Context c, String code) { return code != null && code.length() >= MIN_RESCUE && hasRescue(c) && hash(code).equals(sp(c).getString("rescue", "")); }
     static boolean mustReset(Context c) { return sp(c).getBoolean("mustReset", false); }
     static void clearMustReset(Context c) { sp(c).edit().putBoolean("mustReset", false).apply(); }
 

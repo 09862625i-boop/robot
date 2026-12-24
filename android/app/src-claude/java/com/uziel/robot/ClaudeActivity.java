@@ -45,6 +45,7 @@ import java.io.InputStream;
 public class ClaudeActivity extends Activity {
     static final String URL = BuildConfig.SITE_URL;
     WebView web;
+    Lock lock;
     ValueCallback<Uri[]> fileCb;
     PermissionRequest pendingPerm;
     Uri camUri;            // where the camera saves the photo
@@ -114,6 +115,12 @@ public class ClaudeActivity extends Activity {
         root.addView(web, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         web.addJavascriptInterface(new Saver(), "UzSaver");
         setContentView(root);
+        if (Lock.enabled()) {
+            getWindow().setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE);   // hide the chat in the recent-apps screen
+            lock = new Lock(this);
+            addContentView(lock, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            lock.onStart();
+        }
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -148,6 +155,7 @@ public class ClaudeActivity extends Activity {
             @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (fileCb != null) fileCb.onReceiveValue(null);
                 fileCb = cb;
+                if (lock != null) lock.enterPicker();
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("*/*");
@@ -515,6 +523,7 @@ public class ClaudeActivity extends Activity {
     }
 
     void openCamera() {
+        if (lock != null) lock.enterPicker();
         Intent c = camIntent();
         if (c == null) { Toast.makeText(this, "המצלמה לא נפתחה", Toast.LENGTH_SHORT).show(); return; }
         try { startActivityForResult(c, 9); }
@@ -591,8 +600,9 @@ public class ClaudeActivity extends Activity {
         }
     }
 
-    @Override public void onBackPressed() { if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed(); }
-    @Override protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); if (BuildConfig.GAI_BAR && web != null) saveConv(null); }
+    @Override public void onBackPressed() { if (lock != null && lock.isLocked()) { moveTaskToBack(true); return; } if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed(); }
+    @Override protected void onResume() { super.onResume(); if (lock != null) lock.onResumed(); }
+    @Override protected void onPause() { super.onPause(); if (lock != null) lock.onPaused(); CookieManager.getInstance().flush(); if (BuildConfig.GAI_BAR && web != null) saveConv(null); }
     @Override protected void onStop() { super.onStop(); CookieManager.getInstance().flush(); }
 
     // ===== גוגל AI: only the AI-mode conversation is open; everything else shows "המכשיר הזה מוגן" =====

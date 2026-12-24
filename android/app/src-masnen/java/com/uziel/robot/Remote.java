@@ -26,7 +26,7 @@ import javax.crypto.spec.SecretKeySpec;
  * No background work and no notifications: it asks only when he is inside the app, after the code. Never call from the main thread.
  */
 class Remote {
-    static final String CONF = "http://10.0.2.2:8080/box.json";
+    static final String CONF = "https://09862625i-boop.github.io/robot/updates/box.json";
     static class NoBox extends Exception {}
 
     static String code(Context c) {
@@ -66,7 +66,7 @@ class Remote {
     private static String url(Context c) throws Exception {
         String u = Prefs.sp(c).getString("boxUrl", "");
         if (!u.isEmpty() && System.currentTimeMillis() - Prefs.sp(c).getLong("boxAt", 0) < 86400_000L) return u;
-        try { String n = new JSONObject(read(conn(CONF + "?t=" + System.currentTimeMillis()))).optString("url"); if (n.startsWith("http")) { u = n; Prefs.sp(c).edit().putString("boxUrl", u).putLong("boxAt", System.currentTimeMillis()).apply(); } }
+        try { String n = new JSONObject(read(conn(CONF + "?t=" + System.currentTimeMillis()))).optString("url"); if (n.startsWith("https://script.google.com/")) { u = n; Prefs.sp(c).edit().putString("boxUrl", u).putLong("boxAt", System.currentTimeMillis()).apply(); } }
         catch (Exception e) { if (u.isEmpty()) throw e; }
         if (u.isEmpty()) throw new NoBox();
         return u;
