@@ -85,7 +85,7 @@ time.sleep(5);ck('victim removed','victim' not in sh('pm list packages'));ck('li
 W='/sdcard/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images'
 sh(f'mkdir -p "{W}/Sent"')
 for a,b in [('orig','/sdcard/DCIM/Camera/orig.jpg'),('other','/sdcard/DCIM/Camera/other.jpg'),('rot','/sdcard/DCIM/Camera/rot.jpg'),('small',W+'/Sent/small.jpg'),('rotwa',W+'/rotwa.jpg'),('c1',W+'/c1.jpg'),('c2',W+'/c2.jpg'),('c1b',W+'/c1b.jpg'),('c1x',W+'/c1x.jpg')]: adb('push',f'nikayon/test/img/{a}.jpg',b)
-sh('wm size 640x960');time.sleep(3);sh(f'am start -n {P}/.MainActivity');time.sleep(2)
+sh('wm size 640x960');sh('wm density 320');time.sleep(3);sh(f'am start -n {P}/.MainActivity');time.sleep(2)
 ev('home();scan()');until('!busy&&groups&&shotsOk&&view=="home"');time.sleep(1);shot('home3')
 ev('go("wa")');time.sleep(1);shot('hub')
 sg=lambda:ev('JSON.stringify([...shots].map(i=>files.find(f=>f.i==i)?.n).sort())')

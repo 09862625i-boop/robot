@@ -210,7 +210,7 @@ class Store {
             android.graphics.Bitmap bm = android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(f), (d, info, s) -> {
                 int w = info.getSize().getWidth(), h = info.getSize().getHeight();
                 ratio[0] = (float) w / h;
-                d.setTargetSampleSize(Math.max(1, Math.min(w, h) / 160));
+                d.setTargetSampleSize(Math.min(8, Integer.highestOneBit(Math.max(1, Math.min(w, h) / 160))));   // 2, 4 or 8: the decoder then averages instead of skipping pixels
                 d.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
             });
             int w = bm.getWidth(), h = bm.getHeight();

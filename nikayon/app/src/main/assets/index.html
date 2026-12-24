@@ -168,7 +168,7 @@ function more(){if(!cur||shown>=cur.length||!$('ls'))return;const part=cur.slice
 addEventListener('scroll',()=>{if(innerHeight+scrollY>document.body.scrollHeight-900)more()},{passive:true});
 function row(x){
  const pic=view==='apps'?'<img loading="lazy" src="/icon?i='+encodeURIComponent(x.i)+'">':x.k==='img'||x.k==='vid'?'<img loading="lazy" src="/thumb?'+(view==='bin'?'b=':'i=')+encodeURIComponent(x.i)+'" onerror="this.replaceWith(\''+ICON[x.k]+'\')">':ICON[x.k];
- const l2=view==='apps'?(appsD.stats?(x.u?'נפתחה לאחרונה: '+date(x.u):'לא נמצא שימוש'):'הותקנה: '+date(x.t)):view==='bin'?'נמחק: '+date(x.t):x.w&&!x.x?(sent(x)?'שלחת':'קיבלת')+' ב-'+date(x.t)+' '+time(x.t):date(x.t);
+ const l2=view==='apps'?(appsD.stats?(x.u?'נפתחה לאחרונה: '+date(x.u):'לא נמצא שימוש'):'הותקנה: '+date(x.t)):view==='bin'?'נמחק: '+date(x.t):x.w&&!x.x?(sent(x)?'שלחת':'קיבלת')+' '+date(x.t)+' '+time(x.t):date(x.t);
  const l3=view==='apps'?'':inWa(view)&&x.w?(isGrp(view)?'וואטסאפ':''):(x.d||'התיקייה הראשית');
  return (isGrp(view)&&!x.k0?'<div class="grp">'+x.gn+(isSim(view)?' תמונות זהות':' עותקים של אותו קובץ')+'</div>':'')
  +'<div class="row '+(sel.has(String(x.i))?'on':'')+'" data-i="'+esc(x.i)+'">'+(x.x?'<div class="lock">🔒<br>לא לגעת</div>':'<button class="ck" role="checkbox" aria-checked="'+sel.has(String(x.i))+'" aria-label="סמן '+esc(x.n)+'"><i>✓</i></button>')
