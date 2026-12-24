@@ -18,6 +18,10 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk /tmp/masnen.apk
           rm -f masnen.flag; : > claude.flag
           gradle assembleDebug --no-daemon -q
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/claude-secure.apk
+          # a test copy with FLAG_SECURE removed, so uiautomator can see the lock overlay
+          sed -i 's/getWindow().setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE);/if(false){}/' app/src-claude/java/com/uziel/robot/ClaudeActivity.java
+          gradle assembleDebug --no-daemon -q
           cp app/build/outputs/apk/debug/app-debug.apk /tmp/claude.apk
           ls -l /tmp/*.apk
       - run: |

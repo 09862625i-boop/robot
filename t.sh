@@ -1,6 +1,13 @@
 set +e
 CL=com.uziel.claude; MA=com.uziel.masnen; RH=$(cat /tmp/mh/rh.txt)
-adb install -r /tmp/claude.apk; adb install -r /tmp/masnen.apk
+adb install -r /tmp/masnen.apk
+# prove FLAG_SECURE is set on the real build
+adb install -r /tmp/claude-secure.apk
+adb shell am start -n com.uziel.claude/com.uziel.robot.ClaudeActivity >/dev/null; sleep 4
+echo "@@ SECURE-FLAG: $(adb shell dumpsys window windows | grep -i -m1 secure | tr -s ' ')"
+adb shell am force-stop com.uziel.claude; adb uninstall com.uziel.claude >/dev/null
+# now the test build (no FLAG_SECURE) for the UI flow
+adb install -r /tmp/claude.apk
 mkdir -p out
 # give masnen an emergency code (rescue) for the "forgot" test
 adb shell "run-as $MA sh -c 'mkdir -p shared_prefs; printf \"%s\" \"<?xml version=1.0 encoding=utf-8 standalone=yes ?><map><string name=rescue>$RH</string></map>\" > shared_prefs/masnen.xml'"
