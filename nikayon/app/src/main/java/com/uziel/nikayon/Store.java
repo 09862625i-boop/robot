@@ -121,6 +121,119 @@ class Store {
         } catch (Exception e) { return null; }
     }
 
+    // ---------- screenshots: by folder/name, or a WhatsApp picture with the shape of a phone screen ----------
+    static JSONArray shots(int sw, int sh) {
+        JSONArray out = new JSONArray();
+        for (Item i : new ArrayList<>(byId.values())) {
+            if (!i.kind.equals("img")) continue;
+            String p = i.f.getPath().toLowerCase(Locale.ROOT);
+            boolean hit = p.contains("screenshot") || p.contains("צילום מסך") || p.contains("צילומי מסך");
+            if (!hit && i.wa && !p.contains("whatsapp stickers")) {
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeFile(i.f.getPath(), o);
+                int a = Math.min(o.outWidth, o.outHeight), b = Math.max(o.outWidth, o.outHeight);
+                hit = a > 0 && ((a == Math.min(sw, sh) && b == Math.max(sw, sh)) || (b >= 1000 && b >= a * 1.95 && b <= a * 2.5));
+            }
+            if (hit) out.put(i.id);
+        }
+        return out;
+    }
+
+    // ---------- the same picture saved again in another size or quality ----------
+    interface Progress { void at(int n, int total); }
+    private static final int G = 32, REC = 4 + G * G;      // ratio + a 32x32 grey miniature
+    static class Pic { Item i; float ratio, mean; byte[] g; }
+
+    static JSONArray similar(File cache, Progress pr) throws Exception {
+        List<Item> todo = new ArrayList<>();
+        for (Item i : byId.values()) if (i.kind.equals("img") && !i.lock && i.size > 0 && !i.f.getPath().contains("WhatsApp Stickers")) todo.add(i);
+        // miniatures that were already made, so the next time is quick
+        File store = new File(cache, "mini.bin");
+        Map<String, byte[]> old = new HashMap<>(), now = new HashMap<>();
+        try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.BufferedInputStream(new FileInputStream(store)))) {
+            for (int n = in.readInt(); n > 0; n--) { String k = in.readUTF(); byte[] b = new byte[REC]; in.readFully(b); old.put(k, b); }
+        } catch (Exception ignored) {}
+        List<Pic> pics = new ArrayList<>();
+        int done = 0;
+        for (Item i : todo) {
+            if (Thread.interrupted()) throw new InterruptedException();
+            if (done++ % 20 == 0) pr.at(done, todo.size());
+            String key = i.f.getPath() + "|" + i.size + "|" + i.time;
+            byte[] rec = old.get(key);
+            if (rec == null) rec = mini(i.f);
+            if (rec == null) continue;
+            now.put(key, rec);
+            Pic p = new Pic();
+            p.i = i; p.ratio = java.nio.ByteBuffer.wrap(rec).getFloat(); p.g = java.util.Arrays.copyOfRange(rec, 4, REC);
+            double sum = 0, sq = 0;
+            for (byte b : p.g) { int v = b & 255; sum += v; sq += v * v; }
+            p.mean = (float) (sum / p.g.length);
+            if (p.ratio > 0 && Math.sqrt(sq / p.g.length - p.mean * p.mean) >= 6) pics.add(p);   // an almost empty picture looks like any other
+        }
+        try (java.io.DataOutputStream o = new java.io.DataOutputStream(new java.io.BufferedOutputStream(new FileOutputStream(store)))) {
+            o.writeInt(now.size());
+            for (Map.Entry<String, byte[]> e : now.entrySet()) { o.writeUTF(e.getKey()); o.write(e.getValue()); }
+        } catch (Exception e) { store.delete(); }
+        pics.sort((a, b) -> Float.compare(a.mean, b.mean));
+        boolean[] used = new boolean[pics.size()];
+        JSONArray out = new JSONArray();
+        for (int a = 0; a < pics.size(); a++) {
+            if (used[a]) continue;
+            Pic x = pics.get(a);
+            List<Item> g = new ArrayList<>();
+            g.add(x.i);
+            for (int b = a + 1; b < pics.size() && pics.get(b).mean - x.mean <= 2.5f; b++)
+                if (!used[b] && same(x, pics.get(b))) { used[b] = true; g.add(pics.get(b).i); }
+            if (g.size() < 2) continue;
+            g.sort((p, q) -> p.size != q.size ? Long.compare(q.size, p.size) : Long.compare(p.time, q.time));   // the biggest is the best quality
+            JSONArray ids = new JSONArray();
+            for (Item i : g) ids.put(i.id);
+            out.put(ids);
+        }
+        return out;
+    }
+    /** strict on purpose: two different screenshots of the same app must not be called the same picture */
+    private static boolean same(Pic a, Pic b) {
+        if (Math.abs(a.ratio - b.ratio) > a.ratio * 0.02f) return false;
+        int sum = 0;
+        for (int i = 0; i < a.g.length; i++) {
+            int d = Math.abs((a.g[i] & 255) - (b.g[i] & 255));
+            if (d > 14) return false;
+            sum += d;
+        }
+        return sum <= a.g.length * 2.5;
+    }
+    private static byte[] mini(File f) {
+        try {
+            float[] ratio = new float[1];
+            android.graphics.Bitmap bm = android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(f), (d, info, s) -> {
+                int w = info.getSize().getWidth(), h = info.getSize().getHeight();
+                ratio[0] = (float) w / h;
+                d.setTargetSampleSize(Math.min(8, Integer.highestOneBit(Math.max(1, Math.min(w, h) / 160))));   // 2, 4 or 8: the decoder then averages instead of skipping pixels
+                d.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+            });
+            int w = bm.getWidth(), h = bm.getHeight();
+            java.nio.ByteBuffer out = java.nio.ByteBuffer.allocate(REC);
+            if (w < G || h < G) return out.array();      // too small to compare: ratio 0
+            int[] px = new int[w * h];
+            bm.getPixels(px, 0, w, 0, 0, w, h);
+            bm.recycle();
+            out.putFloat((float) ratio[0]);
+            // each cell is the exact average of its part of the picture, so the size of the picture does not matter
+            double[] c = new double[G * G];
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+                int p = px[y * w + x], al = p >>> 24;
+                double v = ((p >> 16 & 255) * 0.299 + (p >> 8 & 255) * 0.587 + (p & 255) * 0.114) * al / 255 + (255 - al);
+                double x0 = (double) x * G / w, x1 = (double) (x + 1) * G / w, y0 = (double) y * G / h, y1 = (double) (y + 1) * G / h;
+                for (int cy = (int) y0; cy < G && cy < y1; cy++) for (int cx = (int) x0; cx < G && cx < x1; cx++)
+                    c[cy * G + cx] += v * (Math.min(x1, cx + 1) - Math.max(x0, cx)) * (Math.min(y1, cy + 1) - Math.max(y0, cy));
+            }
+            for (double v : c) out.put((byte) Math.max(0, Math.min(255, Math.round(v))));
+            return out.array();
+        } catch (Throwable t) { return null; }
+    }
+
     // ---------- recycle bin: each file is moved to a hidden folder on the same storage, with a small note of where it was ----------
     static JSONObject toBin(Context c, JSONArray ids) throws Exception {
         JSONArray ok = new JSONArray(), bad = new JSONArray();
