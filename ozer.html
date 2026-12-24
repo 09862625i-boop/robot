@@ -5092,11 +5092,24 @@ if(window.ROBI_KIND === "ozer"){
     const row = r => {
       const w = document.createElement("div"); w.className = "rw"; w.style.cssText = "background:#fff;border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.08)";
       w.innerHTML = '<input class="n" autocomplete="off" placeholder="שם הקוד" style="width:100%;box-sizing:border-box;border:0;font-size:21px;font-weight:bold;padding:8px 6px;background:none;color:#222">' +
-        '<div style="display:flex;gap:8px;margin-top:8px"><input class="v" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="הקוד" style="flex:1;min-width:0;font-size:25px;letter-spacing:1px;padding:14px;border:1px solid #bbb;border-radius:12px;background:#fff;color:#222;-webkit-text-security:disc">' +
-        '<button class="s" style="border:0;border-radius:12px;font-size:18px;padding:0 16px;background:#eee;color:#222">👁 הצג</button><button class="d" aria-label="מחיקה" style="border:0;border-radius:12px;font-size:19px;padding:0 15px;background:#eee">🗑</button></div>';
+        '<textarea class="v" rows="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="הקוד" style="width:100%;box-sizing:border-box;margin-top:10px;font:600 27px/1.4 inherit;letter-spacing:2px;padding:16px;border:1px solid #bbb;border-radius:12px;background:#fff;color:#222;resize:none;overflow:hidden;white-space:pre-wrap;word-break:break-all;-webkit-text-security:disc"></textarea>' +
+        '<div style="display:flex;gap:8px;margin-top:10px">' +
+        '<button class="s" style="flex:1;border:0;border-radius:12px;font-size:19px;padding:14px;background:#eee;color:#222">👁 הצג</button>' +
+        '<button class="c" style="flex:1;border:0;border-radius:12px;font-size:19px;font-weight:bold;padding:14px;background:#008069;color:#fff">📋 העתק</button>' +
+        '<button class="d" aria-label="מחיקה" style="border:0;border-radius:12px;font-size:21px;padding:0 18px;background:#eee">🗑</button></div>';
       const n = w.querySelector(".n"), v = w.querySelector(".v"), s = w.querySelector(".s"); n.value = r.n || ""; v.value = r.v || "";
-      n.oninput = v.oninput = () => { dirty = true; };
-      s.onclick = () => { const hid = v.style.webkitTextSecurity !== "none"; v.style.webkitTextSecurity = hid ? "none" : "disc"; s.textContent = hid ? "🙈 הסתר" : "👁 הצג"; };
+      const grow = () => { v.style.height = "auto"; v.style.height = (v.scrollHeight + 2) + "px"; };   // the whole code is seen at once, no scrolling
+      requestAnimationFrame(grow);
+      n.oninput = () => { dirty = true; };
+      v.oninput = () => { dirty = true; grow(); };
+      s.onclick = () => { const hid = v.style.webkitTextSecurity !== "none"; v.style.webkitTextSecurity = hid ? "none" : "disc"; s.textContent = hid ? "🙈 הסתר" : "👁 הצג"; grow(); };
+      w.querySelector(".c").onclick = async () => {
+        const txt = v.value; if(!txt){ toast("אין קוד להעתיק"); return; }
+        let ok = false;
+        try{ await navigator.clipboard.writeText(txt); ok = true; }
+        catch(e){ const t = document.createElement("textarea"); t.value = txt; t.style.cssText = "position:fixed;left:-9999px;top:0"; document.body.appendChild(t); t.focus(); t.select(); try{ ok = document.execCommand("copy"); }catch(_){ } t.remove(); }
+        toast(ok ? "📋 הקוד הועתק – אפשר להדביק" : "לא הצלחתי להעתיק");
+      };
       w.querySelector(".d").onclick = () => { if((n.value || v.value) && !confirm("למחוק את '" + (n.value || "הקוד") + "'?")) return; w.remove(); dirty = true; };
       ls.appendChild(w); return n; };
     list.forEach(row);
