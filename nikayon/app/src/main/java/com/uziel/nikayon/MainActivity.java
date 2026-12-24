@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     static final String BASE = "https://raw.githubusercontent.com/09862625i-boop/robot/main/updates/";
     private WebView web;
     private final ExecutorService work = Executors.newSingleThreadExecutor();
+    private final ExecutorService back = Executors.newSingleThreadExecutor();   // the long duplicate check, so it never holds up the rest
     private final ArrayDeque<String> toRemove = new ArrayDeque<>();
     private int removed, kept;
 
@@ -59,14 +60,15 @@ public class MainActivity extends Activity {
         web.loadUrl("https://" + HOST + "/index.html");
     }
     @Override protected void onResume() { super.onResume(); js("window.onBack2App && onBack2App()"); }
-    @Override protected void onDestroy() { work.shutdown(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { work.shutdown(); back.shutdownNow(); web.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { web.evaluateJavascript("window.goBack ? goBack() : false", v -> { if (!"true".equals(v)) finish(); }); }
 
     private void js(String s) { runOnUiThread(() -> { if (!isDestroyed()) web.evaluateJavascript(s, null); }); }
     private void back(String cb, Object data) { js("window.reply(" + JSONObject.quote(cb) + "," + data + ")"); }
     private interface Job { Object run() throws Exception; }
-    private void job(String cb, Job j) {
-        try { work.execute(() -> { Object r; try { r = j.run(); } catch (Throwable t) { r = "{\"err\":" + JSONObject.quote(String.valueOf(t)) + "}"; } back(cb, r); }); } catch (Exception ignored) {}
+    private void job(String cb, Job j) { job(work, cb, j); }
+    private void job(ExecutorService on, String cb, Job j) {
+        try { on.execute(() -> { Object r; try { r = j.run(); } catch (Throwable t) { r = "{\"err\":" + JSONObject.quote(String.valueOf(t)) + "}"; } back(cb, r); }); } catch (Exception ignored) {}
     }
 
     // ---------- the page, the pictures and the icons are served from inside the app ----------
@@ -124,7 +126,7 @@ public class MainActivity extends Activity {
             try { StatFs s = new StatFs(Environment.getExternalStorageDirectory().getPath()); return new JSONObject().put("free", s.getAvailableBytes()).put("total", s.getTotalBytes()).toString(); } catch (Exception e) { return "{\"free\":0,\"total\":0}"; }
         }
         @JavascriptInterface public void scan(String cb) { job(cb, () -> { Store.purgeOld(MainActivity.this); return Store.scan(MainActivity.this); }); }
-        @JavascriptInterface public void dups(String cb) { job(cb, Store::dups); }
+        @JavascriptInterface public void dups(String cb) { job(back, cb, Store::dups); }
         @JavascriptInterface public void toBin(String ids, String cb) { job(cb, () -> Store.toBin(MainActivity.this, new JSONArray(ids))); }
         @JavascriptInterface public void bin(String cb) { job(cb, () -> Store.bin(MainActivity.this)); }
         @JavascriptInterface public void restore(String ids, String cb) { job(cb, () -> Store.restore(MainActivity.this, new JSONArray(ids))); }

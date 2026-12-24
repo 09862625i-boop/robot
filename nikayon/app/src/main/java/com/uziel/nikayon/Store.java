@@ -137,7 +137,7 @@ class Store {
             File note = new File(bin, key + ".json"), body = new File(bin, key + ".bin");
             boolean done = false;
             try {
-                write(note, new JSONObject().put("p", i.f.getPath()).put("s", i.size).put("t", now).put("m", i.time).toString());
+                write(note, new JSONObject().put("p", i.f.getPath()).put("s", i.size).put("t", now).put("m", i.time).toString(), ids.length() < 200);
                 done = i.f.renameTo(body);
             } catch (Exception ignored) {}
             if (done) { ok.put(id); byId.remove(id); gone.add(i.f.getPath()); } else { note.delete(); bad.put(id); }
@@ -208,6 +208,6 @@ class Store {
     }
 
     private static void rescan(Context c, List<String> paths) { if (!paths.isEmpty()) try { MediaScannerConnection.scanFile(c, paths.toArray(new String[0]), null, null); } catch (Exception ignored) {} }
-    private static void write(File f, String s) throws Exception { try (FileOutputStream o = new FileOutputStream(f)) { o.write(s.getBytes(StandardCharsets.UTF_8)); o.getFD().sync(); } }
+    private static void write(File f, String s, boolean sync) throws Exception { try (FileOutputStream o = new FileOutputStream(f)) { o.write(s.getBytes(StandardCharsets.UTF_8)); if (sync) o.getFD().sync(); } }
     private static String read(File f) throws Exception { return new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8); }
 }
