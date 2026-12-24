@@ -6848,6 +6848,54 @@ if(window.ROBI_KIND === "ozer"){
     m.appendChild(it);
   };
 })();
+// ================= 🔔 בדיקת צלצול – למה לא שמעתי שיחה? (גרסה 195 ומעלה) =================
+(function(){
+  const RP = () => window.RobiPhone || {};
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  window.ringPanel = function(msg){
+    document.querySelectorAll(".ozRing").forEach(x => x.remove());
+    const has = !!RP().ringStatus; let st = {}; try{ if(has) st = JSON.parse(RP().ringStatus()); }catch(e){}
+    const o = document.createElement("div"); o.className = "ozRing";
+    o.style.cssText = "position:fixed;inset:0;z-index:100800;background:#f4f6fb;color:#222;display:flex;flex-direction:column;direction:rtl;font-family:Arial,sans-serif";
+    const box = h => '<div style="background:#fff;border-radius:14px;padding:12px;margin-bottom:10px;font-size:18px;line-height:1.5">' + h + '</div>';
+    const btn = (c, t, bg) => '<button class="' + c + '" style="width:100%;margin-top:8px;padding:13px;font-size:18px;border:0;border-radius:12px;background:' + bg + ';color:#fff">' + t + '</button>';
+    const row = (ok, t) => '<div>' + (ok ? "✅ " : "❌ ") + t + '</div>';
+    let h = "";
+    if(!has) h = box("⚠️ צריך קודם לעדכן את אליעזר לגרסה החדשה – הפס הירוק למטה.");
+    else {
+      const weak = st.vol * 4 <= st.max;
+      const quiet = !!st.why, bad = !quiet && (st.mode !== 2 || weak || st.dnd), toneBad = st.tone === "none" || st.tone === "gone";
+      h = (msg ? box("<b>" + esc(msg) + "</b>") : "") +
+        box("<b>המצב עכשיו</b>" +
+          (quiet ? row(false, st.why === "shul" ? "מצב בית כנסת דלוק – לכן אין צלצול" : "שעות שקט דלוקות – לכן אין צלצול") : "") +
+          row(st.mode === 2, st.mode === 2 ? "הטלפון על צלצול" : st.mode === 1 ? "הטלפון על רטט" : "הטלפון על שקט") +
+          row(!weak, "עוצמת הצלצול: " + st.vol + " מתוך " + st.max) +
+          row(!st.dnd, st.dnd ? '"נא לא להפריע" דלוק' : '"נא לא להפריע" כבוי') +
+          row(!toneBad, st.tone === "none" ? 'לא נבחר צליל לשיחות ("ללא")' : st.tone === "gone" ? "קובץ הצליל של השיחות נמחק מהטלפון" : "צליל השיחות: <bdi>" + esc(st.title || "רגיל") + "</bdi>") +
+          "<div>🎧 האוזנייה " + (st.ear ? "מחוברת" + (st.bat > 0 ? " · סוללה " + st.bat + "%" : "") : "לא מחוברת") + "</div>" +
+          (bad ? btn("fx", "🔔 תחזיר לי את הצלצול", "#27ae60") : "") +
+          (toneBad ? btn("ss", "🎵 בחר צליל בהגדרות הטלפון", "#e67e22") : "")) +
+        box("<b>ניסיון</b><div>לחץ ותשמע מאיפה יוצא הצלצול.</div>" + btn("pl", "▶️ צלצל עכשיו 6 שניות", "#2a6f97")) +
+        box("<b>📞 השיחות האחרונות</b>" + ((st.log || []).slice().reverse().map(x => '<div style="font-size:14px;border-top:1px solid #eee;padding:5px 0">' + esc(x) + '</div>').join("") || "<div>עוד אין</div>")) +
+        box("<b>🎧 הניתוקים האחרונים</b>" + ((st.drops || []).slice().reverse().map(x => '<div style="font-size:14px;border-top:1px solid #eee;padding:5px 0">' + esc(x) + '</div>').join("") || "<div>עוד אין</div>"));
+    }
+    o.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#2c3e50;color:#fff"><button class="x" style="font-size:22px;background:none;border:0;color:#fff">✕</button><b style="font-size:20px;flex:1">🔔 בדיקת צלצול</b></div><div style="flex:1;overflow:auto;padding:12px">' + h + '</div>';
+    document.body.appendChild(o);
+    const on = (c, f) => { const b = o.querySelector("." + c); if(b) b.onclick = f; };
+    on("x", () => { try{ RP().ringStop && RP().ringStop(); }catch(e){} o.remove(); });
+    on("fx", () => { const a = RP().ringFix(); window.ringPanel(a === "ok" ? "✅ הצלצול חזר" : a === "nodnd" ? 'חסר לאליעזר אישור ל"נא לא להפריע". כבה אותו בפס העליון של הטלפון' : "לא הצלחתי (" + a + ")"); });
+    on("ss", () => RP().ringSettings());
+    on("pl", () => { const a = RP().ringPlay(); if(a !== "ok") return window.ringPanel("אין צליל להשמיע – צריך לבחור צליל בהגדרות"); setTimeout(() => { try{ RP().ringStop(); }catch(e){} }, 6000); });
+  };
+  const _menu = window.openChatMenu;
+  if(_menu) window.openChatMenu = function(){
+    _menu.apply(this, arguments);
+    const m = document.getElementById("chatMenu"); if(!m || m.querySelector("[data-ring]")) return;
+    const it = document.createElement("div"); it.dataset.ring = "1"; it.textContent = "🔔 בדיקת צלצול";
+    it.onclick = ev => { ev.stopPropagation(); m.remove(); window.ringPanel(); };
+    m.appendChild(it);
+  };
+})();
 }
 </script>
 <script>
