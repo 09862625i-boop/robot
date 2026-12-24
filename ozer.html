@@ -6875,7 +6875,7 @@ if(window.ROBI_KIND === "ozer"){
           "<div>🎧 האוזנייה " + (st.ear ? "מחוברת" + (st.bat > 0 ? " · סוללה " + st.bat + "%" : "") : "לא מחוברת") + "</div>" +
           (bad ? btn("fx", "🔔 תחזיר לי את הצלצול", "#27ae60") : "") +
           (toneBad ? btn("ss", "🎵 בחר צליל בהגדרות הטלפון", "#e67e22") : "")) +
-        box("<b>ניסיון</b><div>לחץ ותשמע מאיפה יוצא הצלצול.</div>" + btn("pl", "▶️ צלצל עכשיו 6 שניות", "#2a6f97")) +
+        box("<b>ניסיון</b><div>לחץ ותשמע מאיפה יוצא הצלצול.</div>" + btn("pl", "▶️ צלצל עכשיו 12 שניות", "#2a6f97") + btn("vs", "🔊 הגבר את הצלצול", "#8e44ad") + '<div style="font-size:15px;color:#555;margin-top:6px">ייפתחו הגדרות הצליל של הטלפון. גרור את הפס של הצלצול עד הסוף.</div>') +
         box("<b>📞 השיחות האחרונות</b>" + ((st.log || []).slice().reverse().map(x => '<div style="font-size:14px;border-top:1px solid #eee;padding:5px 0">' + esc(x) + '</div>').join("") || "<div>עוד אין</div>")) +
         box("<b>🎧 הניתוקים האחרונים</b>" + ((st.drops || []).slice().reverse().map(x => '<div style="font-size:14px;border-top:1px solid #eee;padding:5px 0">' + esc(x) + '</div>').join("") || "<div>עוד אין</div>"));
     }
@@ -6885,7 +6885,8 @@ if(window.ROBI_KIND === "ozer"){
     on("x", () => { try{ RP().ringStop && RP().ringStop(); }catch(e){} o.remove(); });
     on("fx", () => { const a = RP().ringFix(); window.ringPanel(a === "ok" ? "✅ הצלצול חזר" : a === "nodnd" ? 'חסר לאליעזר אישור ל"נא לא להפריע". כבה אותו בפס העליון של הטלפון' : "לא הצלחתי (" + a + ")"); });
     on("ss", () => RP().ringSettings());
-    on("pl", () => { const a = RP().ringPlay(); if(a !== "ok") return window.ringPanel("אין צליל להשמיע – צריך לבחור צליל בהגדרות"); setTimeout(() => { try{ RP().ringStop(); }catch(e){} }, 6000); });
+    on("pl", () => { const a = RP().ringPlay(); if(a !== "ok") return window.ringPanel("אין צליל להשמיע – צריך לבחור צליל בהגדרות"); setTimeout(() => { try{ RP().ringStop(); }catch(e){} }, 12000); });
+    on("vs", () => RP().ringSettings());
   };
   const _menu = window.openChatMenu;
   if(_menu) window.openChatMenu = function(){
