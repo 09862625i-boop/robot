@@ -21,16 +21,14 @@ import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * 🖥️ the computers: requests to open their protection come here, and the approval goes back.
+ * 🖥️ the computers: their diary (which sites were entered, what was blocked) is read here. From here they can also be locked, and the diary deleted.
  * Everything passes encrypted through a small mailbox (see box/Code.gs). The key comes from the 12-digit connection code.
  * No background work and no notifications: it asks only when he is inside the app, after the code. Never call from the main thread.
  */
 class Remote {
     static final String CONF = "http://10.0.2.2:8080/box.json";
-    static final long REQ_MS = 30 * 60_000L;
     static class NoBox extends Exception {}
 
-    static boolean used(Context c) { return !Prefs.sp(c).getString("pcCode", "").isEmpty(); }
     static String code(Context c) {
         String s = Prefs.sp(c).getString("pcCode", "");
         if (s.isEmpty()) {
@@ -84,36 +82,44 @@ class Remote {
     }
     private static void put(Context c, String box, String id, JSONObject d) throws Exception { derive(c); call(c, new JSONObject().put("op", "put").put("b", box).put("id", id).put("m", lockUp(box, d))); }
     private static List<JSONObject> all(Context c, String box) throws Exception {
-        JSONObject m = call(c, new JSONObject().put("op", "get").put("b", box)).getJSONObject("m"); List<JSONObject> l = new ArrayList<>();
+        derive(c); return open(call(c, new JSONObject().put("op", "get").put("b", box)), box);
+    }
+    private static List<JSONObject> open(JSONObject r, String box) throws Exception {
+        JSONObject m = r.getJSONObject("m"); List<JSONObject> l = new ArrayList<>();
         for (Iterator<String> i = m.keys(); i.hasNext(); ) try { l.add(openUp(box, m.getString(i.next()))); } catch (Exception ignored) {}   // not from one of his computers
         return l;
     }
 
     /** says hello, so a computer can check that the connection code was typed right */
     static void hello(Context c) throws Exception { put(c, "r", "phone", new JSONObject().put("phone", 1)); }
-    /** the requests that still wait, oldest first */
-    static List<JSONObject> requests(Context c) throws Exception {
-        List<JSONObject> l = new ArrayList<>(); long now = System.currentTimeMillis();
-        for (JSONObject o : all(c, "q")) if (o.has("pc") && Math.abs(now - o.optLong("at")) < REQ_MS) l.add(o);
-        java.util.Collections.sort(l, (a, b) -> Long.compare(a.optLong("at"), b.optLong("at")));
-        // the same computer asked again → only its last request counts
-        for (int i = l.size() - 1; i >= 0; i--) for (int j = i + 1; j < l.size(); j++) if (l.get(i).optString("pc").equals(l.get(j).optString("pc"))) { l.remove(i); break; }
-        return l;
-    }
     static List<JSONObject> computers(Context c) throws Exception {
-        List<JSONObject> l = new ArrayList<>(); for (JSONObject o : all(c, "r")) if (o.has("pc")) l.add(o);
+        List<JSONObject> l = new ArrayList<>(), all = all(c, "r"); java.util.Map<String, Long> clr = new java.util.HashMap<>();
+        for (JSONObject o : all) if (o.has("clr")) clr.put(o.optString("clr"), o.optLong("at"));
+        for (JSONObject o : all) if (o.has("pc")) { Long t = clr.get(o.optString("pc")); if (t != null) o.put("cleared", (long) t); l.add(o); }
         java.util.Collections.sort(l, (a, b) -> a.optString("name").compareTo(b.optString("name")));
         return l;
     }
-    /** minutes = 0 → not approved */
-    static void answer(Context c, JSONObject q, int minutes) throws Exception {
-        String id = q.getString("id");
-        put(c, "a", id, new JSONObject().put("id", id).put("pc", q.getString("pc")).put("ok", minutes > 0).put("min", minutes));
-        Prefs.log(c, (minutes > 0 ? "🖥️ אושר ל-" + minutes + " דק': " : "🖥️ לא אושר: ") + q.optString("name"));
-        try { call(c, new JSONObject().put("op", "del").put("b", "q").put("id", id)); } catch (Exception ignored) {}
-    }
     static void lockNow(Context c, JSONObject pc) throws Exception { String o = pc.getString("open"); put(c, "a", "lock" + o, new JSONObject().put("lock", o).put("pc", pc.getString("pc"))); }
-    static void forget(Context c, JSONObject pc) throws Exception { call(c, new JSONObject().put("op", "del").put("b", "r").put("id", pc.getString("pc"))); }
+    private static void del(Context c, String id) throws Exception { call(c, new JSONObject().put("op", "del").put("b", "r").put("id", id)); }
+    private static final int PARTS = 5;
+    /** the sites that were entered from a computer, newest first: {time, site, private window} */
+    static List<Object[]> visits(Context c, String pc) throws Exception {
+        org.json.JSONArray ids = new org.json.JSONArray(); for (int i = 0; i < PARTS; i++) ids.put(pc + "v" + i); ids.put("clr" + pc);
+        long clr = 0; List<Object[]> l = new ArrayList<>(); List<JSONObject> got = open(call(c, new JSONObject().put("op", "get").put("b", "r").put("ids", ids)), "r");
+        for (JSONObject o : got) if (pc.equals(o.optString("clr"))) clr = o.optLong("at");
+        for (JSONObject o : got) {
+            org.json.JSONArray v = pc.equals(o.optString("vp")) ? o.optJSONArray("v") : null;
+            for (int i = 0; v != null && i < v.length(); i++) { org.json.JSONArray x = v.optJSONArray(i); if (x != null && x.optLong(0) * 60000 + 59999 > clr) l.add(new Object[]{x.optLong(0) * 60000, x.optString(1), x.optInt(2) == 1}); }
+        }
+        java.util.Collections.sort(l, (a, b) -> Long.compare((Long) b[0], (Long) a[0]));
+        return l;
+    }
+    /** deletes the diary here at once, and tells the computer to delete its own copy (it does so when it next reports) */
+    static void clear(Context c, String pc) throws Exception {
+        put(c, "r", "clr" + pc, new JSONObject().put("clr", pc).put("at", System.currentTimeMillis()));
+        for (int i = 0; i < PARTS; i++) del(c, pc + "v" + i);
+    }
+    static void forget(Context c, JSONObject o) throws Exception { String pc = o.getString("pc"); clear(c, pc); del(c, "clr" + pc); del(c, pc); }
 
     static String ago(long at) {
         long m = Math.max(0, (System.currentTimeMillis() - at) / 60000);

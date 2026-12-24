@@ -1,17 +1,19 @@
-// 📮 התיבה של משמרת הקודש – מעבירה בקשות אישור בין המחשבים לטלפון.
+// 📮 התיבה של משמרת הקודש – מעבירה את היומן מהמחשבים לטלפון.
 // כל מה שעובר כאן מוצפן. רק הטלפון והמחשבים שחוברו אליו יכולים לקרוא. אין כאן מיילים ואין גישה לשום דבר בחשבון.
-// t = שם התיבה (נגזר מקוד החיבור), b = q (מהמחשב) או a (מהטלפון) או r (דיווח של מחשב, נשמר), id = מזהה, m = ההודעה המוצפנת
-var MAX_IDS = 20, MAX_LEN = 8500, MAX_BOXES = 6, TTL = 1800;
+// t = שם התיבה (נגזר מקוד החיבור), b = a (פקודה מהטלפון, נמחקת אחרי חצי שעה) או r (דיווח ויומן של מחשב, נשמר), id = מזהה, m = ההודעה המוצפנת
+var MAX_IDS = 45, MAX_LEN = 8500, MAX_BOXES = 6, TTL = 1800;
 
 function doGet() { return out({ ok: true, box: 1 }); }
 
 function doPost(e) {
   try {
     var x = JSON.parse(e.postData.contents);
-    if (!/^[0-9a-f]{32}$/.test(x.t || '') || !/^[qar]$/.test(x.b || '')) return out({ err: 'bad' });
+    if (!/^[0-9a-f]{32}$/.test(x.t || '') || !/^[ar]$/.test(x.b || '')) return out({ err: 'bad' });
     var c = CacheService.getScriptCache(), p = PropertiesService.getScriptProperties(), k = x.b + '_' + x.t;
     if (x.op === 'get') {
       var o = {}, ids = JSON.parse((x.b === 'r' ? p.getProperty('i' + k) : c.get('i' + k)) || '[]');
+      // חלקי יומן האתרים (עם v במזהה) נשלחים רק כשמבקשים אותם בשם
+      ids = Array.isArray(x.ids) ? ids.filter(function (i) { return x.ids.indexOf(i) >= 0; }) : ids.filter(function (i) { return i.indexOf('v') < 0; });
       ids.forEach(function (id) { var m = x.b === 'r' ? p.getProperty(k + '_' + id) : c.get(k + '_' + id); if (m) o[id] = m; });
       return out({ ok: true, m: o });
     }

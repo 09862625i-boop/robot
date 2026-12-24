@@ -141,7 +141,6 @@ public class MasnenActivity extends Activity {
 
     /** Shown right after a correct code, so it is clear that the code worked. */
     private void welcome() {
-        RemoteActivity.popup(this);   // a computer waits for approval?
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);

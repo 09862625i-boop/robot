@@ -30,8 +30,8 @@ android {
         buildConfigField "String", "START_URL", eliezer ? '"https://09862625i-boop.github.io/robot/ozer.html"' : '"https://09862625i-boop.github.io/robot/robot.html"'
         minSdk 24
         targetSdk 34
-        versionCode 189
-        versionName "5.6"
+        versionCode 190
+        versionName "5.7"
         buildConfigField "String", "GEMINI_KEYS", "\"" + (masnen || claude || mazgan || search || chaniti ? "" : (System.getenv("GEMINI_KEYS") ?: "")).replaceAll("[\\s;|]+", ",").replaceAll("[^A-Za-z0-9._,\\-]", "").replaceAll(",+", ",").replaceAll("^,|,\$", "") + "\""
     }
     signingConfigs {

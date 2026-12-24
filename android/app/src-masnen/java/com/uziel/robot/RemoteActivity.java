@@ -22,7 +22,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-/** 🖥️ "המחשבים שלי" – opened only from the menu behind the code: requests, the state and diary of each computer, and the connection code. */
+/** 🖥️ "המחשבים שלי" – opened only from the menu behind the code: the state of each computer, which sites were entered from it, and the connection code. */
 public class RemoteActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private LinearLayout list; private TextView state; private boolean busy, on, hello;
@@ -47,25 +47,23 @@ public class RemoteActivity extends Activity {
     private void load() {
         h.removeCallbacks(tick); if (busy) return; busy = true;
         new Thread(() -> {
-            List<JSONObject> q = null, c = null; String err = null;
-            try { if (!hello) { Remote.hello(this); hello = true; } q = Remote.requests(this); c = Remote.computers(this); }
+            List<JSONObject> c = null; String err = null;
+            try { if (!hello) { Remote.hello(this); hello = true; } c = Remote.computers(this); }
             catch (Remote.NoBox e) { err = "החיבור למחשבים עוד לא הופעל. עושים את זה פעם אחת מהמחשב, יחד עם קלוד."; }
             catch (Exception e) { err = "אין תשובה כרגע. בדוק שיש אינטרנט. מנסה שוב..."; }
-            final List<JSONObject> fq = q, fc = c; final String fe = err;
-            runOnUiThread(() -> { busy = false; if (isFinishing()) return; if (fe != null) state.setText(fe); else draw(fq, fc); if (on) h.postDelayed(tick, 6000); });
+            final List<JSONObject> fc = c; final String fe = err;
+            runOnUiThread(() -> { busy = false; if (isFinishing()) return; if (fe != null) state.setText(fe); else draw(fc); if (on) h.postDelayed(tick, 15000); });
         }).start();
     }
 
-    private void draw(List<JSONObject> q, List<JSONObject> cs) {
-        state.setText(cs.isEmpty() ? "עוד לא חובר מחשב." : q.isEmpty() ? "אין בקשות שמחכות." : "");
-        String sig = q + "|" + cs + "|" + System.currentTimeMillis() / 60000; if (sig.equals(last)) return; last = sig;
+    private void draw(List<JSONObject> cs) {
+        state.setText(cs.isEmpty() ? "עוד לא חובר מחשב." : "");
+        String sig = cs + "|" + System.currentTimeMillis() / 60000; if (sig.equals(last)) return; last = sig;
         list.removeAllViews();
-        for (JSONObject r : q) list.addView(request(this, r, m -> { last = ""; load(); }), gap());
         for (JSONObject c : cs) list.addView(computer(c), gap());
     }
     private LinearLayout.LayoutParams gap() { LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2); l.topMargin = Ui.dp(this, 14); return l; }
 
-    interface Done { void run(int minutes); }
     static LinearLayout card(Activity a, String color) {
         LinearLayout l = new LinearLayout(a); l.setOrientation(LinearLayout.VERTICAL); int p = Ui.dp(a, 14); l.setPadding(p, p, p, p); l.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(); d.setColor(Color.parseColor(color)); d.setCornerRadius(Ui.dp(a, 14)); l.setBackground(d); return l;
@@ -76,55 +74,6 @@ public class RemoteActivity extends Activity {
         android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(); d.setColor(Color.parseColor(bg)); d.setCornerRadius(Ui.dp(a, 12)); b.setBackground(d); return b;
     }
 
-    /** one request with its buttons */
-    static LinearLayout request(final Activity a, final JSONObject r, final Done done) {
-        final LinearLayout l = card(a, "#fff3cd");
-        l.addView(line(a, "🖥️ " + r.optString("name"), 20, true));
-        if (!r.optString("who").isEmpty()) l.addView(line(a, "מבקש: " + r.optString("who"), 18, false));
-        if (!r.optString("host").isEmpty()) l.addView(line(a, "רצה להיכנס ל: " + r.optString("host"), 16, false));
-        l.addView(line(a, Remote.ago(r.optLong("at")), 15, false));
-        l.addView(line(a, "לאשר הסרת הגנה ל:", 18, true));
-        final int[][] m = {{5, 10}, {30, 60}}; final String[][] t = {{"5 דקות", "10 דקות"}, {"חצי שעה", "שעה"}};
-        final java.util.List<Button> all = new java.util.ArrayList<>();
-        for (int i = 0; i < 2; i++) {
-            LinearLayout row = new LinearLayout(a);
-            for (int j = 0; j < 2; j++) { final int min = m[i][j]; Button b = small(a, t[i][j], "#1f7a43"); all.add(b); LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(a, 52), 1); int g = Ui.dp(a, 4); lp.setMargins(g, g, g, g); row.addView(b, lp); b.setOnClickListener(v -> send(a, r, min, all, done)); }
-            l.addView(row);
-        }
-        Button no = small(a, "❌ לא לאשר", "#8e1b1b"); all.add(no); LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(a, 52)); int g = Ui.dp(a, 4); lp.setMargins(g, g, g, g); l.addView(no, lp); no.setOnClickListener(v -> send(a, r, 0, all, done));
-        return l;
-    }
-    private static void send(final Activity a, final JSONObject r, final int min, final java.util.List<Button> all, final Done done) {
-        for (Button b : all) { b.setEnabled(false); b.setAlpha(.5f); }
-        new Thread(() -> {
-            boolean ok = true; try { Remote.answer(a, r, min); } catch (Exception e) { ok = false; }
-            final boolean f = ok;
-            a.runOnUiThread(() -> {
-                Toast.makeText(a, !f ? "לא נשלח. בדוק שיש אינטרנט ונסה שוב" : min > 0 ? "✅ אושר ל-" + min + " דקות" : "❌ לא אושר", Toast.LENGTH_LONG).show();
-                if (f) done.run(min); else for (Button b : all) { b.setEnabled(true); b.setAlpha(1f); }
-            });
-        }).start();
-    }
-
-    /** right after the code: if a computer waits for an answer, it pops up here */
-    static void popup(final Activity a) {
-        if (!Remote.used(a)) return;
-        new Thread(() -> {
-            List<JSONObject> q; try { q = Remote.requests(a); } catch (Exception e) { return; }
-            if (q.isEmpty()) return;
-            final List<JSONObject> f = q;
-            a.runOnUiThread(() -> show(a, f, 0));
-        }).start();
-    }
-    private static void show(final Activity a, final List<JSONObject> q, final int i) {
-        if (i >= q.size() || a.isFinishing() || a.isDestroyed()) return;
-        final AlertDialog[] d = new AlertDialog[1];
-        ScrollView s = new ScrollView(a); int p = Ui.dp(a, 14); s.setPadding(p, p, p, 0);
-        s.addView(request(a, q.get(i), m -> { try { d[0].dismiss(); } catch (Exception ignored) {} show(a, q, i + 1); }));
-        d[0] = new AlertDialog.Builder(a).setTitle("📨 מחשב מבקש אישור").setView(s).setNegativeButton("אחר כך", null).create();
-        d[0].show();
-    }
-
     private LinearLayout computer(final JSONObject c) {
         LinearLayout l = card(this, "#ffffff");
         long at = c.optLong("at"), until = c.optLong("until"); boolean open = until > System.currentTimeMillis(), quiet = System.currentTimeMillis() - at > 3 * 3600_000L;
@@ -132,7 +81,11 @@ public class RemoteActivity extends Activity {
         l.addView(line(this, open ? "🔓 פתוח עד " + new SimpleDateFormat("HH:mm", Locale.US).format(new Date(until)) : "🔒 מוגן", 17, false));
         l.addView(line(this, (quiet ? "⚪ לא דיווח מאז: " : "🟢 דיווח אחרון: ") + Remote.ago(at) + (quiet ? "\n(המחשב או כרום כבויים, או שההגנה לא פועלת)" : ""), 15, false));
         LinearLayout row = new LinearLayout(this); LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 50), 1); int g = Ui.dp(this, 4); lp.setMargins(g, g, g, g);
-        Button d = small(this, "📋 יומן", "#12265c"); row.addView(d, lp); d.setOnClickListener(v -> diary(c));
+        Button w = small(this, "🌐 לאן נכנסו", "#1f7a43"); row.addView(w, lp); w.setOnClickListener(v -> visits(c));
+        Button d = small(this, "📋 אירועים", "#12265c"); row.addView(d, lp); d.setOnClickListener(v -> diary(c));
+        l.addView(row); row = new LinearLayout(this);
+        Button e = small(this, "🗑️ מחק יומן", "#777777"); row.addView(e, lp); e.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("🗑️ מחיקת היומן")
+            .setMessage("למחוק את כל היומן של \"" + c.optString("name") + "\"? אי אפשר לשחזר אותו.").setPositiveButton("מחק", (x, y) -> run(() -> Remote.clear(this, c.getString("pc")), "🗑️ היומן נמחק")).setNegativeButton("ביטול", null).show());
         if (open) { Button k = small(this, "🔒 נעל עכשיו", "#8e1b1b"); row.addView(k, lp); k.setOnClickListener(v -> { k.setEnabled(false); run(() -> Remote.lockNow(this, c), "🔒 נשלח. המחשב יינעל תוך דקה בערך"); }); }
         if (quiet) { Button k = small(this, "הסר מהרשימה", "#777777"); row.addView(k, lp); k.setOnClickListener(v -> run(() -> Remote.forget(this, c), "הוסר מהרשימה")); }
         l.addView(row); return l;
@@ -140,15 +93,33 @@ public class RemoteActivity extends Activity {
     private interface Job { void go() throws Exception; }
     private void run(Job j, String ok) { new Thread(() -> { boolean f = true; try { j.go(); } catch (Exception e) { f = false; } final boolean x = f; runOnUiThread(() -> { Toast.makeText(this, x ? ok : "לא הצליח. בדוק שיש אינטרנט", Toast.LENGTH_LONG).show(); last = ""; load(); }); }).start(); }
 
+    private void visits(final JSONObject c) {
+        final AlertDialog wait = new AlertDialog.Builder(this).setMessage("טוען את היומן...").show();
+        new Thread(() -> {
+            List<Object[]> l = null; try { l = Remote.visits(this, c.optString("pc")); } catch (Exception ignored) {}
+            final List<Object[]> v = l;
+            runOnUiThread(() -> {
+                if (isFinishing()) return; try { wait.dismiss(); } catch (Exception ignored) {}
+                if (v == null) { Toast.makeText(this, "אין תשובה. בדוק שיש אינטרנט", Toast.LENGTH_LONG).show(); return; }
+                StringBuilder b = new StringBuilder(); SimpleDateFormat day = new SimpleDateFormat("EEEE dd/MM", new Locale("he")), hr = new SimpleDateFormat("HH:mm", Locale.US); String was = "";
+                for (Object[] x : v) {
+                    Date t = new Date((Long) x[0]); String dd = day.format(t);
+                    if (!dd.equals(was)) { b.append(was.isEmpty() ? "" : "\n").append("📅 ").append(dd).append("\n"); was = dd; }
+                    b.append(hr.format(t)).append("  \u2066").append(x[1]).append("\u2069").append((Boolean) x[2] ? "  🕶️ בסתר" : "").append("\n");
+                }
+                new AlertDialog.Builder(this).setTitle("🌐 " + c.optString("name")).setMessage(b.length() == 0 ? "עוד אין כניסות ביומן." : b.toString()).setPositiveButton("סגור", null).show();
+            });
+        }).start();
+    }
     private void diary(JSONObject c) {
         JSONArray a = c.optJSONArray("log"); StringBuilder b = new StringBuilder(); SimpleDateFormat f = new SimpleDateFormat("dd/MM HH:mm", Locale.US);
-        for (int i = a == null ? -1 : a.length() - 1; i >= 0; i--) { JSONObject o = a.optJSONObject(i); if (o != null) b.append(f.format(new Date(o.optLong("t")))).append(" – ").append(o.optString("x")).append("\n"); }
-        new AlertDialog.Builder(this).setTitle("📋 " + c.optString("name")).setMessage(b.length() == 0 ? "עוד אין רישומים" : b.toString()).setPositiveButton("סגור", null).show();
+        for (int i = a == null ? -1 : a.length() - 1; i >= 0; i--) { JSONObject o = a.optJSONObject(i); if (o != null && o.optLong("t") > c.optLong("cleared")) b.append(f.format(new Date(o.optLong("t")))).append(" – ").append(o.optString("x")).append("\n"); }
+        new AlertDialog.Builder(this).setTitle("📋 " + c.optString("name")).setMessage(b.length() == 0 ? "אין אירועים." : b.toString()).setPositiveButton("סגור", null).show();
     }
     private void connect() {
         String s = Remote.code(this);
         new AlertDialog.Builder(this).setTitle("➕ חיבור מחשב")
-            .setMessage("קוד החיבור:\n\n\u200e" + s.substring(0, 4) + "  " + s.substring(4, 8) + "  " + s.substring(8) + "\n\nבמחשב: הגדרות משמרת הקודש ← הקוד ← \"אישור מהטלפון\". כותבים שם את הקוד הזה ושם למחשב.\n\nמי שיש לו את הקוד הזה יכול לאשר במקומך. אל תשאיר אותו גלוי.")
+            .setMessage("קוד החיבור:\n\n\u200e" + s.substring(0, 4) + "  " + s.substring(4, 8) + "  " + s.substring(8) + "\n\nבמחשב: הגדרות משמרת הקודש ← הקוד ← \"חיבור לטלפון\". כותבים שם את הקוד הזה ושם למחשב.\n\nמי שיש לו את הקוד הזה יכול לראות את היומן. אל תשאיר אותו גלוי.")
             .setPositiveButton("סגור", null).show();
     }
 }
