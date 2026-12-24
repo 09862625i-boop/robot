@@ -6443,7 +6443,7 @@ if(window.ROBI_KIND === "ozer"){
     }catch(e){ if(show) toast("לא הצלחתי לבדוק עדכון – אין אינטרנט?"); }
   }
   // 🔄 his other apps (installed from here too, no computer needed)
-  const OTHERS = [{pkg: "com.uziel.talpiot", file: "talpiot", name: "תלפיות"}, {pkg: "com.uziel.chaniti", file: "chaniti", name: "חניתי"}, {pkg: "com.uziel.mazgan", file: "mazgan", name: "מזגן"}];
+  const OTHERS = [{pkg: "com.uziel.claude", file: "claude", name: "קלוד"}, {pkg: "com.uziel.talpiot", file: "talpiot", name: "תלפיות"}, {pkg: "com.uziel.chaniti", file: "chaniti", name: "חניתי"}, {pkg: "com.uziel.mazgan", file: "mazgan", name: "מזגן"}];
   async function checkOthers(show){
     if(!RP().otherVersion) return false;
     for(const o of OTHERS){

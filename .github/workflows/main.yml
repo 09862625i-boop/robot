@@ -50,11 +50,11 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 1
       - name: Publish app update (no keys inside) – installed from inside Eliezer
-        if: hashFiles('android/eliezer.flag') != '' || hashFiles('android/talpiot.flag') != '' || hashFiles('android/chaniti.flag') != '' || hashFiles('android/mazgan.flag') != '' || hashFiles('android/masnen.flag') != ''
+        if: hashFiles('android/eliezer.flag') != '' || hashFiles('android/talpiot.flag') != '' || hashFiles('android/chaniti.flag') != '' || hashFiles('android/mazgan.flag') != '' || hashFiles('android/masnen.flag') != '' || hashFiles('android/claude.flag') != ''
         env:
           TOKEN: ${{ github.token }}
         run: |
-          n=eliezer; for f in talpiot chaniti mazgan masnen; do if [ -f android/$f.flag ]; then n=$f; fi; done
+          n=eliezer; for f in talpiot chaniti mazgan masnen claude; do if [ -f android/$f.flag ]; then n=$f; fi; done
           v=$(grep -o 'versionCode [0-9]*' android/app/build.gradle | grep -o '[0-9]*')
           git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" pub
           mkdir -p pub/updates
