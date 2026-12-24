@@ -127,6 +127,18 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void scan(String cb) { job(cb, () -> { Store.purgeOld(MainActivity.this); return Store.scan(MainActivity.this); }); }
         @JavascriptInterface public void dups(String cb) { job(back, cb, Store::dups); }
+        @JavascriptInterface public void shots(String cb) {
+            android.graphics.Point z = new android.graphics.Point(); getWindowManager().getDefaultDisplay().getRealSize(z);
+            job(back, cb, () -> Store.shots(z.x, z.y));
+        }
+        @JavascriptInterface public void sim(String cb) { job(back, cb, () -> Store.similar(getCacheDir(), (n, t) -> js("window.simP && simP(" + n + "," + t + ")"))); }
+        @JavascriptInterface public void whatsapp() {
+            runOnUiThread(() -> {
+                Intent i = getPackageManager().getLaunchIntentForPackage("com.whatsapp");
+                if (i == null) i = getPackageManager().getLaunchIntentForPackage("com.whatsapp.w4b");
+                if (i != null) startActivity(i); else Toast.makeText(MainActivity.this, "וואטסאפ לא מותקנת בטלפון", Toast.LENGTH_LONG).show();
+            });
+        }
         @JavascriptInterface public void toBin(String ids, String cb) { job(cb, () -> Store.toBin(MainActivity.this, new JSONArray(ids))); }
         @JavascriptInterface public void bin(String cb) { job(cb, () -> Store.bin(MainActivity.this)); }
         @JavascriptInterface public void restore(String ids, String cb) { job(cb, () -> Store.restore(MainActivity.this, new JSONArray(ids))); }
