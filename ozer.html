@@ -6877,6 +6877,7 @@ if(window.ROBI_KIND === "ozer"){
           (toneBad ? btn("ss", "🎵 בחר צליל בהגדרות הטלפון", "#e67e22") : "")) +
         box("<b>ניסיון</b><div>לחץ ותשמע מאיפה יוצא הצלצול.</div>" + btn("pl", "▶️ צלצל עכשיו 12 שניות", "#2a6f97") + btn("vs", "🔊 הגבר את הצלצול", "#8e44ad") + '<div style="font-size:15px;color:#555;margin-top:6px">ייפתחו הגדרות הצליל של הטלפון. גרור את הפס של הצלצול עד הסוף.</div>') +
         box("<b>📞 השיחות האחרונות</b>" + ((st.log || []).slice().reverse().map(x => '<div style="font-size:14px;border-top:1px solid #eee;padding:5px 0">' + esc(x) + '</div>').join("") || "<div>עוד אין</div>")) +
+        box("<b>🚗 הרכב</b>" + ((st.car || []).slice().reverse().map(x => '<div style="font-size:14px;border-top:1px solid #eee;padding:5px 0">' + esc(x) + '</div>').join("") || "<div>עוד אין</div>")) +
         box("<b>🎧 הניתוקים האחרונים</b>" + ((st.drops || []).slice().reverse().map(x => '<div style="font-size:14px;border-top:1px solid #eee;padding:5px 0">' + esc(x) + '</div>').join("") || "<div>עוד אין</div>"));
     }
     o.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#2c3e50;color:#fff"><button class="x" style="font-size:22px;background:none;border:0;color:#fff">✕</button><b style="font-size:20px;flex:1">🔔 בדיקת צלצול</b></div><div style="flex:1;overflow:auto;padding:12px">' + h + '</div>';
@@ -6918,7 +6919,15 @@ if(window.ROBI_KIND === "ozer"){ (function(){
     try{ if(audioCtx && audioCtx.state !== "closed") audioCtx.close(); }catch(e){}
     if(audioCtx || window.micStream) tech("📻 המיקרופון שוחרר (לא בשיחה)");
     audioCtx = null; window.micStream = null; window.__micPaused = false; recording = false;
+    try{ const p = window.RobiPhone; if(p && p.releaseCall) setTimeout(() => { if(!micOn()) p.releaseCall(); }, 600); }catch(e){}
   }
+  // the phone tells us that the car has connected (version 196+): end a talk that runs in the background and let go of all sound. A lesson recording goes on.
+  window.carConnected = () => { try{
+    if(meetingOn || window.videoOn) return;
+    if(document.hidden){ if(talking) toggleTalk(); if(micOn() || window.micStream) freeMic(); }
+    if(playCtx && playCtx.state === "running" && !(document.hidden ? false : live()) && !songPlaying()) playCtx.suspend();
+    tick();
+  }catch(e){} };
   function tick(){
     try{
       const now = Date.now();
