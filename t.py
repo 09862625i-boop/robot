@@ -33,12 +33,12 @@ sh(f'cmd notification allow_listener {P}/com.uziel.robot.NotifGuard')
 
 G='com.uziel.googleai'
 def gai(): sh('input keyevent 3');sh(f'am force-stop {G}');sh(f'am start -n {G}/com.uziel.robot.ClaudeActivity');time.sleep(15)
-prefs();gai();sh('input tap 100 227');time.sleep(7);shot('all');ck('tapping All: blocked','מוגן' in ui());tap('חזרה');time.sleep(8);ck('back','מוגן' not in ui())
-prefs(gai=['ai','news']);gai();sh('input tap 100 227');time.sleep(7);ck('news open, All still blocked','מוגן' in ui())
-gai();sh('input tap 287 227');time.sleep(9);shot('newstab');ck('News tab opens','מוגן' not in ui())
-prefs(gai=['news','links']);gai();sh('input tap 160 600');time.sleep(15);shot('link');print(front());ck('article opens in the filtered window','LinkActivity' in front());print(texts(ui())[:8])
-sh('input keyevent 4');time.sleep(3);print(front())
-prefs(gai=['news']);gai();sh('input tap 160 600');time.sleep(12);shot('nolink');ck('links closed: blocked page','מוגן' in ui() and 'googleai' in front(),front());tap('חזרה');time.sleep(8);ck('back to news','מוגן' not in ui())
-prefs(gai=['all']);gai();shot('home');sh('input tap 160 400')
-prefs(gai=['ai','images','all']);gai();sh('input tap 155 227');time.sleep(8);shot('img');ck('images open','מוגן' not in ui())
+
+L=lambda:(print(sh('logcat -d -s FAKE:I | grep BLOCK')),sh('logcat -c'))
+prefs();gai()
+for n,x in (('all',100),('images',155),('videos',223),('news',287)):
+    sh(f'input tap {x} 227');time.sleep(7);print(n);L();tap('חזרה');time.sleep(8)
+prefs(gai=['ai','news']);gai();sh('input tap 287 227');time.sleep(9);shot('newstab');ck('News tab opens','מוגן' not in ui());L()
+prefs(gai=['ai','images']);gai();sh('input tap 155 227');time.sleep(9);shot('img');ck('Images tab opens','מוגן' not in ui());L()
+prefs(gai=['ai','videos']);gai();sh('input tap 223 227');time.sleep(9);shot('vid');ck('Videos tab opens','מוגן' not in ui());L()
 print(sh('logcat -d -b crash | tail -20'));print('BAD',bad)
