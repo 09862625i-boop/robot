@@ -1,5 +1,0 @@
-plugins { id 'com.android.application' }
-android { namespace 'com.whatsapp'; compileSdk 34
- defaultConfig { minSdk 26; targetSdk 34; versionCode 1; versionName "1" }
- flavorDimensions 'a'
- productFlavors { wa { dimension 'a'; applicationId 'com.whatsapp' ; manifestPlaceholders=[l:'FakeWA'] }; sms { dimension 'a'; applicationId 'com.fake.sms'; manifestPlaceholders=[l:'FakeSMS'] } } }
