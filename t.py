@@ -41,4 +41,6 @@ for n,x in (('all',100),('images',155),('videos',223),('news',287)):
 prefs(gai=['ai','news']);gai();sh('input tap 287 227');time.sleep(9);shot('newstab');ck('News tab opens','מוגן' not in ui());L()
 prefs(gai=['ai','images']);gai();sh('input tap 155 227');time.sleep(9);shot('img');ck('Images tab opens','מוגן' not in ui());L()
 prefs(gai=['ai','videos']);gai();sh('input tap 223 227');time.sleep(9);shot('vid');ck('Videos tab opens','מוגן' not in ui());L()
+prefs(gai=['ai','all']);gai();sh('input tap 100 227');time.sleep(9);shot('allt');ck('All tab opens','מוגן' not in ui())
+prefs();gai();shot('ai');ck('strict again','מוגן' not in ui());sh('input tap 287 227');time.sleep(7);ck('strict: news blocked','מוגן' in ui())
 print(sh('logcat -d -b crash | tail -20'));print('BAD',bad)
