@@ -1,0 +1,25 @@
+Performing Streamed Install
+Success Performing Streamed Install
+Success Performing Streamed Install
+Success
+PASS permission page stays open 
+topResumedActivity=ActivityRecord{114f7a u0 com.android.settings/.Settings$NotificationAccessDetailsActivity t8}
+FAIL without the window the page is blocked topResumedActivity=ActivityRecord{34dae6f u0 com.android.settings/.Settings$NotificationAccessDetailsActivity t9}
+PASS incoming call is declined 
+PASS incoming call, older style, declined 
+PASS outgoing call is hung up 
+PASS screen off: declined 
+PASS ordinary whatsapp message stays 
+PASS whatsapp itself opens 
+PASS blocked app: notifications gone 
+PASS whatsapp message still there 
+PASS call of a blocked app declined 
+PASS open half hour: notification shown 
+PASS open half hour: whatsapp call still declined 
+PASS locked again: notification cleared 
+FAIL switch off: call rings --------- beginning of main
+12-26 17:25:32.360  2522  2522 I FAKE    : POST styleT-msg
+PASS switch off: notification shown 
+FAIL no permission: call screen button pressed 
+
+BAD ['without the window the page is blocked', 'switch off: call rings', 'no permission: call screen button pressed']
