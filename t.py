@@ -22,6 +22,9 @@ def shot(n): open(f'shot-{n}.png','wb').write(subprocess.run(['adb','exec-out','
 def clean(): sh('input keyevent 3');sh('logcat -c');time.sleep(1)
 W='com.whatsapp';S='com.fake.sms'
 prefs([S])
+def alive(t):
+    print(t,sh('dumpsys accessibility | grep -iE "Bound services|Enabled services|Crashed|Binding" | cut -c1-300'));clean();sh(f'am start -n {S}/com.whatsapp.Main');time.sleep(4);return 'BlockActivity' in front()
+ck('blocked app opens the parochet',alive('A'),front())
 # permission flow with the filter awake
 sh(f'am start -n {P}/com.uziel.robot.AppsActivity');time.sleep(4);shot('settings')
 import re
@@ -32,12 +35,13 @@ def tap(t):
     a,b,c,d=map(int,m.groups());sh(f'input tap {(a+c)//2} {(b+d)//2}');time.sleep(3);return True
 if not tap('חסר אישור'): sh('input swipe 500 1500 500 300');time.sleep(1);tap('חסר אישור')
 tap('פתח|OPEN' if False else 'פתח');time.sleep(2);shot('perm');ck('permission page stays open','settings' in front().lower(),front());print(front())
-sh(f'am start -n {P}/com.uziel.robot.AppsActivity');time.sleep(3);sh('input keyevent 3');time.sleep(1)
-sh(f'am start -a android.settings.NOTIFICATION_LISTENER_DETAIL_SETTINGS --es android.provider.extra.NOTIFICATION_LISTENER_COMPONENT_NAME {P}/com.uziel.robot.NotifGuard -f 0x10008000');time.sleep(4);ck('without the window the page is blocked','BlockActivity' in front(),front())
+sh(f'am start -n {P}/com.uziel.robot.AppsActivity');time.sleep(3);sh('input keyevent 3');time.sleep(1);print('granting',sh(f'grep granting {D}/masnen.xml'))
+sh(f'am start -a android.settings.NOTIFICATION_LISTENER_DETAIL_SETTINGS --es android.provider.extra.NOTIFICATION_LISTENER_COMPONENT_NAME {P}/com.uziel.robot.NotifGuard -f 0x10008000');time.sleep(4);shot('nowindow');ck('without the window the page is blocked','BlockActivity' in front(),front())
 sh(f'cmd notification allow_listener {P}/com.uziel.robot.NotifGuard');time.sleep(4)
 sh(f'am start -n {P}/com.uziel.robot.AppsActivity');time.sleep(3);shot('settings2')
+calls=lambda:sh('dumpsys notification --noredact | grep "NotificationRecord.*category=call"')
 def call(pkg,k,name,want=True):
-    clean();post(pkg,k);time.sleep(5);l=log();ck(name,('END '+pkg+' '+k in l)==want and 'ANSWER' not in l and ((('T-'+k) in notif())!=want),l+notif())
+    clean();post(pkg,k);time.sleep(5);l=log();ck(name,('END '+pkg+' '+k in l)==want and 'ANSWER' not in l and (('com.whatsapp' if pkg==W else S) in calls())!=want,l+notif())
     if not want: post(pkg,'x')
 call(W,'style','incoming call is declined');call(W,'old','incoming call, older style, declined')
 clean();sh(f'am start -n {W}/com.whatsapp.voipcalling.VoipActivityV2 --ez out true');time.sleep(5);l=log();ck('outgoing call is hung up','END com.whatsapp out' in l and 'Voip' not in front(),l+front());shot('out')
@@ -52,5 +56,5 @@ call(W,'style','open half hour: whatsapp call still declined')
 time.sleep(70);d=sh('dumpsys notification --noredact | grep "NotificationRecord.*com.fake.sms"');ck('locked again: notification cleared','NotificationRecord' not in d,d)
 prefs([S],'<boolean name="wa_calls" value="false"/><boolean name="hideNotifs" value="false"/>');call(W,'style','switch off: call rings',False)
 post(S,'msg');time.sleep(3);d=sh('dumpsys notification --noredact | grep "NotificationRecord.*com.fake.sms"');ck('switch off: notification shown','NotificationRecord' in d,d)
-prefs([]);sh(f'cmd notification disallow_listener {P}/com.uziel.robot.NotifGuard');time.sleep(2);clean();sh(f'am start -n {W}/com.whatsapp.voipcalling.VoipActivityV2 --ez btn true');time.sleep(5);ck('no permission: call screen button pressed','BUTTON' in log(),log())
+prefs([S]);sh(f'cmd notification disallow_listener {P}/com.uziel.robot.NotifGuard');time.sleep(2);ck('guard alive',alive('B'),front());clean();sh(f'am start -n {W}/com.whatsapp.voipcalling.VoipActivityV2 --ez btn true');time.sleep(5);ck('no permission: call screen button pressed','BUTTON' in log(),log())
 print(sh('logcat -d -b crash | tail -20'));print('BAD',bad)
