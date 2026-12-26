@@ -1,0 +1,41 @@
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+QUERIES com.uziel.googleai:
+      com.uziel.masnen
+  queries via component:
+    com.android.settings.intelligence:
+--
+      com.uziel.googleai
+      com.uziel.claude
+      com.fake.tabs
+    com.android.contacts:
+      com.android.bluetooth
+all
+
+tap חזרה True ['גוגל AI', '&#128247; צלם ושאל', '&#128450; השיחות שלי', '&#128196; סיכום כקובץ', '&#128737;️&#10;&#10;המכשיר הזה מוגן&#10;בסייעתא דשמיא&#10;&#10;על ידי תוכנת משמרת הקודש', 'חזרה']
+images
+
+tap חזרה True ['גוגל AI', '&#128247; צלם ושאל', '&#128450; השיחות שלי', '&#128196; סיכום כקובץ', 'Google Search', 'AI Mode history', 'Sign in', 'AI Mode All Images Videos News Maps Shopping Books Flights Finance', 'AI Mode', 'All', 'Images', 'Videos', 'News', 'Maps', 'Shopping', 'Books', 'Flights', 'Finance', "What's on your mind?", 'Plan a weekend trip to a nearby national or state park', 'What are the best coffee brewing methods and their differences?', 'Give me some ideas for a low-key housewarming party', 'Add files, tools, and select a model', 'Microphone', 'Upload image']
+videos
+
+tap חזרה True ['גוגל AI', '&#128247; צלם ושאל', '&#128450; השיחות שלי', '&#128196; סיכום כקובץ', 'Google Search', 'AI Mode history', 'Sign in', 'AI Mode All Images Videos News Maps Shopping Books Flights Finance', 'AI Mode', 'All', 'Images', 'Videos', 'News', 'Maps', 'Shopping', 'Books', 'Flights', 'Finance', "What's on your mind?", 'Help me map out training for my first marathon', 'How do I set up a home composting system?', 'Free local events happening this week', 'Add files, tools, and select a model', 'Microphone', 'Upload image']
+news
+
+tap חזרה True ['גוגל AI', '&#128247; צלם ושאל', '&#128450; השיחות שלי', '&#128196; סיכום כקובץ', 'Google Search', 'AI Mode history', 'Sign in', 'AI Mode All Images Videos News Maps Shopping Books Flights Finance', 'AI Mode', 'All', 'Images', 'Videos', 'News', 'Maps', 'Shopping', 'Books', 'Flights', 'Finance', "What's on your mind?", 'Plan a fun scavenger hunt in my area', 'Give me tips for managing stage fright before a presentation', 'Give me some ideas for a low-key housewarming party', 'Add files, tools, and select a model', 'Microphone', 'Upload image']
+PASS News tab opens 
+
+PASS Images tab opens 
+
+PASS Videos tab opens 
+
+PASS All tab opens 
+PASS strict again 
+PASS strict: news blocked 
+
+BAD []
