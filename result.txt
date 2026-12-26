@@ -1,0 +1,32 @@
+Performing Streamed Install
+Success Performing Streamed Install
+Success Performing Streamed Install
+Success
+A Bound services:{Service[label=משמרת הקודש, feedbackType[FEEDBACK_GENERIC], capabilities=1, eventTypes=[TYPE_VIEW_CLICKED, TYPE_WINDOW_STATE_CHANGED, TYPE_NOTIFICATION_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=0, requestA11yBtn=false]}
+PASS blocked app opens the parochet 
+PASS permission page stays open 
+topResumedActivity=ActivityRecord{e811ee3 u0 com.android.settings/.Settings$NotificationAccessDetailsActivity t10}
+granting <long name="granting" value="1798306549855" />
+FAIL without the window the page is blocked topResumedActivity=ActivityRecord{c179ccb u0 com.android.settings/.Settings$NotificationAccessDetailsActivity t11}
+PASS incoming call is declined 
+PASS incoming call, older style, declined 
+PASS outgoing call is hung up 
+PASS screen off: declined 
+PASS ordinary whatsapp message stays 
+PASS whatsapp itself opens 
+PASS blocked app: notifications gone 
+PASS whatsapp message still there 
+PASS call of a blocked app declined 
+PASS open half hour: notification shown 
+PASS open half hour: whatsapp call still declined 
+PASS locked again: notification cleared 
+PASS switch off: call rings 
+PASS switch off: notification shown 
+B Bound services:{Service[label=משמרת הקודש, feedbackType[FEEDBACK_GENERIC], capabilities=1, eventTypes=[TYPE_VIEW_CLICKED, TYPE_WINDOW_STATE_CHANGED, TYPE_NOTIFICATION_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED], notificationTimeout=0, requestA11yBtn=false]}
+     Enabled services:{{com.uziel.masnen/com.uziel.robot.Guard}}
+     Binding services:{}
+     Crashed services:{}
+PASS guard alive 
+FAIL no permission: call screen button pressed 
+
+BAD ['without the window the page is blocked', 'no permission: call screen button pressed']
