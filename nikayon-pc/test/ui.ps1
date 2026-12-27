@@ -28,6 +28,7 @@ Do-Act 'programs'; Pump { $S.table }; Ok "programs $($S.table.Rows.Count)" ($S.t
 Do-Act 'notif'; Pump { $S.notif -and (Idle) }; Shot '7-notif'
 $wa = @($S.notif.apps | Where-Object { $_.wa }); Ok 'whatsapp listed' ($wa.Count -eq 1)
 Ok 'chrome site listed' (@($S.notif.sites | Where-Object { $_.url -eq 'https://web.whatsapp.com' }).Count -eq 1)
+Ok "short list: $(@($S.notif.apps | Where-Object { $_.main }).Count) of $(@($S.notif.apps).Count)" (@($S.notif.apps | Where-Object { $_.main }).Count -lt 20)
 function Sw([string]$name) { foreach ($c in $uiPage.Children) { if ($c.Child -is [Windows.Controls.Grid]) { foreach ($x in $c.Child.Children) { if ($x -is [Windows.Controls.CheckBox] -and [Windows.Automation.AutomationProperties]::GetName($x) -eq $name) { return $x } } } } }
 function Click-It($c) { $c.IsChecked = -not $c.IsChecked; $c.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
 Click-It (Sw $wa[0].name); Ok 'whatsapp off in registry' (-not (Test-NotifOn $wa[0].ids[0]))

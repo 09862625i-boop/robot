@@ -229,7 +229,8 @@ function Get-NotifApps {
     if (-not $by[$n]) { $by[$n] = [pscustomobject]@{ name = $n; ids = @(); on = $true; main = $false; wa = $false } }
     $o = $by[$n]; $o.ids += $i
     if (-not (Test-NotifOn $i)) { $o.on = $false }
-    if ($used[$i]) { $o.main = $true }
+    # an app that really sent something has more in its key than the three values that are written from here
+    if ($used[$i]) { $q = Get-Item -LiteralPath "$NKEY\$i" -ErrorAction SilentlyContinue; if ($SYSN[$i] -or ($q -and @($q.GetValueNames() | Where-Object { $_ -notin 'ShowBanner', 'ShowInActionCenter', 'SoundFile' }).Count)) { $o.main = $true } }
     if ("$n $i" -match 'WhatsApp|וואטסאפ') { $o.main = $true; $o.wa = $true }
     if ("$n" -match '^(Google Chrome|Claude|Outlook|Telegram|Zoom|Microsoft Teams)') { $o.main = $true }
   }
