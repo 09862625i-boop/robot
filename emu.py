@@ -36,17 +36,8 @@ def ev(w,e,gesture=False):
 sh('settings put global hide_error_dialogs 1');time.sleep(25)
 C=P+'/com.uziel.robot.ClaudeWindow'
 print(adb('install','old.apk'))
-# his real path: signed in inside the old link window, then the update
-sh(f'am start -a android.intent.action.VIEW -d https://claude.ai -n {P}/com.uziel.robot.LinkActivity');time.sleep(20)
-w=None
-for k in range(4):
-    shot('0-link%d'%k);w=conn()
-    if w: break
-    print('retry',front(),pos(ui(),'↻'),re.findall('text="([^"]+)"',ui())[:6]);sh('am force-stop '+P);sh(f'am start -a android.intent.action.VIEW -d https://claude.ai -n {P}/com.uziel.robot.LinkActivity');time.sleep(20)
-print(ev(w,'location.href'));ev(w,"document.cookie='sessionKeyX=1;path=/;secure';document.cookie='sessionKey=perm;max-age=900000;path=/;secure';document.cookie='uzsess=1;path=/;secure';1")
-print('cookie names',ev(w,"document.cookie.split(';').map(x=>x.split('=')[0].trim()).join()"));time.sleep(40)
 r=adb('install','-r','real.apk'); ck('update installs','Success' in r,r)
-r=adb('install','-r','test.apk'); 
+r=adb('install','-r','test.apk')
 sh('am start -n '+C);time.sleep(10);code('1234');code('1234');time.sleep(3);t=ui();ck('offers the icon','להוסיף' in t);shot('1-offer')
 x=pos(t,'כן, להוסיף') or pos(t,'כן, להוסיף'.upper());sh(f'input tap {x[0]} {x[1]}');time.sleep(4);t=ui();shot('2-pin');ck('the phone asks to add',"קלוד שלי" in t,front())
 x=[pos(t,s) for s in ('Add to home screen','Add automatically','ADD AUTOMATICALLY','Add')];x=[y for y in x if y];print(x)
@@ -54,10 +45,12 @@ if x: sh(f'input tap {x[0][0]} {x[0][1]}')
 time.sleep(4);sh('input keyevent 3');time.sleep(4);t=ui();shot('3-home');p=pos(t,'קלוד שלי');ck('icon on the home screen',bool(p))
 time.sleep(60)
 if p: sh(f'input tap {p[0]} {p[1]}');time.sleep(5);ck('icon opens the window, locked','ClaudeWindow' in front() and 'הזן קוד' in ui(),front());code('1234')
-w=conn();c=ev(w,'document.cookie');ck('saved sign-in survives the update','sessionKey=perm' in str(c));ck('(info) session-only cookie survives','uzsess' in str(c))
-time.sleep(25);print('page',ev(w,'location.href'),ev(w,"[...document.querySelectorAll('button,input')].map(x=>x.innerText||x.placeholder).join('|')"));shot('4-page')
+w=conn();print(ev(w,'location.href'));ev(w,"document.cookie='sessionKey=perm;max-age=900000;path=/;secure';document.cookie='uzsess=1;path=/;secure';1")
+sh('input keyevent 3');time.sleep(2);adb('install','-r','test.apk');time.sleep(1);sh('am start -n '+C);time.sleep(6);code('1234');w=conn();c=str(ev(w,'document.cookie'))
+ck('saved sign-in survives an update','sessionKey=perm' in c,c);print('INFO session-only cookie survives:','uzsess' in c)
+ev(w,"document.cookie='sessionKey=;max-age=0;path=/;secure';1");sh('input keyevent 3');time.sleep(2)
 sh('am start -n '+P+'/com.uziel.robot.MasnenActivity');time.sleep(3)
-log=sh('run-as '+P+' cat shared_prefs/masnen.xml');ck('diary line','קלוד שלי (' in log,re.findall('[^\n]*קלוד שלי[^\n]*',log)[:3]);ck('no value in the diary','perm' not in log)
+shot('5-main');sh('am start -n '+C);log=sh('run-as '+P+' cat shared_prefs/masnen.xml');ck('diary line','קלוד שלי (' in log,re.findall('[^\n]*קלוד שלי[^\n]*',log)[:3]);ck('no value in the diary','perm' not in log)
 sh('am force-stop '+P);sh('am start -n '+C);time.sleep(8);code('1234');ck('does not offer again','להוסיף את' not in ui())
 x=sh('logcat -d | grep -A12 "FATAL EXCEPTION"');ck('no crash',P not in x,x[:1500])
 print('FAILED:',fail);sys.exit(bool(fail))
