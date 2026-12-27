@@ -38,7 +38,12 @@ C=P+'/com.uziel.robot.ClaudeWindow'
 print(adb('install','old.apk'))
 # his real path: signed in inside the old link window, then the update
 sh(f'am start -a android.intent.action.VIEW -d https://claude.ai -n {P}/com.uziel.robot.LinkActivity');time.sleep(20)
-w=conn();print(ev(w,'location.href'));ev(w,"document.cookie='sessionKeyX=1;path=/;secure';document.cookie='sessionKey=perm;max-age=900000;path=/;secure';document.cookie='uzsess=1;path=/;secure';1")
+w=None
+for k in range(4):
+    shot('0-link%d'%k);w=conn()
+    if w: break
+    print('retry',front(),pos(ui(),'↻'),re.findall('text="([^"]+)"',ui())[:6]);sh('am force-stop '+P);sh(f'am start -a android.intent.action.VIEW -d https://claude.ai -n {P}/com.uziel.robot.LinkActivity');time.sleep(20)
+print(ev(w,'location.href'));ev(w,"document.cookie='sessionKeyX=1;path=/;secure';document.cookie='sessionKey=perm;max-age=900000;path=/;secure';document.cookie='uzsess=1;path=/;secure';1")
 print('cookie names',ev(w,"document.cookie.split(';').map(x=>x.split('=')[0].trim()).join()"));time.sleep(40)
 r=adb('install','-r','real.apk'); ck('update installs','Success' in r,r)
 r=adb('install','-r','test.apk'); 
