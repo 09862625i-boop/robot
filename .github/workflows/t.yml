@@ -1,0 +1,19 @@
+name: test-nikayon-pc
+on: push
+jobs:
+  t:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, windows-11-arm] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - run: python build.py
+        env: { OUT: out, PYTHONUTF8: '1' }
+      - shell: powershell
+        run: |
+          [Console]::OutputEncoding=[Text.Encoding]::UTF8
+          $b=[IO.File]::ReadAllText("test\run.ps1"); foreach($f in 'run','ui'){$t=[IO.File]::ReadAllText("$PWD\test\$f.ps1");[IO.File]::WriteAllText("$PWD\test\$f.ps1",$t,(New-Object Text.UTF8Encoding($true)))}
+          powershell -NoProfile -ExecutionPolicy Bypass -STA -File test\run.ps1; exit $LASTEXITCODE
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'shots-${{ matrix.os }}', path: shots }

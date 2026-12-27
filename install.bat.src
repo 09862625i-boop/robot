@@ -1,0 +1,11 @@
+@echo off
+if exist "%~dp0files\install.ps1" goto go
+chcp 65001 >nul
+echo צריך קודם לחלץ את הקובץ:> "%TEMP%\nikayon.txt"
+echo 1. סגור את החלון הזה.>> "%TEMP%\nikayon.txt"
+echo 2. לחיצה ימנית על הקובץ שהורדת, ואז "חלץ הכל".>> "%TEMP%\nikayon.txt"
+echo 3. בתיקייה שנפתחת, לחיצה כפולה על "התקנה".>> "%TEMP%\nikayon.txt"
+start "" notepad.exe "%TEMP%\nikayon.txt"
+exit /b
+:go
+start "" powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "%~dp0files\install.ps1"
