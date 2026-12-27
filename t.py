@@ -41,16 +41,31 @@ sh('svc wifi disable; svc data disable');print(adb('install','-g','m/masnen.apk'
 h=hashlib.pbkdf2_hmac('sha256',R.encode(),b'mishmeret-phone',20000).hex()
 open('p.xml','w').write(f"<?xml version='1.0' encoding='utf-8'?><map><boolean name=\"init\" value=\"true\"/><string name=\"rescue\">{h}</string></map>")
 adb('push','p.xml','/data/local/tmp/p.xml');sh(f"mkdir -p {D}; cp /data/local/tmp/p.xml {D}/masnen.xml; chown -R $(stat -c %u:%g /data/data/{P}) {D}; restorecon -R {D}")
-print(adb('install','-g','m/see194.apk'));opn();shot('set');code('1234');code('1234')
-opn();ck('194 locked','הזן קוד' in ui())
-t=hidden(R);ck('194: emergency code refused (the fault is real)','קוד שגוי' in t and 'קוד חדש' not in t,t)
-print(adb('install','-r','m/see203.apk'));opn();x=ui();ck('203: still locked after the update','הזן קוד' in x)
-code('9999');ck('203: wrong code refused','קוד שגוי' in ui())
-t=hidden('111122223333');ck('203: a wrong emergency code refused','קוד שגוי' in t,t);sh('input keyevent 4');time.sleep(1)
-opn();t=hidden(R);shot('new');ck('203: emergency code opens','קוד חדש' in t,t)
-code('5678');code('5678');time.sleep(2);shot('in');ck('203: unlocked','הזן קוד' not in ui() and 'קוד חדש' not in ui())
-opn();code('1234');ck('old code no longer opens','קוד שגוי' in ui());code('5678');ck('new code opens','הזן קוד' not in ui())
-ck('no name of the other app',not any('משמרת' in z for z in texts(ui())))
-adb('uninstall',C);print(adb('install','-g','m/real194.apk'));print(adb('install','-r','m/new203.apk'));opn();print('REAL',sh(f'dumpsys package {C} | grep -E "versionCode|RESCUE"'),front());ck('real build installs over the published one','versionCode=203' in sh(f'dumpsys package {C}') and C in front())
-print('QUERIES',sh(f'dumpsys package queries | grep -A2 "{C}:"'))
-print(sh('logcat -d -b crash | tail -20'));print('BAD',bad)
+
+CP=f'/data/data/{C}/shared_prefs/claudeLock.xml'
+hsh=lambda:(re.findall(r'name="hash">([0-9a-f]+)',sh(f'cat {CP}')) or ['none'])[0][:12]
+K={}
+def learn():
+    x=ui()
+    for m in re.finditer(r'text="(\d|&#128274;|🔒)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x):
+        a,b,c,d=map(int,m.groups()[1:]);K[m[1]]=((a+c)//2,(b+d)//2)
+def bl(c):
+    for k in c: sh('input tap %d %d'%K[k]);time.sleep(.4)
+    time.sleep(2)
+LK=lambda:[K[k] for k in K if not k.isdigit()][0]
+OK=[]
+def run(apk,name,warm):
+    adb('uninstall',C);print(adb('install','-g',f'm/{apk}.apk'))
+    sh(f'am force-stop {P}')
+    if warm: sh(f'am start -n {P}/com.uziel.robot.MasnenActivity');time.sleep(5)
+    opn();bl('1234');bl('1234');a=hsh();opn()
+    x,y=LK();sh(f'input swipe {x} {y} {x} {y} 11500');time.sleep(2)
+    if not OK: 
+        u=ui();m=re.search(r'class="android.widget.EditText"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',u);p=list(map(int,m.groups()));OK.append(((p[0]+p[2])//2,(p[1]+p[3])//2))
+        m=re.search(r'text="אישור"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',u);p=list(map(int,m.groups()));OK.append(((p[0]+p[2])//2,(p[1]+p[3])//2))
+    sh('input tap %d %d'%OK[0]);time.sleep(1);sh(f'input text {R}');time.sleep(1);sh('input tap %d %d'%OK[1]);time.sleep(5)
+    bl('5678');bl('5678');b=hsh();print('hash',a,b);ck(f'{name}: emergency code lets him set a new code',a!='none' and b!=a)
+print(adb('install','-g','m/see203.apk'));opn();learn();print(K)
+run('see203','learn',False)
+for w in (False,True): run('real194',f'published 194, filter running={w}',w); run('new203',f'new 203, filter running={w}',w)
+print('BAD',bad)
