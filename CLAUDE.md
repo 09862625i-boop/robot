@@ -55,6 +55,14 @@
 - בנייה: `cd nikayon && gradle assembleRelease`, ואז להעתיק ל-`updates/nikayon.apk`, לכתוב את ה-`versionCode` ב-`updates/nikayon.txt`, ולדחוף עם `[skip ci]` בהודעה. האפליקציה מציעה את העדכון לבד.
 - בדיקה על טלפון מדומה: `nikayon/test/emu.py`.
 
+## ניקיון למחשב (27.12.2026, גרסה 1.0)
+- הקוד בתיקייה `nikayon-pc/`: PowerShell + WPF, בלי exe (בקרת אפליקציות חכמה חוסמת exe לא חתום). מותקן ל-`%LOCALAPPDATA%\Nikayon`, בלי הרשאת מנהל. נפרד לגמרי ממשמרת הקודש.
+- עדכון: להעלות את `files/version.txt`, להריץ `python3 nikayon-pc/build.py` (כותב ל-`updates/pc-nikayon/`), ולדחוף עם `[skip ci]`. האפליקציה מציעה את העדכון לבד.
+- **התראות:** לא לכתוב `Enabled=0` ברישום. Windows 11 זוכר את זה ואי אפשר להחזיר. כותבים `ShowBanner`/`ShowInActionCenter`/`SoundFile` (נבדק עם התראות אמיתיות).
+- אתרים בכרום: `HKCU\Software\Policies\Google\Chrome\NotificationsBlockedForUrls` בלבד, דרך `site.ps1` עם אישור מנהל.
+- הסריקה מדלגת על תיקיות עם `manifest.json` או mesanen/mishmeret בשם, כדי שלא יימחקו קובצי המסנן. לשמור על זה.
+- בדיקה: `test/run.ps1` ב-GitHub Actions (windows-11-arm), בענף נפרד בלי `main.yml`.
+
 ## היומן של המחשב בטלפון (טלפון 190, מחשב 3.8)
 - מחשב (`remote.js` בתוסף) ← תיבה (`box/Code.gs`, Apps Script נפרד מהדוור) ← טלפון (`Remote.java`, `RemoteActivity`, "המחשבים שלי"). הכול מוצפן במפתח שנגזר מקוד חיבור של 12 ספרות. הקוד נשמר רק בטלפון ובמחשב, לא במאגר.
 - נרשמים: שם האתר והשעה (לא הדף המדויק), כולל גלישה בסתר, עד 30 יום. גם אירועים: חסימות, קוד שגוי, פתיחה בקוד. מהטלפון אפשר למחוק את היומן ולנעול את המחשב.
