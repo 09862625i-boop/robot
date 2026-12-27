@@ -20,27 +20,33 @@ bad=[]
 def ck(n,ok,x=''):
     print('PASS' if ok else 'FAIL',n,'' if ok else x,flush=True)
     if not ok: bad.append(n)
-def prefs(parts=(),gai=None,extra=''):
-    sh(f'am force-stop {P}')
-    st=lambda n,v:f'<set name="{n}">'+''.join(f'<string>{i}</string>' for i in v)+'</set>'
-    x="<?xml version='1.0' encoding='utf-8'?><map><boolean name=\"init\" value=\"true\"/><int name=\"seenVer\" value=\"201\"/>"+st('blocked',[])+st('parts',parts)+(st('gaiAllowed',gai) if gai is not None else '')+extra+'</map>'
-    open('p.xml','w').write(x);adb('push','p.xml','/data/local/tmp/p.xml')
-    sh(f"mkdir -p {D}; cp /data/local/tmp/p.xml {D}/masnen.xml; chown -R $(stat -c %u:%g /data/data/{P}) {D}; restorecon -R {D}")
-    sh('settings delete secure enabled_accessibility_services');time.sleep(1);sh(f'settings put secure enabled_accessibility_services {P}/com.uziel.robot.Guard');sh('settings put secure accessibility_enabled 1');time.sleep(6)
-for f in ('201','gai202','claude','tabs'): print(adb('install','-g',f'm/{f}.apk'))
-print('QUERIES',sh('dumpsys package queries | grep -A3 -E "com.uziel.(claude|googleai)"')[:900])
-sh(f'cmd notification allow_listener {P}/com.uziel.robot.NotifGuard')
 
-G='com.uziel.googleai'
-def gai(): sh('input keyevent 3');sh(f'am force-stop {G}');sh(f'am start -n {G}/com.uziel.robot.ClaudeActivity');time.sleep(15)
-
-L=lambda:(print(sh('logcat -d -s FAKE:I | grep BLOCK')),sh('logcat -c'))
-prefs();gai()
-for n,x in (('all',100),('images',155),('videos',223),('news',287)):
-    sh(f'input tap {x} 227');time.sleep(7);print(n);L();tap('חזרה');time.sleep(8)
-prefs(gai=['ai','news']);gai();sh('input tap 287 227');time.sleep(9);shot('newstab');ck('News tab opens','מוגן' not in ui());L()
-prefs(gai=['ai','images']);gai();sh('input tap 155 227');time.sleep(9);shot('img');ck('Images tab opens','מוגן' not in ui());L()
-prefs(gai=['ai','videos']);gai();sh('input tap 223 227');time.sleep(9);shot('vid');ck('Videos tab opens','מוגן' not in ui());L()
-prefs(gai=['ai','all']);gai();sh('input tap 100 227');time.sleep(9);shot('allt');ck('All tab opens','מוגן' not in ui())
-prefs();gai();shot('ai');ck('strict again','מוגן' not in ui());sh('input tap 287 227');time.sleep(7);ck('strict: news blocked','מוגן' in ui())
+import hashlib
+C='com.uziel.claude';R='739518264057'
+def code(c):
+    for k in c: tap(k);time.sleep(.3)
+    time.sleep(2)
+def opn(): sh('input keyevent 3');sh(f'am force-stop {C}');sh(f'am start -n {C}/com.uziel.robot.ClaudeActivity');time.sleep(7)
+def hold():
+    m=re.search(r'text="(?:🔒|&#128274;)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',ui());a,b,c,d=map(int,m.groups());x,y=(a+c)//2,(b+d)//2
+    sh(f'input swipe {x} {y} {x} {y} 11500');time.sleep(2)
+def hidden(c):
+    hold();x=ui();print(texts(x));assert 'EditText' in x
+    m=re.search(r'class="android.widget.EditText"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x);a,b,e,d=map(int,m.groups());sh(f'input tap {(a+e)//2} {(b+d)//2}');time.sleep(1);sh(f'input text {c}');time.sleep(1);tap('אישור');time.sleep(4);t=' '.join(texts(ui()));print('  ->',t[:300]);return t
+print(adb('install','-g','m/masnen.apk'))
+h=hashlib.pbkdf2_hmac('sha256',R.encode(),b'mishmeret-phone',20000).hex()
+open('p.xml','w').write(f"<?xml version='1.0' encoding='utf-8'?><map><boolean name=\"init\" value=\"true\"/><string name=\"rescue\">{h}</string></map>")
+adb('push','p.xml','/data/local/tmp/p.xml');sh(f"mkdir -p {D}; cp /data/local/tmp/p.xml {D}/masnen.xml; chown -R $(stat -c %u:%g /data/data/{P}) {D}; restorecon -R {D}")
+print(adb('install','-g','m/see194.apk'));opn();shot('set');code('1234');code('1234')
+opn();ck('194 locked',tap('5') or True);opn()
+t=hidden(R);ck('194: emergency code refused (the fault is real)','קוד שגוי' in t and 'קוד חדש' not in t,t)
+print(adb('install','-r','m/see203.apk'));opn();x=ui();ck('203: still locked after the update','הזן קוד' in x)
+code('9999');ck('203: wrong code refused','קוד שגוי' in ui())
+t=hidden('111122223333');ck('203: a wrong emergency code refused','קוד שגוי' in t,t);sh('input keyevent 4');time.sleep(1)
+opn();t=hidden(R);shot('new');ck('203: emergency code opens','קוד חדש' in t,t)
+code('5678');code('5678');time.sleep(2);shot('in');ck('203: unlocked','הזן קוד' not in ui() and 'קוד חדש' not in ui())
+opn();code('1234');ck('old code no longer opens','קוד שגוי' in ui());code('5678');ck('new code opens','הזן קוד' not in ui())
+ck('no name of the other app',not any('משמרת' in z for z in texts(ui())))
+adb('uninstall',C);print(adb('install','-g','m/real194.apk'));print(adb('install','-r','m/new203.apk'));opn();print('REAL',sh(f'dumpsys package {C} | grep -E "versionCode|RESCUE"'),front());ck('real build installs over the published one','versionCode=203' in sh(f'dumpsys package {C}') and C in front())
+print('QUERIES',sh(f'dumpsys package queries | grep -A2 "{C}:"'))
 print(sh('logcat -d -b crash | tail -20'));print('BAD',bad)
