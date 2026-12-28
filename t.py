@@ -46,20 +46,20 @@ def vav(ms=4600,x=290,y=1350):
 
 
 def cov(): return sh('dumpsys window windows | grep -A14 "ty=ACCESSIBILITY_OVERLAY" | grep -oE "Requested w=[0-9]+ h=[0-9]+|frame=\\[[^ ]*" ')
-def wins(): return sh('dumpsys window windows | grep -c "ty=ACCESSIBILITY_OVERLAY"')
+def wins(): return sh('dumpsys window windows | grep -E "mAttrs=.*(2032|ACCESSIBILITY_OVERLAY)" | grep -vc "fillxfill"')
 def drawer(): home();sh('input swipe 160 560 160 120 250');time.sleep(3)
 def icon():
     m=re.search(r'text="FakeWA"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',ui());return list(map(int,m.groups())) if m else None
-prefs();drawer();b=icon();print('icon',b);shot('before');ck('feature off: seen, no patch',b and wins()=='0',wins())
-prefs('<boolean name="wa_hide" value="true"/>');drawer();shot('hidden');b=icon();print(b,cov());ck('one patch in the list',wins()=='1',wins())
+prefs();sh('pm disable-user --user 0 com.android.quicksearchbox');drawer();b=icon();print('icon',b);shot('before');ck('feature off: seen, no patch',b and wins()=='0',wins())
+prefs('<boolean name="wa_hide" value="true"/>');drawer();time.sleep(3);shot('hidden');print(sh('dumpsys window windows | grep -E "mAttrs=.*(2032|OVERLAY)"')[:400]);b=icon();print(b,cov());ck('one patch in the list',wins()=='1',wins())
 if b:
     sh('logcat -c');sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}');time.sleep(3);l=sh('logcat -d -s FAKE:I');ck('a touch there does nothing','TAB' not in l and 'launcher' in front(),l+front());shot('tapped')
     for i in range(6): adb('install','-r','-g','m/wa.apk') if False else None
-    sh('input swipe 160 450 160 380 400');time.sleep(2);shot('scrolled');print('after scroll',icon(),cov())
+    sh('wm size 320x480');time.sleep(3);drawer();sh('input swipe 160 400 160 340 500');time.sleep(2);shot('scrolled');print('after scroll',icon(),wins());sh('wm size reset');time.sleep(3)
 sh('cmd statusbar expand-notifications');time.sleep(3);shot('shade');ck('no patch over the notification shade',wins()=='0',wins());sh('cmd statusbar collapse');time.sleep(2)
 home();time.sleep(1);ck('home screen: no patch',wins()=='0',wins())
 sh('am start -n com.android.settings/.Settings');time.sleep(4);ck('other app: no patch',wins()=='0',wins())
 app();vav();ck('the letter still opens it',W in front() and wins()=='0',front()+wins())
-sh('cmd uimode night yes');time.sleep(2);drawer();shot('dark');ck('dark mode patch',wins()=='1',wins())
+sh('cmd uimode night yes');time.sleep(2);drawer();time.sleep(4);shot('dark');ck('dark mode patch',wins()=='1',wins())
 home();time.sleep(65);app();sh(f'run-as {P} true');prefs();drawer();ck('switched off: seen again',wins()=='0' and icon(),wins())
 print(sh('logcat -d -b crash | tail -20'));print('BAD',bad)
