@@ -33,7 +33,7 @@ def prefs(extra=''):
     sh(f"mkdir -p {D}; cp /data/local/tmp/p.xml {D}/masnen.xml; chown -R $(stat -c %u:%g /data/data/{P}) {D}; restorecon -R {D}")
     sh('settings delete secure enabled_accessibility_services');time.sleep(1);sh(f'settings put secure enabled_accessibility_services {P}/com.uziel.robot.Guard');sh('settings put secure accessibility_enabled 1');time.sleep(6)
     sh(f'cmd notification disallow_listener {P}/com.uziel.robot.NotifGuard');sh(f'cmd notification allow_listener {P}/com.uziel.robot.NotifGuard');time.sleep(3)
-print(adb('install','-g','m/206.apk'),adb('install','-g','m/wa.apk'))
+print(adb('install','-g','m/207.apk'),adb('install','-g','m/wa.apk'))
 sh(f'dpm set-active-admin {P}/com.uziel.robot.AdminReceiver')
 start=lambda:sh(f'am start -n {W}/com.whatsapp.Main')
 home=lambda:(sh('input keyevent 3'),time.sleep(1))
@@ -44,9 +44,22 @@ def vav(ms=4600,x=290,y=1350):
     m=re.search(r'class="android.view.View"[^>]*?package="com.uziel.masnen"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',ui());a,b,c,d=map(int,m.groups()) if m else (0,24,320,592)
     k=min((c-a)/1080,(d-b)/2400);X=int(a+((c-a)-1080*k)/2+x*k);Y=int(b+((d-b)-2400*k)/2+y*k);sh(f'input swipe {X} {Y} {X} {Y} {ms}');time.sleep(3)
 
-sh('settings put secure navigation_mode 0')
-prefs('<boolean name="wa_hide" value="true"/>');app();vav();ck('opened',W in front(),front());home()
-print(sh('dumpsys activity recents | grep -E "Recent #|intent="')[:900])
-sh(f'am start -n com.android.settings/.Settings');time.sleep(3);home();sh('input keyevent 187');time.sleep(4);shot('recents');home()
-time.sleep(66);start();time.sleep(5);print('after a bounce',sh('dumpsys activity recents | grep -E "Recent #|intent="')[:900]);sh('input keyevent 187');time.sleep(4);shot('recents2')
-print('BAD',bad)
+
+def cov(): return sh('dumpsys window windows | grep -A14 "ty=ACCESSIBILITY_OVERLAY" | grep -oE "Requested w=[0-9]+ h=[0-9]+|frame=\\[[^ ]*" ')
+def wins(): return sh('dumpsys window windows | grep -c "ty=ACCESSIBILITY_OVERLAY"')
+def drawer(): home();sh('input swipe 160 560 160 120 250');time.sleep(3)
+def icon():
+    m=re.search(r'text="FakeWA"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',ui());return list(map(int,m.groups())) if m else None
+prefs();drawer();b=icon();print('icon',b);shot('before');ck('feature off: seen, no patch',b and wins()=='0',wins())
+prefs('<boolean name="wa_hide" value="true"/>');drawer();shot('hidden');b=icon();print(b,cov());ck('one patch in the list',wins()=='1',wins())
+if b:
+    sh('logcat -c');sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}');time.sleep(3);l=sh('logcat -d -s FAKE:I');ck('a touch there does nothing','TAB' not in l and 'launcher' in front(),l+front());shot('tapped')
+    for i in range(6): adb('install','-r','-g','m/wa.apk') if False else None
+    sh('input swipe 160 450 160 380 400');time.sleep(2);shot('scrolled');print('after scroll',icon(),cov())
+sh('cmd statusbar expand-notifications');time.sleep(3);shot('shade');ck('no patch over the notification shade',wins()=='0',wins());sh('cmd statusbar collapse');time.sleep(2)
+home();time.sleep(1);ck('home screen: no patch',wins()=='0',wins())
+sh('am start -n com.android.settings/.Settings');time.sleep(4);ck('other app: no patch',wins()=='0',wins())
+app();vav();ck('the letter still opens it',W in front() and wins()=='0',front()+wins())
+sh('cmd uimode night yes');time.sleep(2);drawer();shot('dark');ck('dark mode patch',wins()=='1',wins())
+home();time.sleep(65);app();sh(f'run-as {P} true');prefs();drawer();ck('switched off: seen again',wins()=='0' and icon(),wins())
+print(sh('logcat -d -b crash | tail -20'));print('BAD',bad)
