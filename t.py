@@ -26,33 +26,40 @@ def ck(n,ok,x=''):
     if not ok: bad.append(n)
 
 
-import os
-srv=subprocess.Popen(['python3','srv.py'],stdout=open('srv.log','w'),stderr=subprocess.DEVNULL);adb('reverse','tcp:8080','tcp:8080')
-print('names',sh('ping -c1 lvh.me | head -1; ping -c1 localtest.me | head -1; ping -c1 vcap.me | head -1'))
-for d in ('redgifs.com','example.com'): print(d,subprocess.run(['curl','-s',f'https://family.adguard-dns.com/resolve?type=A&name={d}'],capture_output=True,text=True).stdout[:200])
+
+W='com.whatsapp'
 def prefs(extra=''):
-    sh(f'am force-stop {P}');open('p.xml','w').write("<?xml version='1.0' encoding='utf-8'?><map><boolean name=\"init\" value=\"true\"/><int name=\"seenVer\" value=\"205\"/>"+extra+'</map>');adb('push','p.xml','/data/local/tmp/p.xml')
+    sh(f'am force-stop {P}');open('p.xml','w').write("<?xml version='1.0' encoding='utf-8'?><map><boolean name=\"init\" value=\"true\"/><int name=\"seenVer\" value=\"206\"/><boolean name=\"linksAsked\" value=\"true\"/><string name=\"codeHash\">x</string>"+extra+'</map>');adb('push','p.xml','/data/local/tmp/p.xml')
     sh(f"mkdir -p {D}; cp /data/local/tmp/p.xml {D}/masnen.xml; chown -R $(stat -c %u:%g /data/data/{P}) {D}; restorecon -R {D}")
-def mark(): return os.path.getsize('srv.log')
-def since(m): return open('srv.log').read()[m:]
-def opn(p,w=7): m=mark();sh(f'am start -n {P}/com.uziel.robot.LinkActivity -a android.intent.action.VIEW -d http://lvh.me:8080{p}');time.sleep(w);return since(m)
-for v in ('205',):
-    print('=====',v,flush=True);print(adb('install','-r','-g',f'm/{v}.apk'));prefs()
-    for p,want in (('/chain','chain2'),('/blank','end'),('/open','end')):
-        o=opn(p);m=mark();sh('input tap 160 350');time.sleep(7);l=since(m);ck(f'{v} {p} opens',f'shown?p={want}' in l and 'LinkActivity' in front(),(f'first={"shown" in o} ',l[:400],front()))
-        if p=='/chain': m=mark();sh('input tap 160 350');time.sleep(7);ck(f'{v} third site opens','shown?p=end' in since(m),since(m)[:300])
-        if v=='205':
-            if p=='/post': ck('sent as a form','POST localtest' in l,l)
-            shot(p[1:]);m=mark();sh('input keyevent 4');time.sleep(4);ck(f'{v} {p} back returns to the page','LinkActivity' in front(),front())
-opn('/ad',9);ck('advertisement window not opened','END' not in since(0)[-1:] and 'GET localtest.me:8080 /end' not in open('srv.log').read().split('/ad ')[-1])
-for p in ('/tube','/tubeblank'):
-    opn(p);sh('input tap 160 350');time.sleep(5);x=ui();print(texts(x)[:8]);shot(p[1:]);ck(p+': says blocked, page stays','האתר חסום' in x and 'LinkActivity' in front(),front());tap('חזרה');time.sleep(2);ck(p+': page still there','LinkActivity' in front())
-opn('/tube');sh('input tap 160 350');time.sleep(5);tap('פתיחה עם קוד');time.sleep(3);ck('leads to the code screen','BlockActivity' in front(),front())
-prefs('<set name="okSites"><string>youtube.com</string></set>');opn('/tube');sh('input tap 160 350');time.sleep(12);shot('tubeok');x=ui();ck('site opened for good is open','האתר חסום' not in x and 'LinkActivity' in front(),front())
-prefs();print(sh('iptables -I OUTPUT -p tcp --dport 443 -m string --string family.cloudflare-dns.com --algo bm -j DROP 2>&1'))
-opn('/link',22);m=mark();sh('input tap 160 350');time.sleep(22);ck('one check service down: still opens','shown?p=end' in since(m),since(m)[:300])
-prefs();sh(f'am start -n {P}/com.uziel.robot.LinkActivity -a android.intent.action.VIEW -d https://www.redgifs.com/');time.sleep(22);ck('second service blocks an improper site','BlockActivity' in front(),front())
-prefs();sh('iptables -F OUTPUT');sh(f'am start -n {P}/com.uziel.robot.LinkActivity -a android.intent.action.VIEW -d https://www.redgifs.com/');time.sleep(10);ck('first service blocks it too','BlockActivity' in front(),front())
-prefs();sh(f'am start -n {P}/com.uziel.robot.LinkActivity -a android.intent.action.VIEW -d https://www.kolzchut.org.il/he/');time.sleep(14);shot('kz');ck('a real site opens','LinkActivity' in front())
-prefs();sh('iptables -I OUTPUT -p tcp --dport 443 -j DROP; ip6tables -I OUTPUT -p tcp --dport 443 -j DROP');opn('/link',50);x=ui();print(texts(x));ck('no check at all: not called blocked','BlockActivity' not in front(),front())
-print(sh('logcat -d -b crash | tail -20'));print('BAD',bad);srv.kill()
+    sh('settings delete secure enabled_accessibility_services');time.sleep(1);sh(f'settings put secure enabled_accessibility_services {P}/com.uziel.robot.Guard');sh('settings put secure accessibility_enabled 1');time.sleep(6)
+    sh(f'cmd notification disallow_listener {P}/com.uziel.robot.NotifGuard');sh(f'cmd notification allow_listener {P}/com.uziel.robot.NotifGuard');time.sleep(3)
+print(adb('install','-g','m/206.apk'),adb('install','-g','m/wa.apk'))
+sh(f'dpm set-active-admin {P}/com.uziel.robot.AdminReceiver')
+start=lambda:sh(f'am start -n {W}/com.whatsapp.Main')
+home=lambda:(sh('input keyevent 3'),time.sleep(1))
+def note(): return 'NotificationRecord' in sh(f'dumpsys notification --noredact | grep "NotificationRecord.*{W}"')
+def app(): home();sh(f'am start -n {P}/com.uziel.robot.MasnenActivity');time.sleep(4)
+def vav(ms=4600,x=290,y=1350):
+    w,h=320,640
+    m=re.search(r'class="android.view.View"[^>]*?package="com.uziel.masnen"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',ui());a,b,c,d=map(int,m.groups()) if m else (0,24,320,592)
+    k=min((c-a)/1080,(d-b)/2400);X=int(a+((c-a)-1080*k)/2+x*k);Y=int(b+((d-b)-2400*k)/2+y*k);sh(f'input swipe {X} {Y} {X} {Y} {ms}');time.sleep(3)
+prefs();start();time.sleep(3);ck('feature off: opens as usual',W in front(),front())
+app();print(texts(ui())[:6],front());shot('par');vav();ck('feature off: the hold does nothing',P in front(),front())
+prefs('<boolean name="wa_hide" value="true"/>')
+start();time.sleep(4);ck('hidden: goes to the home screen',W not in front() and P not in front(),front());shot('home')
+sh(f'am broadcast -a msg -n {W}/com.whatsapp.R1');time.sleep(3);ck('hidden: no notification',not note())
+sh('logcat -c');sh(f'am broadcast -a old -n {W}/com.whatsapp.R1');time.sleep(5);ck('hidden: call declined','END' in sh('logcat -d -s FAKE:I') and W not in front(),front())
+app();vav(1500);ck('short touch does nothing',P in front(),front())
+vav(4600,790,1350);ck('another letter does nothing',P in front(),front())
+vav();ck('holding the letter opens it',W in front(),front());shot('open')
+time.sleep(75);ck('stays open while in use, over a minute',W in front(),front())
+sh(f'am broadcast -a msg -n {W}/com.whatsapp.R1');time.sleep(3);ck('notification while open',note())
+home();time.sleep(15);start();time.sleep(4);ck('back within a minute: open',W in front(),front())
+home();r=sh('dumpsys activity recents | grep -E "Recent #|excludeFromRecents|flg="');print(r[:900])
+sh('input keyevent 187');time.sleep(3);shot('recents');print(texts(ui())[:10]);home()
+time.sleep(68);ck('after a minute: notification gone',not note());start();time.sleep(4);ck('after a minute: hidden again',W not in front(),front())
+app();vav();ck('opens again',W in front(),front());sh('input keyevent 26');time.sleep(70);sh('input keyevent 224');sh('wm dismiss-keyguard');time.sleep(4);ck('screen off over a minute: hidden',W not in front(),front())
+app();vav();sh('input keyevent 26');time.sleep(12);sh('input keyevent 224');sh('wm dismiss-keyguard');time.sleep(3);ck('screen off a moment: still open',W in front(),front());time.sleep(65);ck('and stays',W in front(),front())
+prefs(f'<boolean name="wa_hide" value="true"/><long name="until" value="{int(sh("date +%s"))*1000+1500000}"/>');home();start();time.sleep(4);ck('hidden also in the open half hour',W not in front(),front())
+prefs(f'<boolean name="wa_hide" value="true"/><set name="blocked"><string>{W}</string></set>');home();start();time.sleep(4);ck('hidden and blocked: quiet',W not in front() and P not in front(),front());app();vav();time.sleep(2);ck('and the hold opens it',W in front(),front())
+print(sh('logcat -d -b crash | tail -20'));print('BAD',bad)
