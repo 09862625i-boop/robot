@@ -1,0 +1,36 @@
+names PING lvh.me (127.0.0.1) 56(84) bytes of data.
+PING localtest.me (127.0.0.1) 56(84) bytes of data.
+PING vcap.me (103.224.182.214) 56(84) bytes of data.
+redgifs.com {"Question":[{"name":"redgifs.com.","type":1}],"Answer":[{"name":"redgifs.com.","data":"94.140.14.35","TTL":3600,"type":1,"class":1}],"Extra":null,"TC":false,"RD":true,"RA":true,"AD":false,"CD":false,
+example.com {"Question":[{"name":"example.com.","type":1}],"Answer":[{"name":"example.com.","data":"104.20.23.154","TTL":300,"type":1,"class":1},{"name":"example.com.","data":"172.66.147.243","TTL":300,"type":1,"
+===== 205
+Performing Streamed Install
+Success
+PASS 205 /chain opens 
+PASS 205 third site opens 
+PASS 205 /chain back returns to the page 
+PASS 205 /blank opens 
+PASS 205 /blank back returns to the page 
+PASS 205 /open opens 
+PASS 205 /open back returns to the page 
+PASS advertisement window not opened 
+['&#128737;️ האתר חסום', 'www.youtube.com&#10;&#10;אפשר לפתוח אותו עם הקוד.', 'חזרה', 'פתיחה עם קוד']
+PASS /tube: says blocked, page stays 
+tap חזרה True ['&#128737;️ האתר חסום', 'www.youtube.com&#10;&#10;אפשר לפתוח אותו עם הקוד.', 'חזרה', 'פתיחה עם קוד']
+PASS /tube: page still there 
+['&#128737;️ האתר חסום', 'www.youtube.com&#10;&#10;אפשר לפתוח אותו עם הקוד.', 'חזרה', 'פתיחה עם קוד']
+PASS /tubeblank: says blocked, page stays 
+tap חזרה True ['&#128737;️ האתר חסום', 'www.youtube.com&#10;&#10;אפשר לפתוח אותו עם הקוד.', 'חזרה', 'פתיחה עם קוד']
+PASS /tubeblank: page still there 
+tap פתיחה עם קוד True ['&#128737;️ האתר חסום', 'www.youtube.com&#10;&#10;אפשר לפתוח אותו עם הקוד.', 'חזרה', 'פתיחה עם קוד']
+PASS leads to the code screen 
+PASS site opened for good is open 
+
+PASS one check service down: still opens 
+PASS second service blocks an improper site 
+PASS first service blocks it too 
+PASS a real site opens 
+['✕ סגור', 'lvh.me', '↻', 'בודק את הקישור...']
+PASS no check at all: not called blocked 
+
+BAD []
