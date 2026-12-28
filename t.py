@@ -25,47 +25,31 @@ def ck(n,ok,x=''):
     print('PASS' if ok else 'FAIL',n,'' if ok else x,flush=True)
     if not ok: bad.append(n)
 
-import hashlib
-C='com.uziel.claude';R='739518264057'
-def code(c):
-    for k in c: tap(k);time.sleep(.3)
-    time.sleep(2)
-def opn(): sh('input keyevent 3');sh(f'am force-stop {C}');sh(f'am start -n {C}/com.uziel.robot.ClaudeActivity');time.sleep(7)
-def hold():
-    m=re.search(r'text="(?:🔒|&#128274;)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',ui());a,b,c,d=map(int,m.groups());x,y=(a+c)//2,(b+d)//2
-    sh(f'input swipe {x} {y} {x} {y} 11500');time.sleep(2)
-def hidden(c):
-    hold();x=ui();print(texts(x));assert 'EditText' in x
-    m=re.search(r'class="android.widget.EditText"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x);a,b,e,d=map(int,m.groups());sh(f'input tap {(a+e)//2} {(b+d)//2}');time.sleep(1);sh(f'input text {c}');time.sleep(1);tap('אישור');time.sleep(4);t=' '.join(texts(ui()));print('  ->',t[:300]);return t
-sh('svc wifi disable; svc data disable');print(adb('install','-g','m/masnen.apk'))
-h=hashlib.pbkdf2_hmac('sha256',R.encode(),b'mishmeret-phone',20000).hex()
-open('p.xml','w').write(f"<?xml version='1.0' encoding='utf-8'?><map><boolean name=\"init\" value=\"true\"/><string name=\"rescue\">{h}</string></map>")
-adb('push','p.xml','/data/local/tmp/p.xml');sh(f"mkdir -p {D}; cp /data/local/tmp/p.xml {D}/masnen.xml; chown -R $(stat -c %u:%g /data/data/{P}) {D}; restorecon -R {D}")
 
-CP=f'/data/data/{C}/shared_prefs/claudeLock.xml'
-hsh=lambda:(re.findall(r'name="hash">([0-9a-f]+)',sh(f'cat {CP}')) or ['none'])[0][:12]
-K={}
-def learn():
-    x=ui()
-    for m in re.finditer(r'text="(\d|&#128274;|🔒)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x):
-        a,b,c,d=map(int,m.groups()[1:]);K[m[1]]=((a+c)//2,(b+d)//2)
-def bl(c):
-    for k in c: sh('input tap %d %d'%K[k]);time.sleep(.4)
-    time.sleep(2)
-LK=lambda:[K[k] for k in K if not k.isdigit()][0]
-OK=[]
-def run(apk,name,warm):
-    adb('uninstall',C);print(adb('install','-g',f'm/{apk}.apk'))
-    sh(f'am force-stop {P}')
-    if warm: sh(f'am start -n {P}/com.uziel.robot.MasnenActivity');time.sleep(5)
-    opn();bl('1234');bl('1234');a=hsh();opn()
-    x,y=LK();sh(f'input swipe {x} {y} {x} {y} 11500');time.sleep(2)
-    if not OK: 
-        u=ui();m=re.search(r'class="android.widget.EditText"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',u);p=list(map(int,m.groups()));OK.append(((p[0]+p[2])//2,(p[1]+p[3])//2))
-        m=re.search(r'text="אישור"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',u);p=list(map(int,m.groups()));OK.append(((p[0]+p[2])//2,(p[1]+p[3])//2))
-    sh('input tap %d %d'%OK[0]);time.sleep(1);sh(f'input text {R}');time.sleep(1);sh('input tap %d %d'%OK[1]);time.sleep(5)
-    bl('5678');bl('5678');b=hsh();print('hash',a,b);ck(f'{name}: emergency code lets him set a new code',a!='none' and b!=a)
-print(adb('install','-g','m/see203.apk'));opn();learn();print(K)
-run('see203','learn',False)
-for w in (False,True): run('real194',f'published 194, filter running={w}',w); run('new203',f'new 203, filter running={w}',w)
-print('BAD',bad)
+import os
+srv=subprocess.Popen(['python3','srv.py'],stdout=open('srv.log','w'));adb('reverse','tcp:8080','tcp:8080')
+print('names',sh('ping -c1 lvh.me | head -1; ping -c1 localtest.me | head -1; ping -c1 vcap.me | head -1'))
+for d in ('pornhub.com','example.com'): print(d,subprocess.run(['curl','-s',f'https://family.adguard-dns.com/resolve?type=A&name={d}'],capture_output=True,text=True).stdout[:200])
+def prefs(extra=''):
+    sh(f'am force-stop {P}');open('p.xml','w').write("<?xml version='1.0' encoding='utf-8'?><map><boolean name=\"init\" value=\"true\"/><int name=\"seenVer\" value=\"205\"/>"+extra+'</map>');adb('push','p.xml','/data/local/tmp/p.xml')
+    sh(f"mkdir -p {D}; cp /data/local/tmp/p.xml {D}/masnen.xml; chown -R $(stat -c %u:%g /data/data/{P}) {D}; restorecon -R {D}")
+def mark(): return os.path.getsize('srv.log')
+def since(m): return open('srv.log').read()[m:]
+def opn(p,w=7): m=mark();sh(f'am start -n {P}/com.uziel.robot.LinkActivity -a android.intent.action.VIEW -d http://lvh.me:8080{p}');time.sleep(w);return since(m)
+for v in ('204','205'):
+    print('=====',v,flush=True);print(adb('install','-r','-g',f'm/{v}.apk'));prefs()
+    for p,want in (('/link','end'),('/chain','chain2'),('/blank','end'),('/noop','end'),('/open','end'),('/openlate','end'),('/post','end'),('/write','doc')):
+        o=opn(p);m=mark();sh('input tap 160 350');time.sleep(7);l=since(m);ck(f'{v} {p} opens',f'shown?p={want}' in l and 'LinkActivity' in front(),(f'first={"shown" in o} ',l[:400],front()))
+        if p=='/chain': m=mark();sh('input tap 160 350');time.sleep(7);ck(f'{v} third site opens','shown?p=end' in since(m),since(m)[:300])
+        if v=='205':
+            if p=='/post': ck('sent as a form','POST localtest' in l,l)
+            shot(p[1:]);m=mark();sh('input keyevent 4');time.sleep(4);ck(f'{v} {p} back returns to the page','LinkActivity' in front(),front())
+opn('/ad',9);ck('advertisement window not opened','END' not in since(0)[-1:] and 'GET localtest.me:8080 /end' not in open('srv.log').read().split('/ad ')[-1])
+for p in ('/tube','/tubeblank'):
+    opn(p);sh('input tap 160 350');time.sleep(5);x=ui();print(texts(x)[:8]);shot(p[1:]);ck(p+': says blocked, page stays','האתר חסום' in x and 'LinkActivity' in front(),front());tap('חזרה');time.sleep(2);ck(p+': page still there','LinkActivity' in front())
+opn('/tube');sh('input tap 160 350');time.sleep(5);tap('פתיחה עם קוד');time.sleep(3);ck('leads to the code screen','BlockActivity' in front(),front())
+prefs('<set name="okSites"><string>youtube.com</string></set>');opn('/tube');sh('input tap 160 350');time.sleep(12);shot('tubeok');x=ui();ck('site opened for good is open','האתר חסום' not in x and 'LinkActivity' in front(),front())
+prefs();print(sh('iptables -I OUTPUT -p tcp --dport 443 -m string --string family.cloudflare-dns.com --algo bm -j DROP 2>&1'))
+opn('/link',22);m=mark();sh('input tap 160 350');time.sleep(22);ck('one check service down: still opens','shown?p=end' in since(m),since(m)[:300])
+prefs();sh('iptables -I OUTPUT -p tcp --dport 443 -j DROP; ip6tables -I OUTPUT -p tcp --dport 443 -j DROP');opn('/link',35);x=ui();print(texts(x));ck('no check at all: not called blocked','BlockActivity' not in front(),front())
+print(sh('logcat -d -b crash | tail -20'));print('BAD',bad)
