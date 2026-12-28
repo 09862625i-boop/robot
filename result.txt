@@ -1,0 +1,23 @@
+Performing Streamed Install
+Success Performing Streamed Install
+Success
+PASS opened 
+* Recent #0: Task{316fb6c #7 type=home I=com.android.launcher3/.uioverrides.QuickstepLauncher}
+    intent={act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.android.launcher3/.uioverrides.QuickstepLauncher}
+  * Recent #1: Task{c2c969a #9 type=standard A=10142:com.whatsapp}
+    intent={act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10818000 pkg=com.whatsapp cmp=com.whatsapp/.Main}
+  * Recent #2: Task{663ecd4 #8 type=standard A=10141:com.uziel.masnen}
+    intent={flg=0x10000000 cmp=com.uziel.masnen/com.uziel.robot.MasnenActivity}
+  * Recent #3: Task{2d3c9bc #5 type=home A=1000:com.android.settings.FallbackHome}
+    intent={act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10800100 cmp=com.android.settings/.FallbackHome}
+after a bounce * Recent #0: Task{316fb6c #7 type=home I=com.android.launcher3/.uioverrides.QuickstepLauncher}
+    intent={act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.android.launcher3/.uioverrides.QuickstepLauncher}
+  * Recent #1: Task{9dec96b #11 type=standard A=10142:com.whatsapp}
+    intent={flg=0x10000000 cmp=com.whatsapp/.Main}
+  * Recent #2: Task{c48d5a4 #10 type=standard A=1000:com.android.settings.root}
+    intent={flg=0x10000000 cmp=com.android.settings/.Settings}
+  * Recent #3: Task{663ecd4 #8 type=standard A=10141:com.uziel.masnen}
+    intent={flg=0x10000000 cmp=com.uziel.masnen/com.uziel.robot.MasnenActivity}
+  * Recent #4: Task{2d3c9bc #5 type=home A=1000:com.android.settings.FallbackHome}
+    intent={act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10800100 cmp=com.android.settings/.FallbackHome}
+BAD []
