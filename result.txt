@@ -1,0 +1,77 @@
+names PING lvh.me (127.0.0.1) 56(84) bytes of data.
+PING localtest.me (127.0.0.1) 56(84) bytes of data.
+PING vcap.me (103.224.182.214) 56(84) bytes of data.
+pornhub.com {"Question":[{"name":"pornhub.com.","type":1}],"Answer":[{"name":"pornhub.com.","data":"94.140.14.35","TTL":3600,"type":1,"class":1}],"Extra":null,"TC":false,"RD":true,"RA":true,"AD":false,"CD":false,
+example.com {"Question":[{"name":"example.com.","type":1}],"Answer":[{"name":"example.com.","data":"104.20.23.154","TTL":165,"type":1,"class":1},{"name":"example.com.","data":"172.66.147.243","TTL":165,"type":1,"
+===== 204
+Performing Streamed Install
+Success
+PASS 204 /link opens 
+PASS 204 /chain opens 
+FAIL 204 third site opens GET localtest.me:8080 /favicon.ico ref=http://localtest.me:8080/chain2
+
+PASS 204 /blank opens 
+PASS 204 /noop opens 
+FAIL 204 /open opens ('first=True ', '', 'topResumedActivity=ActivityRecord{5021f0c u0 com.uziel.masnen/com.uziel.robot.LinkActivity t8}')
+PASS 204 /openlate opens 
+PASS 204 /post opens 
+FAIL 204 /write opens ('first=True ', '', 'topResumedActivity=ActivityRecord{5021f0c u0 com.uziel.masnen/com.uziel.robot.LinkActivity t8}')
+===== 205
+Performing Streamed Install
+Success
+PASS 205 /link opens 
+PASS 205 /link back returns to the page 
+PASS 205 /chain opens 
+FAIL 205 third site opens GET localtest.me:8080 /favicon.ico ref=http://localtest.me:8080/chain2
+
+PASS 205 /chain back returns to the page 
+PASS 205 /blank opens 
+PASS 205 /blank back returns to the page 
+PASS 205 /noop opens 
+PASS 205 /noop back returns to the page 
+PASS 205 /open opens 
+PASS 205 /open back returns to the page 
+PASS 205 /openlate opens 
+PASS 205 /openlate back returns to the page 
+PASS 205 /post opens 
+PASS sent as a form 
+PASS 205 /post back returns to the page 
+PASS 205 /write opens 
+PASS 205 /write back returns to the page 
+PASS advertisement window not opened 
+['&#128737;️ האתר חסום', 'www.youtube.com&#10;&#10;אפשר לפתוח אותו עם הקוד.', 'חזרה', 'פתיחה עם קוד']
+PASS /tube: says blocked, page stays 
+tap חזרה True ['&#128737;️ האתר חסום', 'www.youtube.com&#10;&#10;אפשר לפתוח אותו עם הקוד.', 'חזרה', 'פתיחה עם קוד']
+PASS /tube: page still there 
+['&#128737;️ האתר חסום', 'www.youtube.com&#10;&#10;אפשר לפתוח אותו עם הקוד.', 'חזרה', 'פתיחה עם קוד']
+PASS /tubeblank: says blocked, page stays 
+tap חזרה True ['&#128737;️ האתר חסום', 'www.youtube.com&#10;&#10;אפשר לפתוח אותו עם הקוד.', 'חזרה', 'פתיחה עם קוד']
+PASS /tubeblank: page still there 
+tap פתיחה עם קוד True ['&#128737;️ האתר חסום', 'www.youtube.com&#10;&#10;אפשר לפתוח אותו עם הקוד.', 'חזרה', 'פתיחה עם קוד']
+PASS leads to the code screen 
+PASS site opened for good is open 
+
+PASS one check service down: still opens 
+['✕ סגור', 'lvh.me', '↻', 'בודק את הקישור...']
+PASS no check at all: not called blocked 
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:294)
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: Error reporting crash
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: java.lang.RuntimeException: Bad file descriptor
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: 	at android.os.BinderProxy.transactNative(Native Method)
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: 	at android.os.BinderProxy.transact(BinderProxy.java:584)
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: 	at android.os.IServiceManager$Stub$Proxy.checkService(IServiceManager.java:443)
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: 	at android.os.ServiceManagerProxy.getService(ServiceManagerNative.java:63)
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: 	at android.os.ServiceManager.rawGetService(ServiceManager.java:378)
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: 	at android.os.ServiceManager.getService(ServiceManager.java:147)
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: 	at android.app.ActivityManager$3.create(ActivityManager.java:5214)
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: 	at android.app.ActivityManager$3.create(ActivityManager.java:5211)
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: 	at android.util.Singleton.get(Singleton.java:43)
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: 	at android.app.ActivityManager.getService(ActivityManager.java:5202)
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$KillApplicationHandler.uncaughtException(RuntimeInit.java:160)
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: 	at java.lang.ThreadGroup.uncaughtException(ThreadGroup.java:1071)
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: 	at java.lang.ThreadGroup.uncaughtException(ThreadGroup.java:1066)
+12-28 08:52:39.986  3556  3570 E AndroidRuntime: 	at java.lang.Thread.dispatchUncaughtException(Thread.java:2306)
+BAD ['204 third site opens', '204 /open opens', '204 /write opens', '205 third site opens']
