@@ -1,7 +1,7 @@
 import http.server,sys
 A='http://lvh.me:8080';B='http://localtest.me:8080'
 full='style="position:fixed;inset:0;background:#cde;font-size:40px;display:block"'
-P={'/link':f'<a {full} href="{B}/end">x</a>','/chain':f'<a {full} href="{B}/chain2">x</a>','/chain2':f'<a {full} href="http://vcap.me:8080/end">x</a>',
+P={'/link':f'<a {full} href="{B}/end">x</a>','/chain':f'<a {full} href="{B}/chain2">x</a>','/chain2':f'<a {full} href="http://127.0.0.1.nip.io:8080/end">x</a>',
 '/blank':f'<a {full} target="_blank" href="{B}/end">x</a>','/noop':f'<a {full} target="_blank" rel="noopener noreferrer" href="{B}/end">x</a>',
 '/open':f'<div {full} onclick="var w=window.open(\'\',\'_blank\');setTimeout(function(){{w.location=\'{B}/end\'}},800)">x</div>',
 '/openlate':f'<div {full} onclick="setTimeout(function(){{window.open(\'{B}/end\')}},700)">x</div>',
