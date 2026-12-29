@@ -52,12 +52,25 @@ def call(n):
 def end(n): print('telecom',tele());adb('emu','gsm','cancel',n);time.sleep(3)
 sh('settings put system ring_volume 5; cmd media_session volume --stream 2 --set 5')
 
-print(adb('install','-g','m/208.apk'))
-def sms(n):
-    adb('logcat','-b','events','-c');adb('emu','sms','send',n,'hello');time.sleep(7)
-    e=sh('logcat -d -b events | grep -E "notification_(alert|enqueue)" | grep -i messag');print(n,e[-700:])
-    return [l.split('[')[-1].rstrip('] \r').split(',')[-5:] for l in e.splitlines() if 'notification_alert' in l], 'enqueue' in e
-prefs();listen(True)
-a=sms('0501111111');time.sleep(20);b=sms('0501222222');print('outside',a,b)
-send('ON');time.sleep(20);c=sms('0501333333');time.sleep(20);d=sms('0501444444');print('inside',c,d)
-send('OFF');time.sleep(20);e=sms('0501555555');print('after',e);shot('x')
+
+print(adb('install','-g','m/209.apk'));prefs();listen(True)
+state=lambda:sh('dumpsys telephony.registry | grep -m1 mCallState').split('=')[-1].strip()
+send=lambda a:(sh(f'am broadcast -a com.uziel.SHUL_{a} -n {P}/com.uziel.robot.ShulReceiver --es name Test'),time.sleep(3))
+def mine():
+    t=sh('dumpsys notification --noredact');i=[b for b in t.split('NotificationRecord(')[1:] if 'pkg=com.uziel.masnen' in b[:300] and 'channel=missed' in b[:900]]
+    return [re.findall(r'android\.(?:title|text)=\S+ \((.*)\)',b)[:2]+re.findall(r'\[\d\] (.*)',b)[:5] for b in i]
+def others(): return re.findall(r'NotificationRecord\([^\n]*(?:dialer|telecom)[^\n]*',sh('dumpsys notification --noredact'))
+def c1(n):
+    adb('emu','gsm','call',n);time.sleep(6);s=state();adb('emu','gsm','cancel',n);time.sleep(4);return s
+sh('content insert --uri content://com.android.contacts/raw_contacts --bind account_name:n: --bind account_type:n:')
+sh("content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:1 --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:Moshe")
+sh("content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:1 --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:0502222222")
+send('ON');ck('nothing before',mine()==[],mine());print('calls',c1('0501111111'),c1('0502222222'),c1('0501111111'))
+ck('inside: nothing is shown yet',mine()==[],mine());shot('inside');send('OFF');time.sleep(3)
+m=mine();print(m);ck('left: one message with 3 calls',len(m)==1 and '3' in str(m[0][:1]),m);print('of the phone itself',others())
+print(sh('content query --uri content://call_log/calls --projection number:type:duration'))
+sh('cmd statusbar expand-notifications');time.sleep(3);shot('shade');print(texts(ui())[:40])
+tap('📞 3 [^"]*');time.sleep(4);print(front());shot('log')
+send('ON');send('OFF');time.sleep(2);ck('no calls: no message',mine()==[],mine())
+send('ON');c1('0501111111');sh('input swipe 540 1000 540 1000 3600');time.sleep(3);m=mine();print(m);ck('left by hand: told too',len(m)==1,m);shot('hand')
+print(sh('logcat -d -b crash | tail -20'));print('BAD',bad)
