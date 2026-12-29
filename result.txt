@@ -1,13 +1,19 @@
 Performing Streamed Install
 Success
-outside 1 1
-PASS sms outside makes a sound 
-inside 1 1
-PASS sms inside: no sound 
-no permission 0
-PASS permission given while inside: silent at once 
-PASS back 
-dark [('0', '0'), ('0', '0'), ('0', '0'), ('0', '0'), ('0', '0'), ('0', '0'), ('0', '0'), ('0', '0')]
-PASS dark screen: declined, not heard 
-
-BAD []
+0501111111 12-29 15:11:46.663   503   503 I notification_enqueue: [10109,1765,com.android.messaging,0,com.android.messaging:sms:,0,Notification(channel=null shortcut=null contentView=null vibrate=default sound=content://settings/system/notification_sound tick defaults=0x6 flags=0x11 color=0xff689f38 category=msg vis=PRIVATE),0]
+12-29 15:11:46.865   503   503 I notification_alert: [0|com.android.messaging|0|com.android.messaging:sms:|10109,1,1,0]
+0501222222 notification_enqueue: [10109,1765,com.android.messaging,0,com.android.messaging:sms::2,0,Notification(channel=null shortcut=null contentView=null vibrate=null sound=null tick defaults=0x4 flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=00 vis=PRIVATE),0]
+12-29 15:12:13.679   503   503 I notification_enqueue: [10109,1765,com.android.messaging,0,com.android.messaging:sms::1,0,Notification(channel=null shortcut=null contentView=null vibrate=null sound=null tick defaults=0x4 flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=01 vis=PRIVATE),0]
+12-29 15:12:13.874   503   503 I notification_alert: [0|com.android.messaging|0|com.android.messaging:sms:|10109,1,1,0]
+outside ([['0|com.android.messaging|0|com.android.messaging:sms:|10109', '1', '1', '0']], True) ([['0|com.android.messaging|0|com.android.messaging:sms:|10109', '1', '1', '0']], True)
+0501333333  flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=00 vis=PRIVATE),0]
+12-29 15:12:43.764   503   503 I notification_enqueue: [10109,1765,com.android.messaging,0,com.android.messaging:sms::2,0,Notification(channel=null shortcut=null contentView=null vibrate=null sound=null tick defaults=0x4 flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=01 vis=PRIVATE),1]
+12-29 15:12:43.766   503   503 I notification_enqueue: [10109,1765,com.android.messaging,0,com.android.messaging:sms::1,0,Notification(channel=null shortcut=null contentView=null vibrate=null sound=null tick defaults=0x4 flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=02 vis=PRIVATE),1]
+0501444444  flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=01 vis=PRIVATE),1]
+12-29 15:13:10.785   503   503 I notification_enqueue: [10109,1765,com.android.messaging,0,com.android.messaging:sms::2,0,Notification(channel=null shortcut=null contentView=null vibrate=null sound=null tick defaults=0x4 flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=02 vis=PRIVATE),1]
+12-29 15:13:10.787   503   503 I notification_enqueue: [10109,1765,com.android.messaging,0,com.android.messaging:sms::1,0,Notification(channel=null shortcut=null contentView=null vibrate=null sound=null tick defaults=0x4 flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=03 vis=PRIVATE),1]
+inside ([], True) ([], True)
+0501555555 notification_enqueue: [10109,1765,com.android.messaging,0,com.android.messaging:sms::2,0,Notification(channel=null shortcut=null contentView=null vibrate=null sound=null tick defaults=0x4 flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=03 vis=PRIVATE),1]
+12-29 15:13:40.847   503   503 I notification_enqueue: [10109,1765,com.android.messaging,0,com.android.messaging:sms::1,0,Notification(channel=null shortcut=null contentView=null vibrate=null sound=null tick defaults=0x4 flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=04 vis=PRIVATE),1]
+12-29 15:13:41.037   503   503 I notification_alert: [0|com.android.messaging|0|com.android.messaging:sms:|10109,1,1,0]
+after ([['0|com.android.messaging|0|com.android.messaging:sms:|10109', '1', '1', '0']], True)
