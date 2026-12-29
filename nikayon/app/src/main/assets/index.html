@@ -32,6 +32,8 @@ main{padding:14px 14px 130px}
 .on .ck i{background:var(--ink);border-color:var(--ink);color:#fff}
 .lock{font-size:13.5px;color:var(--soft);width:62px;text-align:center;flex:none;line-height:1.2}
 .dupc{display:inline-block;background:#F3C969;color:#3B2B00;border-radius:7px;padding:1px 8px;font-size:14px;font-weight:bold;margin-top:2px}.dupo{color:var(--ink);font-weight:bold}
+.rc{display:block;font-size:14px;font-weight:bold}.rc.del{color:#1B6B3A}.rc.chk{color:#8A5A00}.rc.keep{color:var(--red)}
+textarea{width:100%;height:110px;font-size:14px;border:1.5px solid var(--soft);border-radius:10px;padding:10px;direction:ltr}
 .grp{padding:14px 4px 6px;font-weight:bold}
 .foot{position:fixed;bottom:0;left:0;right:0;background:#fff;box-shadow:0 -3px 14px #0002;padding:12px 14px calc(12px + env(safe-area-inset-bottom));display:none;gap:10px;align-items:center;z-index:6}
 .foot.show{display:flex}.foot .s{flex:1;line-height:1.25}.foot .s b{display:block;font-size:18px}
@@ -51,12 +53,15 @@ main{padding:14px 14px 130px}
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const P=window.Phone;
 let cbs={},cn=0; window.reply=(k,d)=>{const f=cbs[k];delete cbs[k];f&&f(d)};
-const call=(m,...a)=>new Promise(r=>{const k='c'+(++cn);cbs[k]=r;P[m](...a,k)});
+let mode=null; // null = the phone, otherwise the Drive account that is open
+const call=(m,...a)=>mode&&DR[m]?DR[m](...a):new Promise(r=>{const k='c'+(++cn);cbs[k]=r;P[m](...a,k)});
 const size=b=>b>=1e9?(b/1e9).toFixed(1)+' ג׳יגה':b>=1e6?Math.round(b/1e6)+' מגה':Math.max(1,Math.round(b/1e3))+' ק״ב';
 const date=t=>{const d=new Date(t);return d.getDate()+'.'+(d.getMonth()+1)+'.'+d.getFullYear()};
 const cnt=(n,one,many)=>n===1?one:n.toLocaleString('he')+' '+many;
-const ICON={img:'🖼️',vid:'🎬',aud:'🎵',doc:'📄',apk:'📦',other:'🗂️'};
+const ICON={img:'🖼️',vid:'🎬',aud:'🎵',doc:'📄',apk:'📦',zip:'🗜️',gdoc:'📝',other:'🗂️'};
 const CATS=[
+ {id:'rdel',e:'✅',n:'אפשר למחוק',f:x=>rec(x)[0]==='del'},
+ {id:'rchk',e:'🔍',n:'כדאי לבדוק',f:x=>rec(x)[0]==='chk'},
  {id:'big',e:'🐘',n:'הקבצים הגדולים',h:'מעל 20 מגה, מכל הסוגים',f:x=>x.s>=20e6},
  {id:'dup',e:'📑',n:'כפילויות',h:'אותו קובץ בדיוק, שמור כמה פעמים'},
  {id:'sim',e:'🪞',n:'אותה תמונה פעמיים',h:'אותה תמונה שנשמרה באיכות או בגודל אחר'},
@@ -67,6 +72,8 @@ const CATS=[
  {id:'shot',e:'📸',n:'צילומי מסך',f:x=>shots.has(x.i)},
  {id:'aud',e:'🎵',n:'הקלטות ומוזיקה',f:x=>x.k==='aud'},
  {id:'doc',e:'📄',n:'מסמכים',f:x=>x.k==='doc'},
+ {id:'gdoc',e:'📝',n:'מסמכים וגיליונות של גוגל',f:x=>x.k==='gdoc'},
+ {id:'zip',e:'🗜️',n:'קבצים דחוסים (ZIP)',f:x=>x.k==='zip'},
  {id:'dl',e:'⬇️',n:'תיקיית ההורדות',f:x=>x.dl},
  {id:'other',e:'🗂️',n:'קבצים אחרים',h:'אם לא ברור לך מה הקובץ, עדיף להשאיר',f:x=>x.k==='other'},
  // inside the WhatsApp screen
@@ -80,6 +87,24 @@ const CATS=[
  {id:'wadoc',p:'wa',e:'📄',n:'מסמכים וקבצים',f:x=>x.w&&!x.x&&!stk(x)&&!['img','vid','aud'].includes(x.k)},
  {id:'wastk',p:'wa',e:'😀',n:'מדבקות',f:x=>x.w&&stk(x)},
  {id:'waall',p:'wa',e:'🗂️',n:'כל הקבצים יחד',f:x=>x.w}];
+// ---------- what to delete: simple rules, by the facts of the file. nobody reads what is inside it ----------
+let dm=new Map();const DAY=864e5,ago=(t,d)=>t>0&&Date.now()-t>d*DAY;
+function rec(x){const c=dm.get(x.i),dup=c&&c.k0>0;
+ if(x.x)return['keep','נעול'];
+ if(x.sh)return['keep','משותף עם אנשים אחרים'];
+ if(x.st)return['keep','סימנת אותו בכוכב'];
+ if(dup)return['del','עותק כפול, המקור נשאר'];
+ if(mode&&x.s===0&&x.k!=='gdoc')return['del','קובץ ריק'];
+ if(/\.(tmp|crdownload|part|partial)$/i.test(x.n)&&ago(x.t,2))return['del','הורדה שלא הסתיימה'];
+ if(x.k==='apk'&&ago(x.t,7))return['del','קובץ התקנה ישן'];
+ if(x.k==='gdoc')return['keep','מסמך של גוגל, כמעט לא תופס מקום'];
+ if(x.v&&!ago(x.v,30))return['keep','פתחת אותו החודש'];
+ if(shots.has(x.i)&&ago(x.t,60))return['chk','צילום מסך ישן'];
+ if(x.k==='doc')return['keep','מסמך'];
+ if(x.k==='vid'&&x.s>=1e8&&ago(x.t,180))return['chk','סרטון כבד וישן'];
+ if(x.k==='zip'&&ago(x.t,180))return['chk','קובץ דחוס ישן'];
+ if(x.s>=2e7&&ago(Math.max(x.t,x.v||0),365))return['chk','כבד, ולא נגעת בו יותר משנה'];
+ return['','']}
 const stk=x=>/WhatsApp Stickers/i.test(x.d), sent=x=>/\/Sent(\/|$)/i.test(x.d);
 const inWa=v=>/^wa./.test(v), isDup=v=>v==='dup'||v==='wadup', isSim=v=>v==='sim'||v==='wasim', isGrp=v=>isDup(v)||isSim(v);
 const time=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
@@ -101,20 +126,22 @@ function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';cle
 window.toast=toast;
 function ask(h,p,btns,html){const d=$('dg');d.firstChild.innerHTML=(html||'')+'<h2>'+esc(h)+'</h2><p>'+esc(p)+'</p>'+btns.map((b,i)=>'<button class="btn '+(b[2]||'')+'" data-b="'+i+'">'+esc(b[0])+'</button>').join('');
  d.classList.add('show');d.onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;d.classList.remove('show');const f=btns[b.dataset.b][1];f&&f()}}
-function head(t,back){$('hd').innerHTML=(back?'<button data-a="back" aria-label="חזרה">➜</button>':'')+'<h1>'+esc(t)+'</h1>'+(back?'':'<button data-a="again" style="margin:0 0 0 -10px">סרוק שוב</button>')}
+const title=()=>mode?mode.email:'ניקיון';
+function head(t,back){back=back||!!mode;$('hd').innerHTML=(back?'<button data-a="back" aria-label="חזרה">➜</button>':'')+'<h1>'+esc(t)+'</h1>'+(back&&!(mode&&view==='home')?'':'<button data-a="again" style="margin:0 0 0 -10px">סרוק שוב</button>')}
 const wait=t=>{$('mn').innerHTML='<div class="mid">⏳<br>'+esc(t)+'</div>';$('ft').classList.remove('show')};
 
 function start(){ if(!P.allowed()){first();return} scan() }
 function first(){view='first';head('ניקיון',true);$('hd').firstChild.remove();$('ft').classList.remove('show');
  $('mn').innerHTML='<div class="first"><h2>מנקים את הטלפון</h2><ol><li>לוחצים על הכפתור למטה.</li><li>בחלון שנפתח מדליקים את המתג.</li><li>חוזרים לכאן עם כפתור החזרה.</li></ol><p>רשימת הקבצים נשארת בטלפון. שום דבר לא נמחק בלי שתסמן ותאשר.</p><button class="btn" data-a="perm">אישור גישה לקבצים</button><button class="btn line" data-v="apps">רק אפליקציות, בלי קבצים</button></div>'}
-async function scan(){ if(busy)return;busy=true;view='home';sel.clear();head('ניקיון');wait('סורק את הקבצים. זה יכול לקחת דקה');
- const r=await call('scan');busy=false;if(r.err){files=[];toast('הסריקה לא הצליחה. נסה שוב')}else files=r;findDups();binD=await call('bin');if(view==='home')home() }
-function home(){view='home';sel.clear();head('ניקיון');foot();scrollTo(0,0);
- const s=JSON.parse(P.space()),used=s.total?100-s.free/s.total*100:0;
- $('mn').innerHTML='<div class="space"><b>'+size(s.free)+' פנויים</b>מתוך '+size(s.total)+'<div class="bar"><i style="width:'+used+'%"></i></div></div>'
+async function scan(){ if(busy)return;busy=true;view='home';sel.clear();head(title());wait(mode?'קורא את רשימת הקבצים בדרייב. אם יש הרבה זה יכול לקחת כמה דקות':'סורק את הקבצים. זה יכול לקחת דקה');progress();
+ const r=await call('scan');if(r.err){if(mode){busy=false;driveFail(r.err);return}files=[];toast('הסריקה לא הצליחה. נסה שוב')}else files=r;const b=await call('bin');binD=b.err?[]:b;busy=false;findDups();home() }
+function home(){view='home';sel.clear();head(title());foot();scrollTo(0,0);dm=dupMap();
+ const s=mode?mode.q:JSON.parse(P.space()),used=s.total?100-s.free/s.total*100:0;
+ $('mn').innerHTML='<div class="space">'+(s.total?'<b>'+size(s.free)+' פנויים</b>מתוך '+size(s.total)+(mode?' (דרייב, ג׳ימייל ותמונות יחד)':''):'<b>'+size(s.used||0)+'</b>בשימוש')+'<div class="bar"><i style="width:'+used+'%"></i></div></div>'
  +(upd?'<button class="note" style="width:100%" data-a="update">🔄 יש גרסה חדשה של ניקיון. לחץ כאן לעדכון</button>':'')
- +'<div class="cats">'+catRow('apps','📱','אפליקציות','לראות מה מותקן ולהסיר','')+'</div><div class="cats">'
- +CATS.filter(c=>!c.p).map(line).join('')+'</div>'
+ +(mode?'':'<div class="cats">'+catRow('apps','📱','אפליקציות','לראות מה מותקן ולהסיר','')+catRow('drive','☁️','גוגל דרייב','לנקות גם את הקבצים שבענן','')+'</div>')
+ +'<div class="cats"><div class="grp" style="padding:12px 14px 4px">ההמלצות שלי</div>'+CATS.slice(0,2).map(line).join('')+'</div><div class="cats">'
+ +CATS.slice(2).filter(c=>!c.p&&!(mode&&c.id==='sim')).map(line).join('')+'</div>'
  +'<div class="cats">'+catRow('bin','🗑️','סל המיחזור',binD.length?cnt(binD.length,'קובץ אחד','קבצים')+' · עדיין תופסים מקום':'ריק',binD.length?size(sum(binD)):'')+'</div>'}
 function grpList(v){ // the groups of a view: exact copies, or the same picture in another quality
  const m=live(),wa=inWa(v);if(isDup(v))return groups.map(g=>g.map(i=>m.get(i))).filter(g=>!wa||g.some(x=>x.w));
@@ -127,6 +154,7 @@ function line(c){
   else if(!groups)return catRow(c.id,c.e,c.n,'בודק ברקע...','');
   const l=grpList(c.id).flatMap(g=>g.slice(1)),bad=isSim(c.id)?simErr:dupErr;
   return catRow(c.id,c.e,c.n,l.length?cnt(l.length,'עותק מיותר אחד','עותקים מיותרים'):bad?'הבדיקה לא הצליחה':'לא נמצאו',l.length?size(sum(l)):'')}
+ if((c.id==='rdel'||c.id==='rchk')&&(!groups||!shotsOk))return catRow(c.id,c.e,c.n,'בודק ברקע...','');
  if((c.id==='shot'||c.id==='washot')&&!shotsOk)return catRow(c.id,c.e,c.n,'בודק ברקע...','');
  const l=files.filter(c.f);return l.length?catRow(c.id,c.e,c.n,cnt(l.length,'קובץ אחד','קבצים')+(c.h?' · '+c.h:''),size(sum(l))):''}
 function hub(){view='wa';sel.clear();head('וואטסאפ',true);foot();
@@ -134,7 +162,7 @@ function hub(){view='wa';sel.clear();head('וואטסאפ',true);foot();
  +'<p style="color:var(--soft);padding:0 6px">קובץ וואטסאפ שתמחק ייעלם גם מתוך השיחה. ההודעות עצמן והגיבוי לא נמחקים.</p>'}
 const catRow=(v,e,n,h,z)=>'<button class="cat" data-v="'+v+'"><span class="e">'+e+'</span><span class="m">'+n+(h?'<small>'+h+'</small>':'')+'</span><span class="z">'+z+'</span></button>';
 
-async function go(v){view=v;sel.clear();sort='s';who='all';scrollTo(0,0);if(v==='wa')return hub();
+async function go(v){view=v;sel.clear();sort='s';who='all';scrollTo(0,0);if(v==='wa')return hub();if(v==='drive')return accounts();
  if(v==='apps'){head('אפליקציות',true);wait('בודק אילו אפליקציות מותקנות');const r=await call('apps');if(view!==v)return;if(r.err){toast('לא הצלחתי לקרוא את האפליקציות');appsD={apps:[],sys:0}}else appsD=r;list();return}
  if(v==='bin'){head('סל המיחזור',true);wait('פותח את הסל');const r=await call('bin');if(view!==v)return;binD=r.err?[]:r;sort='n';list();return}
  const c=CATS.find(x=>x.id===v);head(c.n,true);
@@ -145,7 +173,7 @@ async function go(v){view=v;sel.clear();sort='s';who='all';scrollTo(0,0);if(v===
 function source(){
  if(view==='apps')return appsD.apps; if(view==='bin')return binD;
  if(isGrp(view))return grpList(view).sort((a,b)=>b[0].s*(b.length-1)-a[0].s*(a.length-1)).flatMap((g,gi)=>g.map((x,k)=>({...x,g:gi,k0:k,gn:g.length})));
- const d=dupMap();return files.filter(CATS.find(c=>c.id===view).f).filter(x=>who==='all'||!inWa(view)||sent(x)===(who==='out')).map(x=>d.has(x.i)?{...x,...d.get(x.i)}:x)}
+ const d=dm=dupMap();return files.filter(CATS.find(c=>c.id===view).f).filter(x=>who==='all'||!inWa(view)||sent(x)===(who==='out')).map(x=>d.has(x.i)?{...x,...d.get(x.i)}:x)}
 function list(){
  cur=source();
  if(!isGrp(view)){const old=x=>view==='apps'&&appsD.stats?(x.u||x.t):x.t;cur=[...cur].sort(sort==='s'?(a,b)=>b.s-a.s:sort==='o'?(a,b)=>old(a)-old(b):(a,b)=>b.t-a.t)}
@@ -153,26 +181,29 @@ function list(){
  if(view==='apps'){
   if(appsD.blocked)h+='<div class="note">הטלפון חוסם כרגע הסרת אפליקציות, כנראה בגלל כשר פליי. אפשר לראות את הרשימה, אבל ההסרה לא תעבוד.</div>';
   if(!appsD.stats)h+='<div class="note">כדי לראות כמה מקום כל אפליקציה באמת תופסת, ומתי השתמשת בה, צריך עוד אישור אחד.<br><button class="chip" data-a="stats" style="margin-top:8px">תן אישור</button></div>'}
- if(view==='bin'&&cur.length)h+='<div class="note">קבצים נמחקים מכאן לתמיד אחרי 30 יום. המקום בטלפון מתפנה רק כשהם נמחקים מהסל.</div><div class="tools"><button class="chip" data-a="empty">רוקן את כל הסל · '+size(sum(cur))+'</button></div>';
+ if(view==='bin'&&cur.length)h+='<div class="note">קבצים נמחקים מכאן לתמיד אחרי 30 יום. המקום מתפנה רק כשהם נמחקים מהסל.</div><div class="tools"><button class="chip" data-a="empty">רוקן את כל הסל · '+size(sum(cur))+'</button></div>';
  if(inWa(view)&&!isGrp(view))h+='<div class="tools">'+[['all','הכול'],['in','קיבלתי'],['out','שלחתי']].map(o=>'<button class="chip '+(who===o[0]?'on':'')+'" data-w="'+o[0]+'">'+o[1]+'</button>').join('')+'</div>';
  if((view==='shot'||view==='washot')&&cur.length)h+='<div class="note">הזיהוי הוא לפי צורת התמונה, אז אולי נכנסה לכאן גם תמונה רגילה. כדאי להעיף מבט לפני שמוחקים.</div>';
+ if(view==='rdel'&&cur.length)h+='<div class="note">עותקים כפולים, קבצים ריקים וקבצי התקנה ישנים. ליד כל קובץ כתוב למה.</div>';
+ if(view==='rchk'&&cur.length)h+='<div class="note">קבצים ישנים או כבדים שאולי כבר לא צריך. ההחלטה שלך, אז כדאי להסתכל לפני שמוחקים.</div>';
  if(isSim(view)&&cur.length)h+='<div class="note">בכל קבוצה הראשונה היא האיכותית יותר. הבדיקה אוטומטית, אז כדאי להעיף מבט לפני שמוחקים.</div>';
  if(isGrp(view)&&cur.length)h+='<div class="tools"><button class="chip" data-a="extra">סמן את העותקים המיותרים · '+size(sum(cur.filter(x=>x.k0)))+'</button></div>';
  else if(cur.length>1&&view!=='bin')h+='<div class="tools">'+[['s','גדולים'],['o',view==='apps'&&appsD.stats?'לא בשימוש':'ישנים'],['n','חדשים']].map(o=>'<button class="chip '+(sort===o[0]?'on':'')+'" data-s="'+o[0]+'">'+o[1]+'</button>').join('')+'</div>';
- const isF=view!=='apps'&&view!=='bin'&&!isGrp(view),ex=isF?cur.filter(x=>x.k0&&!x.x):[];
+ const isF=view!=='apps'&&view!=='bin'&&!isGrp(view),ex=isF&&view!=='rdel'&&view!=='rchk'?cur.filter(x=>x.k0&&!x.x&&!x.sh&&!x.st):[];
  if(isF&&cur.length&&!groups)h+='<div class="note">⏳ בודק ברקע אילו קבצים כפולים. הסימון יופיע כאן לבד.</div>';
  if(cur.length>1&&(isF||view==='bin'))h+='<div class="tools"><button class="chip" data-a="all">סמן הכל</button>'+(ex.length?'<button class="chip" data-a="extra">סמן רק כפולים · '+ex.length.toLocaleString('he')+'</button>':'')+'</div>';
  if(!cur.length)h+='<div class="mid">'+(isGrp(view)?'✅<br>אין כפילויות':view==='bin'?'הסל ריק':'אין כאן כלום')+'</div>';
  $('mn').innerHTML=h+'<div id="ls"></div>'+(view==='apps'?'<p style="color:var(--soft);padding:0 6px">עוד '+appsD.sys+' אפליקציות הן חלק מהטלפון עצמו ולא מופיעות כאן, כדי שלא יימחקו בטעות.</p>':'');shown=0;more();foot()}
-function more(){if(!cur||shown>=cur.length||!$('ls'))return;const part=cur.slice(shown,shown+60);shown+=part.length;$('ls').insertAdjacentHTML('beforeend',part.map(row).join(''))}
-addEventListener('scroll',()=>{if(innerHeight+scrollY>document.body.scrollHeight-900)more()},{passive:true});
+function more(){if(!cur||shown>=cur.length||!$('ls'))return;const part=cur.slice(shown,shown+60);shown+=part.length;$('ls').insertAdjacentHTML('beforeend',part.map(row).join(''));if(mode)thumbs()}
+addEventListener('scroll',()=>{if(innerHeight+scrollY>document.body.scrollHeight-900)more();if(mode)thumbs()},{passive:true});
 function row(x){
- const pic=view==='apps'?'<img loading="lazy" src="/icon?i='+encodeURIComponent(x.i)+'">':x.k==='img'||x.k==='vid'?'<img loading="lazy" src="/thumb?'+(view==='bin'?'b=':'i=')+encodeURIComponent(x.i)+'" onerror="this.replaceWith(\''+ICON[x.k]+'\')">':ICON[x.k];
+ const pic=view==='apps'?'<img loading="lazy" src="/icon?i='+encodeURIComponent(x.i)+'">':!mode&&(x.k==='img'||x.k==='vid')?'<img loading="lazy" src="/thumb?'+(view==='bin'?'b=':'i=')+encodeURIComponent(x.i)+'" onerror="this.replaceWith(\''+ICON[x.k]+'\')">':mode&&x.th?'<img data-t="'+esc(x.i)+'" alt="">':ICON[x.k]||ICON.other;
+ const r=view==='apps'||view==='bin'?['','']:rec(x);
  const l2=view==='apps'?(appsD.stats?(x.u?'נפתחה לאחרונה: '+date(x.u):'לא נמצא שימוש'):'הותקנה: '+date(x.t)):view==='bin'?'נמחק: '+date(x.t):x.w&&!x.x?(sent(x)?'שלחת':'קיבלת')+' '+date(x.t)+' '+time(x.t):date(x.t);
  const l3=view==='apps'?'':inWa(view)&&x.w?(isGrp(view)?'וואטסאפ':''):(x.d||'התיקייה הראשית');
  return (isGrp(view)&&!x.k0?'<div class="grp">'+x.gn+(isSim(view)?' תמונות זהות':' עותקים של אותו קובץ')+'</div>':'')
  +'<div class="row '+(sel.has(String(x.i))?'on':'')+'" data-i="'+esc(x.i)+'">'+(x.x?'<div class="lock">🔒<br>לא לגעת</div>':'<button class="ck" role="checkbox" aria-checked="'+sel.has(String(x.i))+'" aria-label="סמן '+esc(x.n)+'"><i>✓</i></button>')
- +'<button class="m" data-o="1"><span class="n">'+esc(x.n)+'</span><small><b>'+(view==='apps'&&!appsD.stats?'לפחות ':'')+size(x.s)+'</b>'+(view==='apps'||(x.w&&!x.x&&view!=='bin')?'</small><small>':' · ')+l2+'</small>'+(x.gn?(x.k0?'<span class="dupc">עותק כפול</span>':'<small class="dupo">'+(isGrp(view)?'מומלץ להשאיר את זה':'המקור · יש לו עותק נוסף')+'</small>'):'')+(l3?'<small>📁 '+esc(l3)+'</small>':'')+'</button><div class="t" data-o="1">'+pic+'</div></div>'}
+ +'<button class="m" data-o="1"><span class="n">'+esc(x.n)+'</span><small><b>'+(view==='apps'&&!appsD.stats?'לפחות ':'')+size(x.s)+'</b>'+(view==='apps'||view==='bin'||(x.w&&!x.x)?'</small><small>':' · ')+l2+'</small>'+(x.gn?(x.k0?'<span class="dupc">עותק כפול</span>':'<small class="dupo">'+(isGrp(view)?'מומלץ להשאיר את זה':'המקור · יש לו עותק נוסף')+'</small>'):'')+(r[0]&&!isGrp(view)&&(mode||view==='rdel'||view==='rchk')?'<span class="rc '+r[0]+'">'+({del:'אפשר למחוק',chk:'כדאי לבדוק',keep:'עדיף להשאיר'})[r[0]]+' · '+r[1]+'</span>':'')+(l3?'<small>📁 '+esc(l3)+'</small>':'')+'</button><div class="t" data-o="1">'+pic+'</div></div>'}
 function foot(){const f=$('ft');if(!sel.size){f.classList.remove('show');return}
  const a=[...sel.values()],n=a.length;f.classList.add('show');
  f.innerHTML='<div class="s"><b>'+(view==='apps'?cnt(n,'אפליקציה אחת','אפליקציות'):cnt(n,'קובץ אחד','קבצים'))+'</b>'+size(sum(a))+'</div>'+(view==='bin'?'<button class="btn" data-a="restore">החזר</button><button class="btn red" data-a="purge">מחק</button>':'<button class="btn line" data-a="clear" style="padding:0 14px">נקה סימון</button><button class="btn red" data-a="del">'+(view==='apps'?'הסר':'מחק')+'</button>')}
@@ -180,38 +211,80 @@ function mark(el,x){const k=String(x.i);sel.has(k)?sel.delete(k):sel.set(k,x);co
 
 function preview(x,el){
  if(view==='apps'){if(!x.x)mark(el,x);return} if(view==='bin'){mark(el,x);return}
- const img=x.k==='img'||x.k==='vid'?'<img src="/thumb?big=1&i='+x.i+'" onerror="this.remove()">':'',on=sel.has(String(x.i));
- const b=[[x.k==='vid'||x.k==='aud'?'נגן':'פתח את הקובץ',()=>P.open(String(x.i)),'line']];
- if(x.k==='apk')b.pop();
+ const img=mode?(x.th?'<img id="big" alt="" style="min-height:120px">':''):x.k==='img'||x.k==='vid'?'<img src="/thumb?big=1&i='+x.i+'" onerror="this.remove()">':'',on=sel.has(String(x.i));
+ const b=[[mode?'פתח בדרייב':x.k==='vid'||x.k==='aud'?'נגן':'פתח את הקובץ',()=>mode?P.openDrive(x.i):P.open(String(x.i)),'line']];
+ if(x.k==='apk'&&!mode)b.pop();const rr=rec(x);
  if(!x.x)b.unshift([on?'הסר סימון':'סמן למחיקה',()=>mark(el,x)]);b.push(['סגור',null,'line']);
- ask(x.n,size(x.s)+' · '+(x.w&&!x.x?(sent(x)?'שלחת':'קיבלת')+' ב-':'')+date(x.t)+' '+time(x.t)+'\n'+(x.d||'')+(x.x?'\nהקובץ הזה שייך לגיבוי או לאפליקציה, ולכן אי אפשר לסמן אותו.':''),b,img)}
+ if(mode&&x.th)raw({op:'thumbs',ids:[x.i],big:1}).then(r=>{const e=$('big');if(e&&r.t&&r.t[x.i])e.src=r.t[x.i]});
+ ask(x.n,size(x.s)+' · '+(x.w&&!x.x?(sent(x)?'שלחת':'קיבלת')+' ב-':'')+date(x.t)+' '+time(x.t)+'\n'+(x.d||'')+(rr[0]?'\n'+({del:'✅ אפשר למחוק',chk:'🔍 כדאי לבדוק',keep:'✋ עדיף להשאיר'})[rr[0]]+': '+rr[1]:'')+(x.x?'\nהקובץ הזה שייך לגיבוי או לאפליקציה שעובדת, ולכן אי אפשר לסמן אותו.':''),b,img)}
 
-async function run(m,ids,t){busy=true;wait(t);const r=await call(m,JSON.stringify(ids));busy=false;return r}
+async function run(m,ids,t){busy=true;wait(t);progress();const r=await call(m,JSON.stringify(ids));busy=false;return r}
 function del(){
  const a=[...sel.values()],n=a.length;
  if(view==='apps'){ask('להסיר '+cnt(n,'אפליקציה אחת','אפליקציות')+'?',a.map(x=>x.n).join('\n')+'\n\nההסרה סופית, ומה ששמור בתוך האפליקציה נמחק איתה. הטלפון יבקש אישור '+(n===1?'':'על כל אחת ')+'בנפרד.',[['כן, הסר',()=>P.uninstall(JSON.stringify(a.map(x=>x.i))),'red'],['ביטול',null,'line']]);return}
  let warn='';if(isGrp(view)||n<cur.filter(x=>!x.x).length){const c={};a.forEach(x=>x.gn&&(c[x.g]=(c[x.g]||0)+1));const all=new Set(a.filter(x=>x.gn&&c[x.g]===x.gn).map(x=>x.g)).size;if(all)warn='\n\n⚠️ שים לב: '+(all===1?'בקובץ אחד':'ב-'+all+' קבצים')+' סימנת את כל העותקים, ולא יישאר אף אחד.'}
+ const kp=a.filter(x=>rec(x)[0]==='keep').length;if(kp&&mode)warn+='\n\n⚠️ '+(kp===1?'קובץ אחד מהם':kp.toLocaleString('he')+' מהם')+' עדיף להשאיר (למשל קובץ משותף, מסמך, או קובץ שפתחת החודש).';
  ask('למחוק '+cnt(n,'קובץ אחד','קבצים')+'?',(n===1?'הוא יעבור לסל המיחזור, ותוכל להחזיר אותו':'הם יעברו לסל המיחזור, ותוכל להחזיר אותם')+' במשך 30 יום.'+warn,[['כן, העבר לסל',async()=>{
   const v=view,r=await run('toBin',a.map(x=>x.i),'מעביר לסל המיחזור');if(r.err){toast('המחיקה לא הצליחה');list();return}
   const ok=new Set(r.ok);files=files.filter(f=>!ok.has(f.i));sel.clear();binD=await call('bin');view=v;list();
   const s=sum(a.filter(x=>ok.has(x.i)));
-  if(ok.size)ask(cnt(ok.size,'קובץ אחד עבר','קבצים עברו')+' לסל',(r.bad.length?cnt(r.bad.length,'קובץ אחד לא נמחק','קבצים לא נמחקו')+'.\n':'')+'כדי לפנות את '+size(s)+' בטלפון צריך לרוקן את הסל. אפשר גם להמשיך, ולרוקן בסוף.',[['המשך לנקות'],['פתח את הסל',()=>go('bin'),'line']]);else toast('הקבצים לא נמחקו')},'red'],['ביטול',null,'line']])}
+  if(ok.size)ask(cnt(ok.size,'קובץ אחד עבר','קבצים עברו')+' לסל',(r.bad.length?cnt(r.bad.length,'קובץ אחד לא נמחק','קבצים לא נמחקו')+'.\n':'')+'כדי לפנות את '+size(s)+(mode?' בדרייב':' בטלפון')+' צריך לרוקן את הסל. אפשר גם להמשיך, ולרוקן בסוף.',[['המשך לנקות'],['פתח את הסל',()=>go('bin'),'line']]);else toast('הקבצים לא נמחקו')},'red'],['ביטול',null,'line']])}
 function purge(a){ask('למחוק לתמיד '+cnt(a.length,'קובץ אחד','קבצים')+'?','יתפנו '+size(sum(a))+'. אחרי זה אי אפשר להחזיר.',[['כן, מחק לתמיד',async()=>{const r=await run('purge',a.map(x=>x.i),'מוחק');sel.clear();await go('bin');toast(r.err||r.bad?'חלק מהקבצים לא נמחקו':'נמחק. התפנו '+size(sum(a)))},'red'],['ביטול',null,'line']])}
 window.appsDone=(ok,no)=>{go('apps');toast((ok?cnt(ok,'אפליקציה אחת הוסרה','אפליקציות הוסרו'):'לא הוסרה אף אפליקציה')+(ok&&no?', '+no+' נשארו':''))};
 
-const ACT={back:()=>goBack(),again:scan,perm(){waiting='files';P.askFiles()},stats(){waiting='stats';P.askStats()},clear(){sel.clear();document.querySelectorAll('.row.on').forEach(e=>{e.classList.remove('on');e.querySelector('.ck').setAttribute('aria-checked',false)});foot()},del,
+// ---------- Google Drive ----------
+let stash=null;
+const progress=()=>{const m=$('mn').firstChild;m.insertAdjacentHTML('beforeend','<br><b id="sp"></b>')},step=t=>{const e=$('sp');if(e)e.textContent=t};
+const raw=(o,id)=>new Promise(r=>{const k='c'+(++cn);cbs[k]=r;P.drive(id||(mode&&mode.id)||'',JSON.stringify(o),k)});
+const WHY=e=>e==='net'?'אין חיבור לאינטרנט, או שהחיבור חלש. נסה שוב.':e==='code'?'זה לא קוד חיבור מלא. חזור להודעה בוואטסאפ, העתק את כולה, ולחץ שוב.':e==='key'?'קוד החיבור כבר לא בתוקף. צריך לחבר את החשבון מחדש.':e==='login'||e==='page'||/^http/.test(e)?'גוגל לא נתנה לאפליקציה להתחבר. כנראה שבהגדרת החיבור לא נבחר ״כל אחד״.':'גוגל החזירה שגיאה: '+e;
+function accounts(){view='drive';sel.clear();foot();head('גוגל דרייב',true);scrollTo(0,0);const l=JSON.parse(P.accounts());
+ $('mn').innerHTML=(l.length?'<div class="cats">'+l.map(a=>'<div style="display:flex;border-bottom:1px solid var(--line)"><button class="cat" style="border:0;min-width:0" data-acc="'+esc(a.id)+'"><span class="e">☁️</span><span class="m" style="overflow-wrap:anywhere;unicode-bidi:plaintext">'+esc(a.email)+'</span></button><button data-drop="'+esc(a.id)+'" style="padding:0 16px;color:var(--soft)">נתק</button></div>').join('')+'</div>':'<div class="note">עוד לא חיברת חשבון. את החיבור מכינים פעם אחת במחשב, ואז מדביקים כאן את הקוד.</div>')
+ +'<button class="btn" style="width:100%" data-a="addacc">➕ הוסף חשבון</button>'}
+function addForm(){view='dadd';head('הוספת חשבון',true);$('mn').innerHTML='<p>העתק את קוד החיבור מההודעה ששלחת לעצמך בוואטסאפ, ולחץ על ״הדבק וחבר״.</p><textarea id="code" placeholder="NIK1|..."></textarea><button class="btn" style="width:100%;margin-top:12px" data-a="paste">הדבק וחבר</button>'}
+async function connect(){if(!$('code').value.trim())$('code').value=await call('clip');const c=$('code').value;if(!/NIK1\|/.test(c)){toast(WHY('code'));$('code').value='';return}
+ busy=true;wait('מתחבר לדרייב');const r=await new Promise(f=>{const k='c'+(++cn);cbs[k]=f;P.addAccount(c,k)});busy=false;
+ if(r.err){addForm();ask('החיבור לא הצליח',WHY(r.err),[['הבנתי']])}else{accounts();toast('מחובר: '+r.email)}}
+function dropAcc(id){const a=JSON.parse(P.accounts()).find(x=>x.id===id);ask('לנתק את '+a.email+'?','הקבצים בדרייב לא משתנים. כדי להתחבר שוב יהיה צריך להכין קוד חדש במחשב.',[['כן, נתק',()=>{P.dropAccount(id);accounts()},'red'],['ביטול',null,'line']])}
+function openDrive(id){const a=JSON.parse(P.accounts()).find(x=>x.id===id);stash={files,groups,shots,shotsOk,binD,simG};
+ mode={...a,q:{free:0,total:0}};files=groups=binD=simG=null;shots=new Set();shotsOk=false;dupJob=simJob=null;scan()}
+function closeDrive(){mode=null;({files,groups,shots,shotsOk,binD,simG}=stash);stash=null;dupJob=null;simJob=simG?Promise.resolve():null;if(files&&(!groups||!shotsOk))findDups();accounts()}
+function driveFail(e){view='dfail';head(title());$('mn').innerHTML='<div class="mid">⚠️<br>'+esc(WHY(e))+'<br><br><button class="btn" data-a="again">נסה שוב</button></div>'}
+const DOCX=/\.(pdf|docx?|xlsx?|pptx?|txt|rtf|csv|odt|epub)$/i;
+function dkind(f){const m=f.m,n=f.n;if(/^application\/vnd\.google-apps\./.test(m))return'gdoc';if(/\.(apk|apks|xapk|exe|msi|dmg)$/i.test(n)||m==='application/vnd.android.package-archive')return'apk';
+ if(/^image\//.test(m))return'img';if(/^video\//.test(m))return'vid';if(/^audio\//.test(m))return'aud';if(/\.(zip|rar|7z|tar|gz)$/i.test(n)||/zip|x-rar/.test(m)&&!/openxml/.test(m))return'zip';if(DOCX.test(n)||/pdf|msword|officedocument|^text\//.test(m))return'doc';return'other'}
+async function pages(op,say){let page='',all=[];do{const r=await raw({op,page});if(r.err)throw r.err;all=all.concat(r.list);page=r.next;if(say)step(all.length.toLocaleString('he')+' קבצים')}while(page);return all}
+async function parts(op,s){const ids=JSON.parse(s),ok=[],bad=[];for(let i=0;i<ids.length;i+=40){step(i.toLocaleString('he')+' מתוך '+ids.length.toLocaleString('he'));const p=ids.slice(i,i+40),r=await raw({op,ids:p});if(r.err){if(!ok.length)return{err:r.err};bad.push(...ids.slice(i));break}ok.push(...r.ok);bad.push(...r.bad)}return{ok,bad}}
+const count=r=>r.err?r:{ok:r.ok.length,bad:r.bad.length};
+const DR={
+ async scan(){try{const a=await raw({op:'about'});if(a.err)throw a.err;mode.q={total:a.total,used:a.used,free:Math.max(0,a.total-a.used)};
+  const fo=new Map((await pages('folders')).map(f=>[f[0],f]));mode.path=p=>{const o=[];for(let k=0;k<8&&fo.has(p);k++){o.unshift(fo.get(p)[1]);p=fo.get(p)[2]}return o.join('/')||'הדרייב שלי'};
+  return(await pages('files',true)).map(f=>({...f,m0:f.m,k:dkind(f),d:mode.path(f.p),iw:f.w,ih:f.g,w:false,g:undefined,x:f.m==='application/vnd.google-apps.script'}))}catch(e){return{err:String(e)}}},
+ async bin(){try{return(await pages('bin')).map(f=>({i:f.i,n:f.n,s:f.s,t:f.b||f.t,k:dkind(f),d:mode.path?mode.path(f.p):'',th:f.th}))}catch(e){return{err:String(e)}}},
+ async dups(){const m=new Map();files.forEach(f=>{if(f.h&&f.s>0&&!f.x){const k=f.h+f.s;m.has(k)?m.get(k).push(f):m.set(k,[f])}});
+  return[...m.values()].filter(g=>g.length>1).map(g=>g.sort((a,b)=>(b.sh-a.sh)||(b.st-a.st)||a.t-b.t).map(f=>f.i))},
+ async shots(){return files.filter(f=>f.k==='img'&&(/screen ?shot|צילום ?מסך|צילומי ?מסך/i.test(f.n+'/'+f.d)||!f.c&&Math.max(f.iw,f.ih)>=900&&(r=>r>=1.95&&r<=2.5)(Math.max(f.iw,f.ih)/Math.min(f.iw,f.ih))||[f.iw,f.ih].sort((a,b)=>a-b).join()===[screen.width,screen.height].map(v=>Math.round(v*devicePixelRatio)).sort((a,b)=>a-b).join())).map(f=>f.i)},
+ toBin:s=>parts('trash',s),restore:async s=>count(await parts('untrash',s)),purge:async s=>{const r=count(await parts('purge',s));const a=await raw({op:'about'});if(!a.err)mode.q={total:a.total,used:a.used,free:Math.max(0,a.total-a.used)};return r}};
+// small pictures come from the Drive in groups, only for the rows that are on the screen
+const TH=new Map();let thB=false,thT=0;
+function thumbs(){clearTimeout(thT);thT=setTimeout(async()=>{if(thB||!mode)return;const id=mode.id,near=[...document.querySelectorAll('img[data-t]')].filter(e=>{const r=e.getBoundingClientRect();return r.bottom>-200&&r.top<innerHeight+500});
+ near.filter(e=>TH.has(e.dataset.t)).forEach(put);const need=near.filter(e=>!TH.has(e.dataset.t)).slice(0,12);if(!need.length)return;thB=true;const r=await raw({op:'thumbs',ids:need.map(e=>e.dataset.t)},id);thB=false;
+ need.forEach(e=>TH.set(e.dataset.t,(r.t||{})[e.dataset.t]||''));if(TH.size>600)[...TH.keys()].slice(0,200).forEach(k=>TH.delete(k));thumbs()},120)}
+function put(e){const u=TH.get(e.dataset.t);if(u){e.src=u;e.removeAttribute('data-t')}else e.replaceWith('🖼️')}
+
+const ACT={addacc:addForm,paste:connect,back:()=>goBack(),again:scan,perm(){waiting='files';P.askFiles()},stats(){waiting='stats';P.askStats()},clear(){sel.clear();document.querySelectorAll('.row.on').forEach(e=>{e.classList.remove('on');e.querySelector('.ck').setAttribute('aria-checked',false)});foot()},del,
  purge:()=>purge([...sel.values()]),empty:()=>purge(binD),
  async restore(){const r=await run('restore',[...sel.keys()],'מחזיר את הקבצים');sel.clear();const f=await call('scan');if(!f.err){files=f;findDups()}await go('bin');toast(r.err||r.bad?'חלק מהקבצים לא הוחזרו':'הקבצים חזרו למקום שלהם')},
- extra(){sel.clear();cur.forEach(x=>x.k0&&!x.x&&sel.set(String(x.i),x));redraw()},all(){sel.clear();cur.forEach(x=>x.x||sel.set(String(x.i),x));redraw()},
+ extra(){sel.clear();cur.forEach(x=>x.k0&&!x.x&&!x.sh&&!x.st&&sel.set(String(x.i),x));redraw()},all(){sel.clear();cur.forEach(x=>x.x||sel.set(String(x.i),x));redraw()},
  chats(){ask('לפי איש קשר או קבוצה','וואטסאפ שומרת את הקבצים בלי לכתוב מאיזו שיחה הגיעו, ולכן ״ניקיון״ לא יכולה לדעת. וואטסאפ עצמה כן יודעת:\n\n1. בוואטסאפ, לחץ על שלוש הנקודות ואז ״הגדרות״.\n2. לחץ ״אחסון ונתונים״.\n3. לחץ ״ניהול אחסון״.\n\nשם תראה כמה מקום תופס כל איש קשר וכל קבוצה. לחיצה על שיחה מציגה את הקבצים שלה. שים לב: מה שמוחקים שם נמחק לתמיד, בלי סל מיחזור.',[['פתח את וואטסאפ',()=>P.whatsapp()],['סגור',null,'line']])},
  update(){P.update()==='perm'?toast('הדלק את המתג, חזור לכאן ולחץ שוב'):toast('מוריד את הגרסה החדשה')}};
 document.addEventListener('click',e=>{
- if(busy||e.target.closest('.dlg'))return;const t=e.target.closest('[data-a],[data-v],[data-s],[data-w],.ck,[data-o]');if(!t)return;
+ if(busy||e.target.closest('.dlg'))return;const t=e.target.closest('[data-a],[data-acc],[data-drop],[data-v],[data-s],[data-w],.ck,[data-o]');if(!t)return;
  if(t.dataset.a)return ACT[t.dataset.a](); if(t.dataset.v)return go(t.dataset.v);
+ if(t.dataset.acc)return openDrive(t.dataset.acc);if(t.dataset.drop)return dropAcc(t.dataset.drop);
  if(t.dataset.w){who=t.dataset.w;sel.clear();list();return}
  if(t.dataset.s){sort=t.dataset.s;const k=new Map(sel);list();sel=k;document.querySelectorAll('.row').forEach(r=>sel.has(r.dataset.i)&&r.classList.add('on'));foot();return}
  const el=t.closest('.row'),x=cur.find(y=>String(y.i)===el.dataset.i);t.classList.contains('ck')?mark(el,x):preview(x,el)});
-window.goBack=()=>{if($('dg').classList.contains('show')){$('dg').classList.remove('show');return true}if(busy)return true;if(view==='home'||view==='first')return false;
+window.goBack=()=>{if($('dg').classList.contains('show')){$('dg').classList.remove('show');return true}if(busy)return true;if(view==='home'&&mode||view==='dfail'){closeDrive();return true}if(view==='drive'){leave();return true}if(view==='dadd'){accounts();return true}if(view==='home'||view==='first')return false;
  if(sel.size&&view!=='bin'){ask('לצאת בלי למחוק?','מה שסימנת כאן יתבטל.',[['המשך לסמן'],['צא',leave,'line']]);return true}leave();return true};
 function leave(){if(!files)return start();inWa(view)?go('wa'):home()}
 window.onBack2App=()=>{if(waiting==='files'){waiting='';P.allowed()?scan():toast('המתג עדיין כבוי. לחץ שוב על הכפתור')}else if(waiting==='stats'){waiting='';if(P.statsOn())go('apps')}};
