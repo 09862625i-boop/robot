@@ -6,8 +6,8 @@ android {
         applicationId "com.uziel.nikayon"
         minSdk 30
         targetSdk 34
-        versionCode 3
-        versionName "1.2"
+        versionCode 4
+        versionName "1.3"
     }
     signingConfigs { fixed { storeFile file('robot.keystore'); storePassword 'robot123'; keyAlias 'robot'; keyPassword 'robot123' } }
     buildTypes {

@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private final ExecutorService work = Executors.newSingleThreadExecutor();
     private final ExecutorService back = Executors.newSingleThreadExecutor();   // the long duplicate check, so it never holds up the rest
+    private final ExecutorService cloud = Executors.newFixedThreadPool(2);
     private final ArrayDeque<String> toRemove = new ArrayDeque<>();
     private int removed, kept;
 
@@ -60,7 +61,7 @@ public class MainActivity extends Activity {
         web.loadUrl("https://" + HOST + "/index.html");
     }
     @Override protected void onResume() { super.onResume(); js("window.onBack2App && onBack2App()"); }
-    @Override protected void onDestroy() { work.shutdown(); back.shutdownNow(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { work.shutdown(); back.shutdownNow(); cloud.shutdownNow(); web.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { web.evaluateJavascript("window.goBack ? goBack() : false", v -> { if (!"true".equals(v)) finish(); }); }
 
     private void js(String s) { runOnUiThread(() -> { if (!isDestroyed()) web.evaluateJavascript(s, null); }); }
@@ -132,6 +133,22 @@ public class MainActivity extends Activity {
             job(back, cb, () -> Store.shots(z.x, z.y));
         }
         @JavascriptInterface public void sim(String cb) { job(back, cb, () -> Store.similar(getCacheDir(), (n, t) -> js("window.simP && simP(" + n + "," + t + ")"))); }
+        // ---------- Google Drive ----------
+        @JavascriptInterface public String accounts() { try { return Drive.accounts(MainActivity.this).toString(); } catch (Exception e) { return "[]"; } }
+        @JavascriptInterface public String dropAccount(String id) { try { return Drive.remove(MainActivity.this, id).toString(); } catch (Exception e) { return accounts(); } }
+        @JavascriptInterface public void addAccount(String code, String cb) { job(cloud, cb, () -> Drive.add(MainActivity.this, code)); }
+        @JavascriptInterface public void drive(String id, String body, String cb) { job(cloud, cb, () -> Drive.ask(MainActivity.this, id, body)); }
+        @JavascriptInterface public void clip(String cb) {
+            runOnUiThread(() -> {
+                String t = "";
+                try { t = String.valueOf(getSystemService(android.content.ClipboardManager.class).getPrimaryClip().getItemAt(0).coerceToText(MainActivity.this)); } catch (Exception ignored) {}
+                back(cb, JSONObject.quote(t));
+            });
+        }
+        @JavascriptInterface public void openDrive(String id) {
+            if (!id.matches("[\\w-]+")) return;
+            runOnUiThread(() -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://drive.google.com/open?id=" + id))); } catch (Exception e) { Toast.makeText(MainActivity.this, "לא הצלחתי לפתוח את הקובץ", Toast.LENGTH_LONG).show(); } });
+        }
         @JavascriptInterface public void whatsapp() {
             runOnUiThread(() -> {
                 Intent i = getPackageManager().getLaunchIntentForPackage("com.whatsapp");
