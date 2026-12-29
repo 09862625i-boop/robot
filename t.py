@@ -58,7 +58,7 @@ state=lambda:sh('dumpsys telephony.registry | grep -m1 mCallState').split('=')[-
 send=lambda a:(sh(f'am broadcast -a com.uziel.SHUL_{a} -n {P}/com.uziel.robot.ShulReceiver --es name Test'),time.sleep(3))
 def mine():
     t=sh('dumpsys notification --noredact');i=[b for b in t.split('NotificationRecord(')[1:] if 'pkg=com.uziel.masnen' in b[:300] and 'channel=missed' in b[:900]]
-    return [re.findall(r'android\.(?:title|text)=\S+ \((.*)\)',b)[:2]+re.findall(r'\[\d\] (.*)',b)[:5] for b in i]
+    r=[re.findall(r'android\.(?:title|text)=\S+ \((.*)\)',b)[:2]+re.findall(r'\[\d\] (.*)',b)[:5] for b in i];return [x for x in r if x]
 def others(): return re.findall(r'NotificationRecord\([^\n]*(?:dialer|telecom)[^\n]*',sh('dumpsys notification --noredact'))
 def c1(n):
     adb('emu','gsm','call',n);time.sleep(6);s=state();adb('emu','gsm','cancel',n);time.sleep(4);return s
@@ -70,7 +70,8 @@ ck('inside: nothing is shown yet',mine()==[],mine());shot('inside');send('OFF');
 m=mine();print(m);ck('left: one message with 3 calls',len(m)==1 and '3' in str(m[0][:1]),m);print('of the phone itself',others())
 print(sh('content query --uri content://call_log/calls --projection number:type:duration'))
 sh('cmd statusbar expand-notifications');time.sleep(3);shot('shade');print(texts(ui())[:40])
-tap('📞 3 [^"]*');time.sleep(4);print(front());shot('log')
-send('ON');send('OFF');time.sleep(2);ck('no calls: no message',mine()==[],mine())
-send('ON');c1('0501111111');sh('input swipe 540 1000 540 1000 3600');time.sleep(3);m=mine();print(m);ck('left by hand: told too',len(m)==1,m);shot('hand')
+sh('cmd statusbar expand-notifications');print('tapped',tap('[^"]*3 שיחות[^"]*'));time.sleep(4);print(front());shot('log')
+sh('service call notification 1');sh('cmd statusbar collapse');sh('input keyevent 3');n0=len(mine());send('ON');send('OFF');time.sleep(2);ck('no calls: no message',len(mine())==n0,mine())
+print(sh('wm size'));W,H=map(int,sh('wm size').split()[-1].split('x'))
+send('ON');c1('0501111111');sh(f'input swipe {W//2} {H*43//100} {W//2} {H*43//100} 4500');time.sleep(3);m=mine();print(m);ck('left by hand: told too',len(m)==n0+1,m);shot('hand')
 print(sh('logcat -d -b crash | tail -20'));print('BAD',bad)
