@@ -1,19 +1,19 @@
 Performing Streamed Install
 Success
-0501111111 12-29 15:11:46.663   503   503 I notification_enqueue: [10109,1765,com.android.messaging,0,com.android.messaging:sms:,0,Notification(channel=null shortcut=null contentView=null vibrate=default sound=content://settings/system/notification_sound tick defaults=0x6 flags=0x11 color=0xff689f38 category=msg vis=PRIVATE),0]
-12-29 15:11:46.865   503   503 I notification_alert: [0|com.android.messaging|0|com.android.messaging:sms:|10109,1,1,0]
-0501222222 notification_enqueue: [10109,1765,com.android.messaging,0,com.android.messaging:sms::2,0,Notification(channel=null shortcut=null contentView=null vibrate=null sound=null tick defaults=0x4 flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=00 vis=PRIVATE),0]
-12-29 15:12:13.679   503   503 I notification_enqueue: [10109,1765,com.android.messaging,0,com.android.messaging:sms::1,0,Notification(channel=null shortcut=null contentView=null vibrate=null sound=null tick defaults=0x4 flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=01 vis=PRIVATE),0]
-12-29 15:12:13.874   503   503 I notification_alert: [0|com.android.messaging|0|com.android.messaging:sms:|10109,1,1,0]
-outside ([['0|com.android.messaging|0|com.android.messaging:sms:|10109', '1', '1', '0']], True) ([['0|com.android.messaging|0|com.android.messaging:sms:|10109', '1', '1', '0']], True)
-0501333333  flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=00 vis=PRIVATE),0]
-12-29 15:12:43.764   503   503 I notification_enqueue: [10109,1765,com.android.messaging,0,com.android.messaging:sms::2,0,Notification(channel=null shortcut=null contentView=null vibrate=null sound=null tick defaults=0x4 flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=01 vis=PRIVATE),1]
-12-29 15:12:43.766   503   503 I notification_enqueue: [10109,1765,com.android.messaging,0,com.android.messaging:sms::1,0,Notification(channel=null shortcut=null contentView=null vibrate=null sound=null tick defaults=0x4 flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=02 vis=PRIVATE),1]
-0501444444  flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=01 vis=PRIVATE),1]
-12-29 15:13:10.785   503   503 I notification_enqueue: [10109,1765,com.android.messaging,0,com.android.messaging:sms::2,0,Notification(channel=null shortcut=null contentView=null vibrate=null sound=null tick defaults=0x4 flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=02 vis=PRIVATE),1]
-12-29 15:13:10.787   503   503 I notification_enqueue: [10109,1765,com.android.messaging,0,com.android.messaging:sms::1,0,Notification(channel=null shortcut=null contentView=null vibrate=null sound=null tick defaults=0x4 flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=03 vis=PRIVATE),1]
-inside ([], True) ([], True)
-0501555555 notification_enqueue: [10109,1765,com.android.messaging,0,com.android.messaging:sms::2,0,Notification(channel=null shortcut=null contentView=null vibrate=null sound=null tick defaults=0x4 flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=03 vis=PRIVATE),1]
-12-29 15:13:40.847   503   503 I notification_enqueue: [10109,1765,com.android.messaging,0,com.android.messaging:sms::1,0,Notification(channel=null shortcut=null contentView=null vibrate=null sound=null tick defaults=0x4 flags=0x11 color=0xff689f38 category=msg groupKey=groupkey sortKey=04 vis=PRIVATE),1]
-12-29 15:13:41.037   503   503 I notification_alert: [0|com.android.messaging|0|com.android.messaging:sms:|10109,1,1,0]
-after ([['0|com.android.messaging|0|com.android.messaging:sms:|10109', '1', '1', '0']], True)
+PASS nothing before 
+calls 0 0 0
+PASS inside: nothing is shown yet 
+[[], ['📞 4 שיחות שלא נענו', '15:37  \u20680501111111\u2069 ועוד 3', '15:37  \u20680501111111\u2069', '15:37  \u20680502222222\u2069', '15:37  \u2068Moshe\u2069', '15:37  \u20680501111111\u2069']]
+FAIL left: one message with 3 calls [[], ['📞 4 שיחות שלא נענו', '15:37  \u20680501111111\u2069 ועוד 3', '15:37  \u20680501111111\u2069', '15:37  \u20680502222222\u2069', '15:37  \u2068Moshe\u2069', '15:37  \u20680501111111\u2069']]
+of the phone itself []
+Row: 0 number=0501111111, type=5, duration=0
+Row: 1 number=0502222222, type=5, duration=0
+Row: 2 number=0501111111, type=5, duration=0
+['Internet, AndroidWifi', 'Internet', 'Bluetooth, On', 'Bluetooth', 'Flashlight, Off', 'Flashlight', 'Do Not Disturb, Off', 'Do Not Disturb', 'משמרת הקודש', '2', '&#128222; 4 שיחות שלא נענו', '15:37  \u20680501111111\u2069 ועוד 3', 'המכשיר הזה מוגן', 'משמרת הקודש', 'Silent', 'Android System', '2', 'Serial console enabled', 'Performance is impacted. To disable, check bootloader.', 'AT Translated Set 2 keyboard configured', 'Manage', '3:37\u202f', 'Tue, Dec 29', '100%']
+tap 📞 3 [^"]* False ['Internet, AndroidWifi', 'Internet', 'Bluetooth, On', 'Bluetooth', 'Flashlight, Off', 'Flashlight', 'Do Not Disturb, Off', 'Do Not Disturb', 'משמרת הקודש', '2', '&#128222; 4 שיחות שלא נענו', '15:37  \u20680501111111\u2069 ועוד 3', 'המכשיר הזה מוגן', 'משמרת הקודש', 'Silent', 'Android System', '2', 'Serial console enabled', 'Performance is impacted. To disable, check bootloader.', 'AT Translated Set 2 keyboard configured', 'Manage', '3:37\u202f', 'Tue, Dec 29', '100%']
+topResumedActivity=ActivityRecord{635fc5 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t7}
+FAIL no calls: no message [[], ['📞 4 שיחות שלא נענו', '15:37  \u20680501111111\u2069 ועוד 3', '15:37  \u20680501111111\u2069', '15:37  \u20680502222222\u2069', '15:37  \u2068Moshe\u2069', '15:37  \u20680501111111\u2069']]
+[[], ['📞 4 שיחות שלא נענו', '15:37  \u20680501111111\u2069 ועוד 3', '15:37  \u20680501111111\u2069', '15:37  \u20680502222222\u2069', '15:37  \u2068Moshe\u2069', '15:37  \u20680501111111\u2069']]
+FAIL left by hand: told too [[], ['📞 4 שיחות שלא נענו', '15:37  \u20680501111111\u2069 ועוד 3', '15:37  \u20680501111111\u2069', '15:37  \u20680502222222\u2069', '15:37  \u2068Moshe\u2069', '15:37  \u20680501111111\u2069']]
+
+BAD ['left: one message with 3 calls', 'no calls: no message', 'left by hand: told too']
