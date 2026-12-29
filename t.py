@@ -1,3 +1,4 @@
+import re
 import subprocess,time,re
 def adb(*a): return subprocess.run(['adb',*a],capture_output=True,text=True).stdout.strip()
 sh=lambda c:adb('shell',c)
@@ -39,14 +40,19 @@ def listen(on):
 send=lambda a:(sh(f'am broadcast -a com.uziel.SHUL_{a} -n {P}/com.uziel.robot.ShulReceiver --es name Test'),time.sleep(3))
 zen=lambda:sh('settings get global zen_mode')
 state=lambda:sh('dumpsys telephony.registry | grep -m1 mCallState').split('=')[-1].strip()
-def ring(): return sh('dumpsys audio | grep -c "usage=USAGE_NOTIFICATION_RINGTONE.*state:started"')
+def ring():
+    v=sh('dumpsys vibrator_manager | grep -iE "mCurrentVibration|currentVibration" | head -2'); p=sh('dumpsys audio | grep -iE "RINGTONE" | grep -i "state:started"')
+    return '1' if p.strip() else '0'
+def tele():
+    t=sh('dumpsys telecom'); i=t.rfind('Call TC@'); return re.findall(r'(START_RINGER|SKIP_RINGING[^\n]*|START_VIBRATOR|SKIP_VIBRATION[^\n]*|SILENCED[^\n]*)',t[i-6000 if i>6000 else 0:])[-6:]
 def call(n):
     adb('emu','gsm','call',n);r=[]
     for i in range(8): time.sleep(1);r.append((state(),ring()))
     return r
-def end(n): adb('emu','gsm','cancel',n);time.sleep(3)
+def end(n): print('telecom',tele());adb('emu','gsm','cancel',n);time.sleep(3)
 sh('settings put system ring_volume 5; cmd media_session volume --stream 2 --set 5')
 print(adb('install','-g','m/207.apk'));prefs();listen(True)
+r=call('0500000000');print('baseline',r);print(sh('dumpsys audio | grep -iE "player piid|state:started" | tail -8'));print(sh('dumpsys audio | grep -A12 "STREAM_RING:" | head -14'));print(sh('settings get system ringtone; dumpsys telecom | grep -iE "ring|vibrat" | tail -25'));end('0500000000')
 send('ON');r=call('0501111111');print('207',zen(),r);shot('old');end('0501111111');print('207 rang inside:',any(x[0]=='1' for x in r));send('OFF')
 print(adb('install','-r','-g','m/208.apk'));prefs();listen(True);z0=zen();print('normal zen',z0)
 r=call('0502222222');print(r);ck('outside: rings as usual',r[-1][0]=='1' and any(x[1]!='0' for x in r),r);end('0502222222')
