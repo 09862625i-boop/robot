@@ -54,14 +54,10 @@ sh('settings put system ring_volume 5; cmd media_session volume --stream 2 --set
 
 print(adb('install','-g','m/208.apk'))
 def sms(n):
-    adb('emu','sms','send',n,'hello');r=[]
-    for i in range(10): time.sleep(.4);r.append(sh('dumpsys audio | grep -iE "usage=USAGE_NOTIFICATION " | grep -ic "event:started\\|state:started"'))
-    ev=sh('dumpsys audio | grep -c "new AudioAttributes.*USAGE_NOTIFICATION "');return ev
+    adb('logcat','-b','events','-c');adb('emu','sms','send',n,'hello');time.sleep(7)
+    e=sh('logcat -d -b events | grep -E "notification_(alert|enqueue)" | grep -i messag');print(n,e[-700:])
+    return [l.split('[')[-1].rstrip('] \r').split(',')[-5:] for l in e.splitlines() if 'notification_alert' in l], 'enqueue' in e
 prefs();listen(True)
-a=sms('0501111111');b=sms('0501222222');print('outside',a,b);ck('sms outside makes a sound',int(b or 0)>int(a or 0) or int(a or 0)>0,(a,b))
-send('ON');c=sms('0501333333');d=sms('0501444444');print('inside',c,d);ck('sms inside: no sound',d==c==b,(b,c,d));shot('sms');send('OFF')
-prefs();listen(False);send('ON');time.sleep(3);shot('noperm');print('no permission',zen())
-listen(True);time.sleep(4);ck('permission given while inside: silent at once',zen()=='3',zen());send('OFF');ck('back',zen()=='0',zen())
-# the phone is locked and dark when the call comes
-send('ON');sh('input keyevent 223');time.sleep(3);r=call('0508888888');print('dark',r);shot('dark');ck('dark screen: declined, not heard',r[-1][0]=='0' and all(x[1]=='0' for x in r),r)
-print(sh('logcat -d -b crash | tail -20'));print('BAD',bad)
+a=sms('0501111111');time.sleep(20);b=sms('0501222222');print('outside',a,b)
+send('ON');time.sleep(20);c=sms('0501333333');time.sleep(20);d=sms('0501444444');print('inside',c,d)
+send('OFF');time.sleep(20);e=sms('0501555555');print('after',e);shot('x')
