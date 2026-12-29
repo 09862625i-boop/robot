@@ -1,24 +1,68 @@
 Performing Streamed Install
 Success
-207 0 [('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0')]
+baseline [('1', '1'), ('1', '1'), ('1', '1'), ('1', '1'), ('1', '1'), ('1', '1'), ('1', '1'), ('1', '1')]
+12-29 15:02:47:393 player piid:111 new AudioAttributes:AudioAttributes: usage=USAGE_NOTIFICATION_RINGTONE content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null
+12-29 15:02:47:407 player piid:111 event:started
+12-29 15:02:47:446 player piid:111 event:device updated deviceId:2
+12-29 15:02:47:447 port updated portId:16 mapped to player piid:111
+12-29 15:02:51:162 player piid:111 format update:FormatInfo{isSpatialized=false, channelMask=0x3, sampleRate=44100}
+12-29 15:02:51:203 player piid:111 format update:FormatInfo{isSpatialized=false, channelMask=0x3, sampleRate=44100}
+12-29 15:02:54:969 player piid:111 format update:FormatInfo{isSpatialized=false, channelMask=0x3, sampleRate=44100}
+12-29 15:02:55:010 player piid:111 format update:FormatInfo{isSpatialized=false, channelMask=0x3, sampleRate=44100}
+- STREAM_RING:
+   Muted: false
+   Muted Internally: false
+   Min: 0
+   Max: 7
+   streamVolume:5
+   Current: 2 (speaker): 5, 40000000 (default): 5
+   Devices: speaker(2)
+   Volume Group: AUDIO_STREAM_RING
+
+- STREAM_MUSIC:
+   Muted: false
+   Muted Internally: false
+--
+content://media/internal/audio/media/69?title=Flutey%20Phone&canonical=1
+    [Call id=TC@1, state=RINGING, tpac=ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}, cmgr=ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}, handle=tel:********00, vidst=A, childs(0), has_parent(false), cap=[ sup_hld mut !v2a spd_aud], prop=[]], voip=false
+    Ringing calls:
+    [Call id=TC@1, state=RINGING, tpac=ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}, cmgr=ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}, handle=tel:********00, vidst=A, childs(0), has_parent(false), cap=[ sup_hld mut !v2a spd_aud], prop=[]], voip=false
+      2026-12-29T15:02:47.336814 - Enter RINGING
+      2026-12-29T15:02:47.354228 - Mode MODE_RINGTONE
+      2026-12-29T15:02:25.736512 - Got BluetoothHearingAid: android.bluetooth.BluetoothHearingAid@34b3331
+      15:02:47.282 - FILTERING_INITIATED:(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC(cap/cast)@E-E-AG8
+      15:02:47.311 - SET_RINGING (successful incoming call):(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF(cap/cast)@E-E-AG8
+      15:02:47.338 - FILTERING_COMPLETED ([Allow, logged, notified]):(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF(cap/cast)@E-E-AG8
+      15:02:47.350 - START_RINGER:(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->CAMSM.pM_2002(cap/cast)@E-E-AG8
+      15:02:47.371 - AUDIO_ROUTE (Entering state ActiveSpeakerRoute):(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->CAMSM.pM_2002->CARSM.pM_SWITCH_FOCUS(cap/cast)@E-E-AG8
+      15:02:47.408 - START_VIBRATOR (hasVibrator=true, userRequestsVibrate=true, ringerMode=2, isVibrating=false):(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->CAMSM.pM_2002->ARP.hP(cap/cast)@E-E-AG8
+        filtering_completed: 56.00
+telecom ['START_RINGER', 'START_VIBRATOR']
+207 0 [('1', '1'), ('1', '1'), ('1', '1'), ('1', '1'), ('1', '1'), ('1', '1'), ('1', '1'), ('1', '1')]
+telecom ['START_RINGER', 'START_VIBRATOR', 'START_RINGER', 'START_VIBRATOR']
 207 rang inside: True
 Performing Streamed Install
 Success
 normal zen 0
-[('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0')]
-FAIL outside: rings as usual [('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0')]
+[('1', '1'), ('1', '1'), ('1', '1'), ('1', '1'), ('1', '1'), ('1', '1'), ('1', '1'), ('1', '1')]
+PASS outside: rings as usual 
+telecom ['START_RINGER', 'START_VIBRATOR', 'START_RINGER', 'START_VIBRATOR', 'START_RINGER', 'START_VIBRATOR']
 PASS inside: silent 
 [('0', '0'), ('0', '0'), ('0', '0'), ('0', '0'), ('0', '0'), ('0', '0'), ('0', '0'), ('0', '0')]
 PASS inside: call declined by itself 
 PASS inside: no ring 
+telecom ['START_VIBRATOR', 'START_RINGER', 'START_VIBRATOR', 'START_RINGER', 'START_VIBRATOR', 'SKIP_RINGING (Inaudible: isVolumeOverZero=false, shouldRingForContact=false isVibratorEnabled=false):(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->CAMSM.pM_2002(cap/cast)@E-E-AUk']
 sms 
 PASS turned off by something: back to silent 
 PASS left: back to normal 
-FAIL left: rings again [('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0')]
+PASS left: rings again 
+telecom ['START_VIBRATOR', 'START_RINGER', 'START_VIBRATOR', 'SKIP_RINGING (Inaudible: isVolumeOverZero=false, shouldRingForContact=false isVibratorEnabled=false):(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->CAMSM.pM_2002(cap/cast)@E-E-AUk', 'START_RINGER', 'START_VIBRATOR']
 PASS silence of somebody else is not touched 
 [('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0')]
 PASS switch off: not declined, not heard 
+telecom ['START_RINGER', 'START_VIBRATOR', 'SKIP_RINGING (Inaudible: isVolumeOverZero=false, shouldRingForContact=false isVibratorEnabled=false):(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->CAMSM.pM_2002(cap/cast)@E-E-AUk', 'START_RINGER', 'START_VIBRATOR', 'SKIP_RINGING (Inaudible: isVolumeOverZero=false, shouldRingForContact=false isVibratorEnabled=false):(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->CAMSM.pM_2002(cap/cast)@E-E-Agg']
 PASS a call that is going on is not cut 
+telecom ['START_RINGER', 'START_VIBRATOR', 'SKIP_RINGING (Inaudible: isVolumeOverZero=false, shouldRingForContact=false isVibratorEnabled=false):(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->CAMSM.pM_2002(cap/cast)@E-E-AUk', 'START_RINGER', 'START_VIBRATOR', 'SKIP_RINGING (Inaudible: isVolumeOverZero=false, shouldRingForContact=false isVibratorEnabled=false):(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->ICFG.sF->CAMSM.pM_2002(cap/cast)@E-E-Agg']
 no permission 0
 
-BAD ['outside: rings as usual', 'left: rings again']
+BAD []
