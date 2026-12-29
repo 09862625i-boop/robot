@@ -21,7 +21,7 @@ def conn():
 w=None
 for _ in range(20):
     try: w=conn();break
-    except Exception as e: print('wait',repr(e)[:80],sh('pidof '+P));time.sleep(3)
+    except Exception as e: print('wait',repr(e)[:80],sh('pidof '+P),sh(f'am start -n {P}/.MainActivity 2>&1'),sh("logcat -d -b crash | tail -12"));time.sleep(4)
 n=0
 def ev(e):
     global n;n+=1;w.send(json.dumps({'id':n,'method':'Runtime.evaluate','params':{'expression':e,'awaitPromise':True,'returnByValue':True}}))
