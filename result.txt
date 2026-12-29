@@ -1,0 +1,24 @@
+Performing Streamed Install
+Success
+207 0 [('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0')]
+207 rang inside: True
+Performing Streamed Install
+Success
+normal zen 0
+[('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0')]
+FAIL outside: rings as usual [('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0')]
+PASS inside: silent 
+[('0', '0'), ('0', '0'), ('0', '0'), ('0', '0'), ('0', '0'), ('0', '0'), ('0', '0'), ('0', '0')]
+PASS inside: call declined by itself 
+PASS inside: no ring 
+sms 
+PASS turned off by something: back to silent 
+PASS left: back to normal 
+FAIL left: rings again [('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0')]
+PASS silence of somebody else is not touched 
+[('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0'), ('1', '0')]
+PASS switch off: not declined, not heard 
+PASS a call that is going on is not cut 
+no permission 0
+
+BAD ['outside: rings as usual', 'left: rings again']
