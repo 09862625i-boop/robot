@@ -27,39 +27,35 @@ def ck(n,ok,x=''):
 
 
 
-W='com.whatsapp'
+
 def prefs(extra=''):
-    sh(f'am force-stop {P}');open('p.xml','w').write("<?xml version='1.0' encoding='utf-8'?><map><boolean name=\"init\" value=\"true\"/><int name=\"seenVer\" value=\"206\"/><boolean name=\"linksAsked\" value=\"true\"/><string name=\"codeHash\">x</string>"+extra+'</map>');adb('push','p.xml','/data/local/tmp/p.xml')
+    sh(f'am force-stop {P}');open('p.xml','w').write("<?xml version='1.0' encoding='utf-8'?><map><boolean name=\"init\" value=\"true\"/><int name=\"seenVer\" value=\"208\"/><string name=\"codeHash\">x</string>"+extra+'</map>');adb('push','p.xml','/data/local/tmp/p.xml')
     sh(f"mkdir -p {D}; cp /data/local/tmp/p.xml {D}/masnen.xml; chown -R $(stat -c %u:%g /data/data/{P}) {D}; restorecon -R {D}")
     sh('settings delete secure enabled_accessibility_services');time.sleep(1);sh(f'settings put secure enabled_accessibility_services {P}/com.uziel.robot.Guard');sh('settings put secure accessibility_enabled 1');time.sleep(6)
-    sh(f'cmd notification disallow_listener {P}/com.uziel.robot.NotifGuard');sh(f'cmd notification allow_listener {P}/com.uziel.robot.NotifGuard');time.sleep(3)
-print(adb('install','-g','m/207.apk'),adb('install','-g','m/wa.apk'))
-sh(f'dpm set-active-admin {P}/com.uziel.robot.AdminReceiver')
-start=lambda:sh(f'am start -n {W}/com.whatsapp.Main')
-home=lambda:(sh('input keyevent 3'),time.sleep(1))
-def note(): return 'NotificationRecord' in sh(f'dumpsys notification --noredact | grep "NotificationRecord.*{W}"')
-def app(): home();sh(f'am start -n {P}/com.uziel.robot.MasnenActivity');time.sleep(4)
-def vav(ms=4600,x=290,y=1350):
-    w,h=320,640
-    m=re.search(r'class="android.view.View"[^>]*?package="com.uziel.masnen"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',ui());a,b,c,d=map(int,m.groups()) if m else (0,24,320,592)
-    k=min((c-a)/1080,(d-b)/2400);X=int(a+((c-a)-1080*k)/2+x*k);Y=int(b+((d-b)-2400*k)/2+y*k);sh(f'input swipe {X} {Y} {X} {Y} {ms}');time.sleep(3)
-
-
-def cov(): return sh('dumpsys window windows | grep -A14 "ty=ACCESSIBILITY_OVERLAY" | grep -oE "Requested w=[0-9]+ h=[0-9]+|frame=\\[[^ ]*" ')
-def wins(): return sh('dumpsys window windows | grep -E "mAttrs=.*(2032|ACCESSIBILITY_OVERLAY)" | grep -vc "fillxfill"')
-def drawer(): home();sh('input swipe 160 560 160 120 250');time.sleep(3)
-def icon():
-    m=re.search(r'text="FakeWA"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',ui());return list(map(int,m.groups())) if m else None
-prefs();sh('pm disable-user --user 0 com.android.quicksearchbox');drawer();b=icon();print('icon',b);shot('before');ck('feature off: seen, no patch',b and wins()=='0',wins())
-prefs('<boolean name="wa_hide" value="true"/>');drawer();time.sleep(3);shot('hidden');print(sh('dumpsys window windows | grep -E "mAttrs=.*(2032|OVERLAY)"')[:400]);b=icon();print(b,cov());ck('one patch in the list',wins()=='1',wins())
-if b:
-    sh('logcat -c');sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}');time.sleep(3);l=sh('logcat -d -s FAKE:I');ck('a touch there does nothing','TAB' not in l and 'launcher' in front(),l+front());shot('tapped')
-    for i in range(6): adb('install','-r','-g','m/wa.apk') if False else None
-    sh('wm size 320x480');time.sleep(3);drawer();sh('input swipe 160 400 160 340 500');time.sleep(2);shot('scrolled');print('after scroll',icon(),wins());sh('wm size reset');time.sleep(3)
-sh('cmd statusbar expand-notifications');time.sleep(3);shot('shade');ck('no patch over the notification shade',wins()=='0',wins());sh('cmd statusbar collapse');time.sleep(2)
-home();time.sleep(1);ck('home screen: no patch',wins()=='0',wins())
-sh('am start -n com.android.settings/.Settings');time.sleep(4);ck('other app: no patch',wins()=='0',wins())
-app();vav();ck('the letter still opens it',W in front() and wins()=='0',front()+wins())
-sh('cmd uimode night yes');time.sleep(2);drawer();time.sleep(4);shot('dark');ck('dark mode patch',wins()=='1',wins())
-home();time.sleep(65);app();sh(f'run-as {P} true');prefs();drawer();ck('switched off: seen again',wins()=='0' and icon(),wins())
+def listen(on):
+    sh(f'cmd notification disallow_listener {P}/com.uziel.robot.NotifGuard')
+    if on: sh(f'cmd notification allow_listener {P}/com.uziel.robot.NotifGuard')
+    time.sleep(4)
+send=lambda a:(sh(f'am broadcast -a com.uziel.SHUL_{a} -n {P}/com.uziel.robot.ShulReceiver --es name Test'),time.sleep(3))
+zen=lambda:sh('settings get global zen_mode')
+state=lambda:sh('dumpsys telephony.registry | grep -m1 mCallState').split('=')[-1].strip()
+def ring(): return sh('dumpsys audio | grep -c "usage=USAGE_NOTIFICATION_RINGTONE.*state:started"')
+def call(n):
+    adb('emu','gsm','call',n);r=[]
+    for i in range(8): time.sleep(1);r.append((state(),ring()))
+    return r
+def end(n): adb('emu','gsm','cancel',n);time.sleep(3)
+sh('settings put system ring_volume 5; cmd media_session volume --stream 2 --set 5')
+print(adb('install','-g','m/207.apk'));prefs();listen(True)
+send('ON');r=call('0501111111');print('207',zen(),r);shot('old');end('0501111111');print('207 rang inside:',any(x[0]=='1' for x in r));send('OFF')
+print(adb('install','-r','-g','m/208.apk'));prefs();listen(True);z0=zen();print('normal zen',z0)
+r=call('0502222222');print(r);ck('outside: rings as usual',r[-1][0]=='1' and any(x[1]!='0' for x in r),r);end('0502222222')
+send('ON');z=zen();ck('inside: silent',z=='3',z);r=call('0503333333');print(r);shot('in');ck('inside: call declined by itself',r[-1][0]=='0',r);ck('inside: no ring',all(x[1]=='0' for x in r),r);end('0503333333')
+adb('emu','sms','send','0504444444','hello');time.sleep(4);print('sms',sh('dumpsys notification --noredact | grep -A25 "NotificationRecord.*messag" | grep -iE "mSound|intercept|mSuppressedVisual" | head -5'))
+sh('cmd notification set_dnd off');time.sleep(4);ck('turned off by something: back to silent',zen()=='3',zen())
+send('OFF');ck('left: back to normal',zen()=='0',zen());r=call('0505555555');ck('left: rings again',r[-1][0]=='1' and any(x[1]!='0' for x in r),r);end('0505555555')
+sh('cmd notification set_dnd alarms');time.sleep(1);send('ON');send('OFF');ck('silence of somebody else is not touched',zen()=='3',zen());sh('cmd notification set_dnd off')
+prefs('<boolean name="shulCalls" value="false"/>');listen(True);send('ON');r=call('0506666666');print(r);shot('nodecline');ck('switch off: not declined, not heard',r[-1][0]=='1' and all(x[1]=='0' for x in r),r);end('0506666666');send('OFF')
+prefs();listen(True);sh('am start -a android.intent.action.CALL -d tel:0507777777');time.sleep(3);adb('emu','gsm','accept','0507777777');time.sleep(3);send('ON');time.sleep(5);ck('a call that is going on is not cut',state()=='2',state());end('0507777777');send('OFF')
+prefs();listen(False);send('ON');time.sleep(2);shot('noperm');print('no permission',zen());send('OFF')
 print(sh('logcat -d -b crash | tail -20'));print('BAD',bad)
