@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="agenda" android:enabled="true" android:icon="@mipmap/ic_agenda"
+        android:shortcutShortLabel="@string/eli_agenda" android:shortcutLongLabel="@string/eli_agenda">
+        <intent android:action="eli.agenda.shortcut" android:targetPackage="com.uziel.eliezer" android:targetClass="com.uziel.robot.MainActivity">
+            <extra android:name="reminder" android:value="☀️ סדר יום" />
+        </intent>
+    </shortcut>
+</shortcuts>
