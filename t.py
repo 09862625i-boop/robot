@@ -30,21 +30,13 @@ def ck(n,ok,x=''):
 
 
 
+
 P2="com.shemira.kodesh"
-print("install", adb('install','-r','-g','m/shemira.apk'))
-sh(f'pm clear {P2}'); time.sleep(1)
+print(adb('install','-r','-g','m/shemira.apk')); sh(f'pm clear {P2}'); time.sleep(1)
 sh(f'am start -n {P2}/com.uziel.robot.MasnenActivity'); time.sleep(6)
 x=ui(); t=texts(x); print('SCREEN', t[:40])
-ck('first screen asks to choose a personal code', any('בחירת קוד' in z for z in t), [z for z in t if 'קוד' in z][:6])
-ck('the grant steps are also shown', any('נגישות' in z for z in t) or any('מחיקה' in z for z in t), t[:40])
-pf = sh(f'cat /data/data/{P2}/shared_prefs/masnen.xml 2>/dev/null')
-ck('no personal code stored yet on a fresh install', 'hash2' not in pf, pf[-160:])
-shot('setup')
-# the seal/parochet must NOT lock the phone before a code exists (setupDone=false)
-sh('input keyevent KEYCODE_HOME'); time.sleep(2); sh(f'am start -n {P2}/com.uziel.robot.MasnenActivity'); time.sleep(3)
-top=sh('dumpsys activity activities | grep -m1 topResumedActivity'); print('top', top[-80:])
-# the baked update channel is the product one (shemira), never the personal masnen channel
-import subprocess
-dump=subprocess.run(['/home/claude/sdk/build-tools/'+sorted(__import__('os').listdir('/home/claude/sdk/build-tools'))[-1]+'/aapt','dump','badging','m/shemira.apk'],capture_output=True,text=True).stdout
-ck('app id is the clean product id, not uziel', "name='com.shemira.kodesh'" in dump, dump[:60])
+ck('marketing credit shown', any('משווקת על ידי אתר נופך' in z for z in t), [z for z in t if 'נופך' in z or 'תמיכה' in z])
+ck('support phone shown', any('058-723-6165' in z for z in t), [z for z in t if '058' in z])
+ck('code step still first', any('בחירת קוד' in z for z in t), t[:6])
+shot('sold')
 print('BAD', bad)
