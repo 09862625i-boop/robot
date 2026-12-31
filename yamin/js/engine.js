@@ -7,7 +7,7 @@ const RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/, LAT = /[A-Za-z\u00c0-\u
 const DIG = /[0-9\u0660-\u0669\u06f0-\u06f9]/, MARK = /[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u064b-\u065f\u0670]/;
 const CTRL = /[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\u00ad\u0000-\u001f]/g;
 const med = a => { if (!a.length) return 0; const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; };
-export function pageImage(pdf, no, dpi = 96) { const pg = P.FPDF_LoadPage(pdf.doc, no); upright(pg); const c = render(pg, P.FPDF_GetPageWidthF(pg), P.FPDF_GetPageHeightF(pg), dpi); P.FPDF_ClosePage(pg); return c; }
+export function pageImage(pdf, no, dpi = 96) { if (pdf.photos) { const s = pdf.photos[no], c = document.createElement('canvas'), k = Math.min(1, 1100 / s.width); c.width = s.width * k; c.height = s.height * k; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(s, 0, 0, c.width, c.height); return c; } const pg = P.FPDF_LoadPage(pdf.doc, no); upright(pg); const c = render(pg, P.FPDF_GetPageWidthF(pg), P.FPDF_GetPageHeightF(pg), dpi); P.FPDF_ClosePage(pg); return c; }
 export const isRtlText = t => { const r = (t.match(/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/g) || []).length, l = (t.match(/[A-Za-z\u00c0-\u024f\u0370-\u052f]/g) || []).length; return r > 0 && r >= l * 0.4; };
 
 let P = null;
@@ -172,17 +172,16 @@ function lineOf(cs, rtl) {
 export function findTables({ g, W, H }, boxes = null) {
   const hs = [], vs = [], minH = 80, minV = 28;
   const scan = (N, L, at, push, min) => { // N lines of length L
-    const s0 = new Uint8Array(L), buf = new Uint8Array(L);
+    const hit = (y, x) => { const v = at(y, x), a = at(y - 3, x), b = at(y + 3, x), a1 = at(y - 1, x), b1 = at(y + 1, x); return (Math.min(a, b) - v > 9 && v <= a1 && v <= b1) || (Math.abs(a - b) > 45 && Math.abs(a1 - b1) > 22) || (Math.max(a, b) < 190 && v - Math.max(a, b) > 14 && v >= a1 && v >= b1); };
+    const row = y => { const r = new Uint8Array(L); if (y >= 3 && y < N - 3) for (let x = 0; x < L; x++) r[x] = hit(y, x) ? 1 : 0; return r; };
+    let up = row(2), cur = row(3), dn = row(4); const soft = !boxes; // photos and scans: a rule may drift by a pixel
     for (let y = 3; y < N - 3; y++) {
-      let run = -1, miss = 0;
+      let run = -1, miss = 0, own = 0;
       for (let x = 0; x <= L; x++) {
-        let ok = false;
-        if (x < L) {
-          const v = at(y, x), a = at(y - 3, x), b = at(y + 3, x), a1 = at(y - 1, x), b1 = at(y + 1, x);
-          const mn = v; ok = (Math.min(a, b) - mn > 9 && v <= a1 && v <= b1) || (Math.abs(a - b) > 45 && Math.abs(a1 - b1) > 22) || (Math.max(a, b) < 190 && v - Math.max(a, b) > 14 && v >= a1 && v >= b1);
-        }
-        if (ok) { if (run < 0) run = x; miss = 0; } else if (run >= 0) { if (++miss > 2 || x === L) { if (x - miss - run >= min) push(y, run, x - miss); run = -1; miss = 0; } }
+        const ok = x < L && (cur[x] || (soft && (up[x] || dn[x])));
+        if (ok) { if (run < 0) { run = x; own = 0; } own += cur[x]; miss = 0; } else if (run >= 0) { if (++miss > 2 || x === L) { if (x - miss - run >= min && own > (x - miss - run) * .25) push(y, run, x - miss); run = -1; miss = 0; } }
       }
+      up = cur; cur = dn; dn = row(y + 2);
     }
   };
   // light smoothing along each direction removes scan noise
@@ -209,7 +208,7 @@ export function findTables({ g, W, H }, boxes = null) {
     if (gh.length < 2 || gv.length < 2) continue;
     const uniq = (l, d) => { const o = []; for (const p of l.map(x => x.p).sort((a, b) => a - b)) if (!o.length || p - o[o.length - 1] > d) o.push(p); return o; };
     let xs = uniq(gv, 12), ys = uniq(gh, 9);
-    xs = xs.filter(x => gv.filter(l => Math.abs(l.p - x) <= 12).reduce((s, l) => s + l.b - l.a, 0) > (ys[ys.length - 1] - ys[0]) * .12);
+    xs = xs.filter(x => gv.filter(l => Math.abs(l.p - x) <= 12).reduce((s, l) => s + l.b - l.a, 0) > (ys[ys.length - 1] - ys[0]) * (boxes ? .12 : .34));
     ys = ys.filter(y => gh.filter(l => Math.abs(l.p - y) <= 9).reduce((s, l) => s + l.b - l.a, 0) > (xs[xs.length - 1] - xs[0]) * .3);
     if (xs.length < 3 || ys.length < 2 || (xs.length - 1) * (ys.length - 1) < 4) continue;
     const nr = ys.length - 1, nc = xs.length - 1;
@@ -344,11 +343,18 @@ async function readCell(cv, x, y, w, h, O) {
   const { data } = await O.cell.recognize(img, {}, { blocks: true, text: true });
   const lines = await fixLines(data, img, O), words = lines.flat(); let text = tidy(lines.map(orderWords).join(' ')); const doubt = [];
   // second reading with a digits-only reader for numbers
-  const oneLine = CH < 75, letters = (text.match(/[A-Za-z\u05d0-\u05ea\u0621-\u064a]/g) || []).length;
-  if (oneLine && letters <= 2) {
+  const letters = (text.match(/[A-Za-z\u05d0-\u05ea\u0621-\u064a]/g) || []).length;
+  const oneLine = CH < 75;
+  if (!oneLine && /\d/.test(text) && letters <= 2) { // several numbers under each other
+    const g = grayOf(crop(raw, X, Y, CW, CH, 0, 1, k.inv)), rows = []; let s = -1, z = 0;
+    for (let y = 0; y <= g.H; y++) { let n = 0; if (y < g.H) for (let x = 0; x < g.W; x++) if (g.g[y * g.W + x] < 150) n++; if (n > 1) { if (s < 0) s = y; z = 0; } else if (s >= 0 && (++z > 5 || y === g.H)) { if (y - z - s > 8) rows.push([s, y - z + 1]); s = -1; z = 0; } }
+    const r = []; for (const [a, b] of rows) r.push(await readNumber(raw, X, Y + Math.max(0, a - 4), CW, b - a + 8, k.inv, O));
+    if (r.length && r.every(Boolean)) { text = r.map(q => q.text).join(' '); r.forEach(q => q.doubt && doubt.push(q.text)); } else doubt.push(text);
+  } else if (oneLine && letters <= 2) {
     const n = await readNumber(raw, X, Y, CW, CH, k.inv, O);
     if (n) { if (n.text !== text) { text = n.text; } if (n.doubt) doubt.push(text); } else if (/\d/.test(text) || !text) doubt.push(text || '?');
   } else for (const q of words) if (q.conf < 62 || (/\d/.test(q.text) && q.conf < 80)) doubt.push(q.text);
+  if (/^[₪$€\s]*0[₪$€\s]*$/.test(text) && /[₪$€]/.test(text) && !doubt.length) doubt.push(text);
   return { text, doubt, bg: k.bg };
 }
 async function fixLines(data, img, O) { // second opinion for weak or suspicious words
@@ -439,6 +445,10 @@ export async function convertPages(pdf, pageNos, { langs = 'heb+eng', onProgress
     if (isCancelled()) throw new PdfError('cancelled');
     onProgress({ page: q, total: pageNos.length, stage: 'read' });
     await new Promise(r => setTimeout(r));
+    if (pdf.photos) { // a photo of a printed page
+      const src = pdf.photos[pageNos[q]], [w, h] = pdf.sizes[pageNos[q]], big = document.createElement('canvas'); big.width = Math.round(w * 300 / 72); big.height = Math.round(h * 300 / 72); const x = big.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, big.width, big.height);
+      pages.push({ no: pageNos[q] + 1, w, h, ...(await scanPage(null, w, h, langs, s => onProgress({ page: q, total: pageNos.length, ...s }), isCancelled, big)) }); continue;
+    }
     const pg = m.FPDF_LoadPage(pdf.doc, pageNos[q]); if (!pg) throw new PdfError('badfile');
     upright(pg);
     const w = m.FPDF_GetPageWidthF(pg), h = m.FPDF_GetPageHeightF(pg);
@@ -482,10 +492,10 @@ function textPage(pg, w, h, chars, rtl) {
   return { blocks: out, mode: 'text', rtl };
 }
 
-async function scanPage(pg, w, h, langs, prog, isCancelled) {
+async function scanPage(pg, w, h, langs, prog, isCancelled, ready) {
   const O = await ocrWorkers(langs, () => prog({ stage: 'load' }));
   prog({ stage: 'scan', part: 0 });
-  let cv = render(pg, w, h, 300); const half = () => { const c = document.createElement('canvas'); c.width = cv.width >> 1; c.height = cv.height >> 1; const k = c.getContext('2d', { willReadFrequently: true }); k.imageSmoothingQuality = 'high'; k.drawImage(cv, 0, 0, c.width, c.height); return c; };
+  let cv = ready || render(pg, w, h, 300); const half = () => { const c = document.createElement('canvas'); c.width = cv.width >> 1; c.height = cv.height >> 1; const k = c.getContext('2d', { willReadFrequently: true }); k.imageSmoothingQuality = 'high'; k.drawImage(cv, 0, 0, c.width, c.height); return c; };
   let sm = half(); const a = skewOf(grayOf(sm));
   if (a) { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const k = c.getContext('2d', { willReadFrequently: true }); k.fillStyle = '#fff'; k.fillRect(0, 0, c.width, c.height); k.translate(c.width / 2, c.height / 2); k.rotate(-a * Math.PI / 180); k.drawImage(cv, -c.width / 2, -c.height / 2); cv = c; sm = half(); }
   const z = 72 / 300, tabs = findTables(grayOf(sm)), blocks = [], clean = crop(cv, 0, 0, cv.width, cv.height), kx = clean.getContext('2d');

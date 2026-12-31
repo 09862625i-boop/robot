@@ -1,5 +1,5 @@
 // Free quota and Microsoft Store purchases (Digital Goods API). Prices come from the Store.
-export const FREE_PAGES = 2, TRIAL_DAYS = 4, ITEMS = { monthly: 'yamin_monthly', yearly: 'yamin_yearly', once: 'yamin_lifetime' };
+export const FREE_PAGES = 2, TRIAL_DAYS = 4, ITEMS = { monthly: 'yamin_monthly', yearly: 'yamin_yearly' };
 const STORE = 'https://store.microsoft.com/billing', DAY = 864e5;
 const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
@@ -11,6 +11,9 @@ const trial = () => { const x = get('yamin.trial') || tmem; if (!x) return null;
 export const trialState = () => { const x = trial(); if (!x) return { on: true, fresh: true, days: TRIAL_DAYS }; const left = x.s + TRIAL_DAYS * DAY - x.m; return { on: left > 0, days: Math.max(0, Math.ceil(left / DAY)) }; };
 export const unlimited = () => pro || trialState().on;
 export const askedToday = () => { const d = get('yamin.asked') === today(); set('yamin.asked', today()); return d; };
+export const TERMS = '2026-12-31';
+export const agreed = () => get('yamin.terms')?.v === TERMS; export const agree = () => set('yamin.terms', { v: TERMS, t: new Date().toISOString() });
+export const askRating = () => !get('yamin.norate'); export const stopRating = () => set('yamin.norate', true);
 const quota = () => { const q = get('yamin.quota') || mem; return q.d === today() ? q : { d: today(), n: 0 }; };
 export const pagesLeft = () => unlimited() ? Infinity : Math.max(0, FREE_PAGES - quota().n);
 export const usePages = n => { if (pro) return; if (n && !get('yamin.trial') && !tmem) { tmem = { s: Date.now(), m: Date.now() }; set('yamin.trial', tmem); } if (trialState().on) return; const q = quota(); q.n += n; mem = q; set('yamin.quota', q); };
