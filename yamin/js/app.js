@@ -13,7 +13,7 @@ function setLang(l) {
   document.querySelectorAll('[data-t]').forEach(e => e.textContent = t[e.dataset.t]); $('range').placeholder = t.all; try { localStorage.setItem('yamin.lang', lang); } catch { }
   quota(); if (pdf) $('fpages').textContent = pdf.pages === 1 ? t.onePage : `${pdf.pages} ${t.pages}`; if (!$('done').hidden) renderPage();
 }
-function quota() { const p = S.isPro(), n = S.pagesLeft(); $('quota').textContent = p ? '' : n === 1 ? t.left1 : n ? f(t.left, { n }) : f(t.leftNone, { n: S.FREE_PAGES }); $('quota').hidden = p; $('proBtn').textContent = p ? t.proOn : t.pro; $('proBtn').disabled = p; }
+function quota() { const p = S.isPro(), n = S.pagesLeft(), tr = S.trialState(); $('quota').textContent = p ? '' : tr.on ? (tr.fresh ? f(t.trialNew, { n: tr.days }) : tr.days === 1 ? t.trialLast : f(t.trialLeft, { n: tr.days })) : n === 1 ? t.left1 : n ? f(t.left, { n }) : f(t.leftNone, { n: S.FREE_PAGES }); $('quota').hidden = p; $('proBtn').textContent = p ? t.proOn : t.pro; $('proBtn').disabled = p; }
 
 async function askPassword(again) { $('passT').textContent = again ? t.passBad : t.password; $('passIn').value = ''; const d = $('pass'); d.returnValue = ''; d.showModal(); return new Promise(r => d.addEventListener('close', () => r(d.returnValue ? $('passIn').value : null), { once: true })); }
 async function load(file) {
@@ -60,7 +60,7 @@ function renderPage() {
 }
 function save(bytes, ext, mime) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: mime })); a.download = fileName + ext; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); toast(t.saved); }
 async function openPro() {
-  $('proText').textContent = f(t.proText, { n: S.FREE_PAGES }); $('proMsg').textContent = S.pagesLeft() ? '' : t.tryTomorrow; const O = $('offers'); O.replaceChildren(); if (!$('pro').open) $('pro').showModal();
+  const tr = S.trialState(); $('proTitle').textContent = tr.on ? t.proTitle : t.trialOver; $('proText').textContent = f(tr.on ? t.proText : t.trialOverText, { n: S.FREE_PAGES, d: S.TRIAL_DAYS }); $('closePro').textContent = tr.on ? t.close : t.stayFree; $('proMsg').textContent = S.pagesLeft() ? '' : t.tryTomorrow; const O = $('offers'); O.replaceChildren(); if (!$('pro').open) $('pro').showModal();
   const o = await S.offers(); if (!o || !Object.keys(o).length) { O.textContent = t.storeOnly; return; }
   for (const k of ['monthly', 'yearly', 'once']) if (o[k]) { const d = document.createElement('div'); d.className = 'offer'; const l = document.createElement('div'); const pr = new Intl.NumberFormat(lang, { style: 'currency', currency: o[k].price.currency }).format(o[k].price.value); l.append(Object.assign(document.createElement('b'), { textContent: t[k] }), Object.assign(document.createElement('small'), { textContent: `${o[k].freeTrialPeriod ? t.trial + ' ' : ''}${pr} ${{ monthly: t.perMonth, yearly: t.perYear, once: t.forever }[k]}` })); const b = Object.assign(document.createElement('button'), { className: 'primary', textContent: t.buy }); b.onclick = async () => { b.disabled = true; const ok = await S.buy(o[k]); b.disabled = false; $('proMsg').textContent = ok ? t.bought : t.notBought; quota(); if (ok) O.replaceChildren(); }; d.append(l, b); O.append(d); }
   O.append(Object.assign(document.createElement('small'), { textContent: t.cancelNote }));
@@ -76,6 +76,6 @@ $('excel').onclick = () => save(toXlsx(pages, { mark: $('mark').checked, names: 
 $('proBtn').onclick = $('quota').onclick = openPro; $('closePro').onclick = () => $('pro').close(); $('restore').onclick = async () => { await S.refresh(); quota(); $('proMsg').textContent = S.isPro() ? t.bought : t.notFound; };
 $('lang').onchange = e => setLang(e.target.value);
 let first = null; try { first = localStorage.getItem('yamin.lang'); } catch { } setLang(first || (navigator.language || 'he').slice(0, 2).replace('iw', 'he'));
-S.refresh().then(quota);
+S.refresh().then(() => { quota(); if (!S.isPro() && !S.trialState().on && !S.askedToday()) openPro(); });
 if ('launchQueue' in window) launchQueue.setConsumer(async p => { if (p.files?.length) load(await p.files[0].getFile()); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
