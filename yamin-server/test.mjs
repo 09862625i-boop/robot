@@ -1,0 +1,13 @@
+import assert from 'assert'; import { make } from './local.mjs';
+const img = '/9j/' + 'A'.repeat(400), I = 'yamin_hand_10'; let t = make();
+assert.equal((await t.call('credit', { itemId: I, token: 'bad' })).s, 402);
+let c = await t.call('credit', { itemId: I, token: 'good1' }); assert.equal(c.balance, 10); const w = c.wallet;
+assert.equal((await t.call('credit', { itemId: I, token: 'good1', wallet: w })).balance, 10); assert.equal((await t.call('credit', { itemId: I, token: 'good1' })).balance, 0);
+assert.equal((await t.call('credit', { itemId: 'other', token: 'good2' })).s, 400); assert.equal((await t.call('read', { wallet: w, image: img }, 'https://evil')).s, 403);
+let r = await t.call('read', { wallet: w, image: img }); assert.equal(r.balance, 9); assert.deepEqual(r.lines[1].unsure, ['24']);
+for (const m of ['bad', 'cut']) { t.ai.mode = m; r = await t.call('read', { wallet: w, image: img }); assert.equal(r.s, 502); assert.equal(r.balance, 9); } t.ai.mode = 'ok';
+assert.equal((await t.call('read', { wallet: w, image: 'iVBOR' + 'A'.repeat(300) })).s, 400); assert.equal((await t.call('read', { wallet: 'f'.repeat(48), image: img })).s, 402);
+const par = await Promise.all(Array.from({ length: 15 }, () => t.call('read', { wallet: w, image: img }))); assert.equal(par.filter(x => x.s === 200).length, 9); assert.equal((await t.call('balance', { wallet: w })).balance, 0);
+t = make({ DAY_CAP: 2 }); c = await t.call('credit', { itemId: I, token: 'goodx' }); for (let i = 0; i < 2; i++) await t.call('read', { wallet: c.wallet, image: img }); r = await t.call('read', { wallet: c.wallet, image: img }); assert.equal(r.s, 503); assert.equal((await t.call('balance', { wallet: c.wallet })).balance, 8);
+t = make({ VERIFY: undefined }); assert.equal((await t.call('credit', { itemId: I, token: 'good' })).error, 'verify_not_configured'); assert.equal(t.db.prepare('select count(*) n from wallets').get().n, 0);
+console.log('server ok');

@@ -24,6 +24,10 @@ export async function refresh() {
   return pro = !!(saved && Date.now() - saved.t < 14 * DAY);
 }
 export async function offers() { const s = await service(); if (!s) return null; try { const d = await s.getDetails(Object.values(ITEMS)); return Object.fromEntries(Object.entries(ITEMS).map(([k, id]) => [k, d.find(x => x.itemId === id)]).filter(e => e[1])); } catch { return null; } }
+export async function item(id) { const s = await service(); if (!s) return null; try { return (await s.getDetails([id])).find(x => x.itemId === id) || null; } catch { return null; } }
+export async function unspent(id) { const s = await service(); if (!s) return []; try { return (await s.listPurchases()).filter(p => p.itemId === id); } catch { return []; } }
+export async function consume(token) { const s = await service(); await s?.consume(token); }
+export async function pay(item) { try { const res = await new PaymentRequest([{ supportedMethods: STORE, data: { sku: item.itemId } }]).show(); await res.complete('success'); return true; } catch { return false; } }
 export async function buy(item) {
   const r = new PaymentRequest([{ supportedMethods: STORE, data: { sku: item.itemId } }]);
   let res; try { res = await r.show(); } catch { return false; }

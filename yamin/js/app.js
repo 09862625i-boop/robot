@@ -4,6 +4,8 @@ import { T } from './i18n.js';
 import * as S from './store.js';
 import { readPhoto, rotate, clean, pageSize, toPdf } from './photo.js';
 import { LANGS, canTranslate, translatePages } from './translate.js';
+import { HAND } from './config.js';
+import * as H from './hand.js';
 const MAIL = '09862625i@gmail.com';
 const $ = id => document.getElementById(id), secs = ['start', 'setup', 'busy', 'done'];
 let lang = 'he', t = T.he, pdf = null, fileName = '', pages = [], cur = 0, cancelled = false, partial = null, base = null, photoOut = null, trBusy = 0;
@@ -13,7 +15,7 @@ const toast = m => { $('toast').textContent = m; $('toast').classList.add('on');
 
 function setLang(l) {
   lang = T[l] ? l : 'en'; t = T[lang]; document.documentElement.lang = lang; document.documentElement.dir = t.dir; $('lang').value = lang;
-  document.querySelectorAll('[data-t]').forEach(e => e.textContent = t[e.dataset.t]); $('range').placeholder = t.all; $('trLang').replaceChildren(new Option(t.tr_none, ''), ...Object.entries(LANGS).map(([k, v]) => new Option(v, k))); $('trLang').value = trNow; drawStars(); try { localStorage.setItem('yamin.lang', lang); } catch { }
+  document.querySelectorAll('[data-t]').forEach(e => e.textContent = t[e.dataset.t]); if (H.enabled()) { if (!$('kind').querySelector('[value=handtext]')) $('kind').add(new Option('', 'handtext')); $('kind').querySelector('[value=handtext]').textContent = t.k_handtext; document.querySelector('.local').textContent = t.localNet; if (!$('netBox').hidden) netUi(); } $('range').placeholder = t.all; $('trLang').replaceChildren(new Option(t.tr_none, ''), ...Object.entries(LANGS).map(([k, v]) => new Option(v, k))); $('trLang').value = trNow; drawStars(); try { localStorage.setItem('yamin.lang', lang); } catch { }
   quota(); if (pdf) $('fpages').textContent = pdf.pages === 1 ? t.onePage : `${pdf.pages} ${t.pages}`; if (!$('done').hidden) renderPage();
 }
 function quota() { const p = S.isPro(), n = S.pagesLeft(), tr = S.trialState(); $('quota').textContent = p ? '' : tr.on ? (tr.fresh ? f(t.trialNew, { n: tr.days }) : tr.days === 1 ? t.trialLast : f(t.trialLeft, { n: tr.days })) : n === 1 ? t.left1 : n ? f(t.left, { n }) : f(t.leftNone, { n: S.FREE_PAGES }); $('quota').hidden = p; $('proBtn').textContent = p ? t.proOn : t.pro; $('proBtn').disabled = p; }
@@ -26,7 +28,25 @@ async function loadPhotos(files) {
   pdf?.close(); pdf = { photos: ph, pages: ph.length, close() { } }; fileName = files[0].name.replace(/\.[^.]+$/, ''); $('fname').textContent = files[0].name + (ph.length > 1 ? ` +${ph.length - 1}` : ''); thumbs(); ready();
 }
 function thumbs() { $('thumbs').replaceChildren(...pdf.photos.map((c, i) => { const b = document.createElement('button'); b.title = t.turn; b.setAttribute('aria-label', t.turn + ' ' + (i + 1)); b.append(pageImage(pdf, i)); b.onclick = () => { pdf.photos[i] = rotate(pdf.photos[i]); thumbs(); }; return b; })); }
-function kindUi() { const ph = !!pdf?.photos, hand = ph && $('kind').value === 'hand'; $('photoBox').hidden = !ph; $('rangeL').hidden = ph; $('opts').hidden = hand; $('handInfo').hidden = !hand; }
+function kindUi() { const ph = !!pdf?.photos, hand = ph && $('kind').value === 'hand'; $('photoBox').hidden = !ph; $('rangeL').hidden = ph; const net = ph && $('kind').value === 'handtext'; $('opts').hidden = hand || net; $('handInfo').hidden = !hand; $('netBox').hidden = !net; $('netOk').checked = false; $('err1').textContent = ''; if (net) netUi(); }
+let netLeft = 0, netSeq = 0;
+async function netUi() {
+  const my = ++netSeq, B = $('netBuy'); B.hidden = true; netLeft = 0; $('netBal').textContent = t.netLoad; const need = pdf.pages;
+  try { const n = await H.balance(); if (my !== netSeq) return; netLeft = n; $('netBal').textContent = f(t.netBal, { n, m: need }); } catch { if (my === netSeq) $('netBal').textContent = t.netOff; return; }
+  if (netLeft >= need) return; const o = await H.offer(); if (my !== netSeq) return; if (!o) { $('netBal').textContent += ' ' + t.netStore; return; }
+  B.textContent = f(t.netBuy, { n: HAND.pages, p: new Intl.NumberFormat(lang, { style: 'currency', currency: o.price.currency }).format(o.price.value) }); B.hidden = false; B.disabled = false;
+  B.onclick = async () => { B.disabled = true; try { if (await H.buy(o)) await netUi(); else { $('netBal').textContent = t.notBought; B.disabled = false; } } catch { $('netBal').textContent = t.netWait; } };
+}
+async function runNet() {
+  if (!$('netOk').checked) { $('err1').textContent = t.netNeed; return; } if (netLeft < pdf.pages) { $('err1').textContent = t.netPages; return; }
+  cancelled = false; partial = null; base = null; trBusy++; trNow = ''; $('trLang').value = ''; $('trMsg').hidden = true; ['word', 'excel'].forEach(i => $(i).disabled = false); photoOut = []; netErr = ''; const out = [], N = pdf.pages; show('busy');
+  for (let i = 0; i < N && !cancelled; i++) {
+    $('stage').textContent = f(t.netRead, { a: i + 1, b: N }); $('fill').style.width = i / N * 100 + '%'; await new Promise(r => setTimeout(r, 20));
+    const c = clean(pdf.photos[i]); photoOut.push(c); try { out.push({ no: i + 1, ...(await H.read(c, pageSize(c))) }); } catch (e) { console.error(e); photoOut.pop(); netErr = e.code === 'no_pages' ? t.netPages : e.code === 'busy_today' ? t.netBusy : f(t.netFail, { a: i + 1 }); break; }
+  }
+  $('netOk').checked = false; if (!out.length) { show('setup'); $('err1').textContent = netErr; netUi(); return; } if (netErr) netErr += ' ' + t.netPart; pages = out; cur = 0; show('done'); renderPage();
+}
+let netErr = '';
 function ready() { $('fpages').textContent = pdf.pages === 1 ? t.onePage : `${pdf.pages} ${t.pages}`; $('range').value = ''; $('err1').textContent = ''; kindUi(); show('setup'); $('go').focus(); }
 async function load(file) {
   const all = file && file.length !== undefined ? [...file] : file ? [file] : []; if (all.length && all.every(isImg)) return loadPhotos(all); file = all.find(x => /\.pdf$/i.test(x.name) || x.type === 'application/pdf') || all[0];
@@ -38,6 +58,7 @@ async function load(file) {
 function parseRange(s, n) { s = s.trim(); if (!s) return [...Array(n).keys()]; const o = new Set(); for (const p of s.split(/[,;\s]+/).filter(Boolean)) { const m = /^(\d+)(?:[-–](\d+))?$/.exec(p); if (!m) return null; const a = +m[1], b = +(m[2] || a); if (a < 1 || b < a || b > n) return null; for (let i = a; i <= b; i++) o.add(i - 1); } return [...o].sort((a, b) => a - b); }
 
 async function run() {
+  if (pdf.photos && $('kind').value === 'handtext') return runNet(); netErr = '';
   let list = parseRange($('range').value, pdf.pages); if (!list) { $('err1').textContent = t.badRange; return; }
   const left = S.pagesLeft(); if (!left) return openPro(); partial = list.length > left ? { a: left, b: list.length } : null; list = list.slice(0, left);
   cancelled = false; $('fill').style.width = '0'; $('stage').textContent = f(t.reading, { a: 1, b: list.length }); show('busy');
@@ -69,7 +90,7 @@ function note() {
   const n = (trNow ? base : pages).reduce((s, p) => s + allParas(p).reduce((a, q) => a + (q.doubt?.length || 0), 0), 0), scan = pages.some(p => p.mode === 'scan'), tabs = pages.some(p => p.blocks.some(b => b.type === 't')), hand = pages[0]?.mode === 'hand', N = $('note'); N.textContent = '';
   $('excel').hidden = $('trBox').hidden = $('markBox').hidden = hand; $('savePdf').hidden = !photoOut;
   const add = (m, w) => { const d = document.createElement('div'); d.textContent = m; if (w) d.className = 'warn'; N.append(d); };
-  if (partial) add(f(t.partial, partial), 1); if (scan) add(t.scanNote, 1); if (trNow) { if (n) add(f(t.trDoubt, { n }), 1); } else if (n) add(n === 1 ? t.check1 : f(t.check, { n }), 1); else if (scan) add(t.noDoubt); if (hand) add(t.handInfo); else if (!tabs) add(t.noTables);
+  if (netErr) add(netErr, 1); if (pages[0]?.mode === 'handtext') add(t.handNote, 1); if (partial) add(f(t.partial, partial), 1); if (scan) add(t.scanNote, 1); if (trNow) { if (n) add(f(t.trDoubt, { n }), 1); } else if (n) add(n === 1 ? t.check1 : f(t.check, { n }), 1); else if (scan) add(t.noDoubt); if (hand) add(t.handInfo); else if (!tabs) add(t.noTables);
 }
 function paraEl(p, tag = 'p') {
   const e = document.createElement(tag); e.dir = p.rtl ? 'rtl' : 'ltr'; e.contentEditable = 'plaintext-only'; e.spellcheck = false; e.style.fontSize = Math.max(12, Math.min(30, (p.size || 11) * 1.25)) + 'px'; if (p.bold) e.style.fontWeight = 700; if (p.center) e.style.textAlign = 'center';
