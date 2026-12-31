@@ -1,0 +1,81 @@
+import { openPdf, convertPages, closeOcr, pageImage } from './engine.js';
+import { toDocx, toXlsx } from './ooxml.js';
+import { T } from './i18n.js';
+import * as S from './store.js';
+const $ = id => document.getElementById(id), secs = ['start', 'setup', 'busy', 'done'];
+let lang = 'he', t = T.he, pdf = null, fileName = '', pages = [], cur = 0, cancelled = false, partial = null;
+const f = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
+const show = id => { secs.forEach(s => $(s).hidden = s !== id); scrollTo(0, 0); };
+const toast = m => { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('on'), 2600); };
+
+function setLang(l) {
+  lang = T[l] ? l : 'en'; t = T[lang]; document.documentElement.lang = lang; document.documentElement.dir = t.dir; $('lang').value = lang;
+  document.querySelectorAll('[data-t]').forEach(e => e.textContent = t[e.dataset.t]); $('range').placeholder = t.all; try { localStorage.setItem('yamin.lang', lang); } catch { }
+  quota(); if (pdf) $('fpages').textContent = pdf.pages === 1 ? t.onePage : `${pdf.pages} ${t.pages}`; if (!$('done').hidden) renderPage();
+}
+function quota() { const p = S.isPro(), n = S.pagesLeft(); $('quota').textContent = p ? '' : n === 1 ? t.left1 : n ? f(t.left, { n }) : f(t.leftNone, { n: S.FREE_PAGES }); $('quota').hidden = p; $('proBtn').textContent = p ? t.proOn : t.pro; $('proBtn').disabled = p; }
+
+async function askPassword(again) { $('passT').textContent = again ? t.passBad : t.password; $('passIn').value = ''; const d = $('pass'); d.returnValue = ''; d.showModal(); return new Promise(r => d.addEventListener('close', () => r(d.returnValue ? $('passIn').value : null), { once: true })); }
+async function load(file) {
+  if (!file) return; if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return toast(t.pdfOnly);
+  const bytes = new Uint8Array(await file.arrayBuffer()); let doc = null, pw = '', tries = 0;
+  while (!doc) { try { doc = await openPdf(bytes, pw); } catch (e) { if (e.code !== 'password') { console.error(e); return toast(t.badfile); } pw = await askPassword(tries++ > 0); if (pw === null) return; } }
+  pdf?.close(); pdf = doc; fileName = file.name.replace(/\.pdf$/i, ''); $('fname').textContent = file.name; $('fpages').textContent = pdf.pages === 1 ? t.onePage : `${pdf.pages} ${t.pages}`; $('range').value = ''; $('err1').textContent = ''; show('setup'); $('go').focus();
+}
+function parseRange(s, n) { s = s.trim(); if (!s) return [...Array(n).keys()]; const o = new Set(); for (const p of s.split(/[,;\s]+/).filter(Boolean)) { const m = /^(\d+)(?:[-–](\d+))?$/.exec(p); if (!m) return null; const a = +m[1], b = +(m[2] || a); if (a < 1 || b < a || b > n) return null; for (let i = a; i <= b; i++) o.add(i - 1); } return [...o].sort((a, b) => a - b); }
+
+async function run() {
+  let list = parseRange($('range').value, pdf.pages); if (!list) { $('err1').textContent = t.badRange; return; }
+  const left = S.pagesLeft(); if (!left) return openPro(); partial = list.length > left ? { a: left, b: list.length } : null; list = list.slice(0, left);
+  cancelled = false; $('fill').style.width = '0'; $('stage').textContent = f(t.reading, { a: 1, b: list.length }); show('busy');
+  try {
+    pages = await convertPages(pdf, list, { langs: $('ocrlang').value, isCancelled: () => cancelled, onProgress: p => {
+      const q = Math.min(1, (p.page + (p.part || 0)) / p.total); $('fill').style.width = q * 100 + '%'; $('fill').parentNode.setAttribute('aria-valuenow', Math.round(q * 100));
+      const o = { a: Math.min(p.page + 1, p.total), b: p.total }; $('stage').textContent = p.stage === 'load' ? t.loading : f(p.stage === 'scan' ? t.scanning : t.reading, o); } });
+    S.usePages(pages.filter(p => p.mode !== 'empty').length); quota(); cur = 0; show('done'); renderPage();
+  } catch (e) { show('setup'); if (e.code !== 'cancelled') { console.error(e); $('err1').textContent = t.fail; } }
+  closeOcr();
+}
+const allParas = p => p.blocks.flatMap(b => b.type === 'p' ? [b] : b.type === 't' ? b.cells.flatMap(c => c.paras) : []);
+function note() {
+  const n = pages.reduce((s, p) => s + allParas(p).reduce((a, q) => a + (q.doubt?.length || 0), 0), 0), scan = pages.some(p => p.mode === 'scan'), tabs = pages.some(p => p.blocks.some(b => b.type === 't')), N = $('note'); N.textContent = '';
+  const add = (m, w) => { const d = document.createElement('div'); d.textContent = m; if (w) d.className = 'warn'; N.append(d); };
+  if (partial) add(f(t.partial, partial), 1); if (scan) add(t.scanNote, 1); if (n) add(n === 1 ? t.check1 : f(t.check, { n }), 1); else if (scan) add(t.noDoubt); if (!tabs) add(t.noTables);
+}
+function paraEl(p, tag = 'p') {
+  const e = document.createElement(tag); e.dir = p.rtl ? 'rtl' : 'ltr'; e.contentEditable = 'plaintext-only'; e.spellcheck = false; e.style.fontSize = Math.max(12, Math.min(30, (p.size || 11) * 1.25)) + 'px'; if (p.bold) e.style.fontWeight = 700; if (p.center) e.style.textAlign = 'center';
+  let rest = [[p.text, 0]]; for (const d of new Set(p.doubt || [])) if (d) rest = rest.flatMap(([s, h]) => { const i = h ? -1 : s.indexOf(d); return i < 0 ? [[s, h]] : [[s.slice(0, i), 0], [d, 1], [s.slice(i + d.length), 0]]; });
+  for (const [s, h] of rest) if (s) { if (h) { const m = document.createElement('mark'); m.textContent = s; e.append(m); } else e.append(s); }
+  e.addEventListener('blur', () => { const v = e.textContent.replace(/\s*\n\s*/g, ' '); if (v !== p.text) { p.text = v; p.doubt = []; e.textContent = v; note(); } }); return e;
+}
+function renderPage() {
+  const p = pages[cur]; note(); $('pno').textContent = `${t.page} ${p.no} (${cur + 1}/${pages.length})`; $('prev').disabled = !cur; $('next').disabled = cur === pages.length - 1;
+  $('orig').replaceChildren(pageImage(pdf, p.no - 1, 110)); const V = $('view'); V.replaceChildren(); V.scrollTop = 0;
+  if (!p.blocks.length) { V.textContent = t.empty; return; }
+  for (const b of p.blocks) {
+    if (b.type === 'p') V.append(paraEl(b)); else if (b.type === 'i' && b.canvas) { const i = new Image(); i.src = b.canvas.toDataURL(); i.alt = ''; i.style.width = (b.x1 - b.x0) / p.w * 100 + '%'; const w = document.createElement('div'); const c = (b.x0 + b.x1) / 2; w.style.textAlign = Math.abs(c - p.w / 2) < p.w * .08 ? 'center' : c > p.w / 2 ? 'right' : 'left'; w.append(i); V.append(w); }
+    else if (b.type === 't') { const T_ = document.createElement('table'); T_.dir = b.rtl ? 'rtl' : 'ltr'; if (b.plain) T_.className = 'plain'; const cg = document.createElement('colgroup'), W = b.xs.slice(1).map((x, i) => x - b.xs[i]); if (b.rtl) W.reverse(); W.forEach(w => { const c = document.createElement('col'); c.style.width = w / (b.x1 - b.x0) * 100 + '%'; cg.append(c); }); T_.append(cg);
+      for (let r = 0; r < b.nr; r++) { const tr = T_.insertRow(), cs = b.cells.filter(c => c.r === r).sort((x, y) => b.rtl ? y.c - x.c : x.c - y.c); for (const c of cs) { const td = tr.insertCell(); td.colSpan = c.cs; td.rowSpan = c.rs; if (c.bg && c.bg !== 'FFFFFF') { td.style.background = '#' + c.bg; if (parseInt(c.bg.slice(0, 2), 16) * .3 + parseInt(c.bg.slice(2, 4), 16) * .59 + parseInt(c.bg.slice(4), 16) * .11 < 128) td.style.color = '#fff'; } for (const q of c.paras) { q.rtl = b.rtl; td.append(paraEl(q)); } } } V.append(T_); }
+  }
+}
+function save(bytes, ext, mime) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: mime })); a.download = fileName + ext; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); toast(t.saved); }
+async function openPro() {
+  $('proText').textContent = f(t.proText, { n: S.FREE_PAGES }); $('proMsg').textContent = S.pagesLeft() ? '' : t.tryTomorrow; const O = $('offers'); O.replaceChildren(); if (!$('pro').open) $('pro').showModal();
+  const o = await S.offers(); if (!o || !Object.keys(o).length) { O.textContent = t.storeOnly; return; }
+  for (const k of ['monthly', 'yearly', 'once']) if (o[k]) { const d = document.createElement('div'); d.className = 'offer'; const l = document.createElement('div'); const pr = new Intl.NumberFormat(lang, { style: 'currency', currency: o[k].price.currency }).format(o[k].price.value); l.append(Object.assign(document.createElement('b'), { textContent: t[k] }), Object.assign(document.createElement('small'), { textContent: `${o[k].freeTrialPeriod ? t.trial + ' ' : ''}${pr} ${{ monthly: t.perMonth, yearly: t.perYear, once: t.forever }[k]}` })); const b = Object.assign(document.createElement('button'), { className: 'primary', textContent: t.buy }); b.onclick = async () => { b.disabled = true; const ok = await S.buy(o[k]); b.disabled = false; $('proMsg').textContent = ok ? t.bought : t.notBought; quota(); if (ok) O.replaceChildren(); }; d.append(l, b); O.append(d); }
+  O.append(Object.assign(document.createElement('small'), { textContent: t.cancelNote }));
+}
+$('pick').onclick = () => $('file').click(); $('file').onchange = e => { load(e.target.files[0]); e.target.value = ''; };
+addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('over'); });
+addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); if ($('busy').hidden) load(e.dataTransfer.files[0]); });
+document.querySelectorAll('.again').forEach(b => b.onclick = () => { show('start'); $('pick').focus(); });
+$('go').onclick = run; $('range').onkeydown = e => e.key === 'Enter' && run(); $('stop').onclick = () => { cancelled = true; };
+$('prev').onclick = () => { cur--; renderPage(); }; $('next').onclick = () => { cur++; renderPage(); };
+$('word').onclick = () => save(toDocx(pages, { mark: $('mark').checked, title: fileName }), '.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+$('excel').onclick = () => save(toXlsx(pages, { mark: $('mark').checked, names: (p, k) => p ? `${t.page} ${p} ${t.table} ${k}` : fileName }), '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+$('proBtn').onclick = $('quota').onclick = openPro; $('closePro').onclick = () => $('pro').close(); $('restore').onclick = async () => { await S.refresh(); quota(); $('proMsg').textContent = S.isPro() ? t.bought : t.notFound; };
+$('lang').onchange = e => setLang(e.target.value);
+let first = null; try { first = localStorage.getItem('yamin.lang'); } catch { } setLang(first || (navigator.language || 'he').slice(0, 2).replace('iw', 'he'));
+S.refresh().then(quota);
+if ('launchQueue' in window) launchQueue.setConsumer(async p => { if (p.files?.length) load(await p.files[0].getFile()); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

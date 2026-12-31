@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>מימין</title>
+<meta name="description" content="המרת PDF בעברית ובערבית לוורד ולאקסל, כולל סריקות וטבלאות. הקבצים נשארים במחשב.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0a5c50">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><div class="brand"><img src="icons/icon-192.png" alt="" width="34" height="34"><b data-t="name"></b><span data-t="tag"></span></div>
+<nav><button id="quota" class="link"></button><button id="proBtn" class="pill" data-t="pro"></button><select id="lang" aria-label="שפה / Language"><option value="he">עברית</option><option value="ar">العربية</option><option value="en">English</option></select></nav></header>
+<main>
+<section id="start">
+  <div id="drop" class="drop"><div class="sheet" aria-hidden="true"><i></i><i></i><i class="y"></i><i></i><i></i></div>
+    <h1 data-t="drop"></h1><p class="or" data-t="or"></p><button id="pick" class="primary" data-t="pick"></button><input id="file" type="file" accept="application/pdf,.pdf" hidden>
+    <p class="local" data-t="local"></p></div>
+</section>
+<section id="setup" hidden><div class="card"><h2 id="fname" dir="auto"></h2><p id="fpages" class="muted"></p>
+  <div class="row"><label><span data-t="pages"></span><input id="range" type="text" dir="ltr" autocomplete="off"></label><label><span data-t="scanLang"></span><select id="ocrlang"><option value="heb+eng" data-t="l_he"></option><option value="ara" data-t="l_ar"></option><option value="eng" data-t="l_en"></option></select></label></div>
+  <p id="err1" class="err" role="alert"></p><div class="acts"><button id="go" class="primary" data-t="convert"></button><button class="again" data-t="another"></button></div></div></section>
+<section id="busy" hidden><div class="card"><h2 id="stage" aria-live="polite"></h2><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i id="fill"></i></div><button id="stop" data-t="cancel"></button></div></section>
+<section id="done" hidden>
+  <div class="tools"><div class="acts"><button id="word" class="primary" data-t="word"></button><button id="excel" class="primary alt" data-t="excel"></button><button class="again" data-t="another"></button></div>
+  <label class="chk"><input id="mark" type="checkbox" checked><span data-t="mark"></span></label></div>
+  <div class="note" id="note"></div>
+  <div class="pager"><button id="prev" aria-label="‹">‹</button><span id="pno"></span><button id="next" aria-label="›">›</button></div>
+  <div class="split"><figure><figcaption data-t="original"></figcaption><div id="orig" class="paper"></div></figure><figure><figcaption><span data-t="result"></span><small data-t="edit"></small></figcaption><div id="view" class="paper"></div></figure></div>
+</section>
+</main>
+<footer><a href="help.html" data-t="help"></a><a href="privacy.html" data-t="privacy"></a></footer>
+<dialog id="pro"><h2 data-t="proTitle"></h2><p id="proText"></p><div id="offers"></div><p id="proMsg" role="status"></p><div class="acts"><button id="restore" data-t="restore"></button><button id="closePro" data-t="close"></button></div></dialog>
+<dialog id="pass"><form method="dialog"><label><span id="passT"></span><input id="passIn" type="password" autocomplete="off"></label><div class="acts"><button class="primary" value="ok" data-t="open"></button><button value="" data-t="close"></button></div></form></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="js/app.js"></script>
+</body></html>
