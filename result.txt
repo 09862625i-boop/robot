@@ -1,7 +1,7 @@
 Performing Streamed Install
 Success
-SCREEN ['בס״ד', 'משמרת הקודש', 'כדי להפעיל את הסינון, יש לבצע את השלבים לפי הסדר:', '1. בחירת קוד אישי', '2. הצגת הודעה למעלה', '&#128273; בדיקת קוד (לפני הנעילה)', '3. הגנה מפני מחיקה', '4. הפעלת השמירה (נגישות)']
-FAIL marketing credit shown []
-FAIL support phone shown []
-PASS code step still first 
-BAD ['marketing credit shown', 'support phone shown']
+BOTTOM ['תוכנה זו משווקת על ידי אתר נופך &#128142;&#10;לתמיכה בוואטסאפ: 058-723-6165']
+PASS marketing credit shown after scroll 
+PASS support phone shown 
+PASS QR image present 
+BAD []
