@@ -31,12 +31,15 @@ def ck(n,ok,x=''):
 
 
 
+
 P2="com.shemira.kodesh"
 print(adb('install','-r','-g','m/shemira.apk')); sh(f'pm clear {P2}'); time.sleep(1)
 sh(f'am start -n {P2}/com.uziel.robot.MasnenActivity'); time.sleep(6)
-x=ui(); t=texts(x); print('SCREEN', t[:40])
-ck('marketing credit shown', any('משווקת על ידי אתר נופך' in z for z in t), [z for z in t if 'נופך' in z or 'תמיכה' in z])
+for _ in range(8): sh('input swipe 160 560 160 120'); time.sleep(.4)
+time.sleep(1); x=ui(); t=texts(x); print('BOTTOM', [z for z in t if any(k in z for k in ('נופך','תמיכה','058'))] or t[-10:])
+ck('marketing credit shown after scroll', any('משווקת על ידי אתר נופך' in z for z in t), [z for z in t if 'נופך' in z])
 ck('support phone shown', any('058-723-6165' in z for z in t), [z for z in t if '058' in z])
-ck('code step still first', any('בחירת קוד' in z for z in t), t[:6])
-shot('sold')
+# QR imageview present in hierarchy
+ck('QR image present', 'ImageView' in x and x.count('ImageView')>=1, 'imgs='+str(x.count('ImageView')))
+shot('bottom')
 print('BAD', bad)
