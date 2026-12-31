@@ -1,12 +1,7 @@
-install Performing Streamed Install
+Performing Streamed Install
 Success
 SCREEN ['בס״ד', 'משמרת הקודש', 'כדי להפעיל את הסינון, יש לבצע את השלבים לפי הסדר:', '1. בחירת קוד אישי', '2. הצגת הודעה למעלה', '&#128273; בדיקת קוד (לפני הנעילה)', '3. הגנה מפני מחיקה', '4. הפעלת השמירה (נגישות)']
-PASS first screen asks to choose a personal code 
-PASS the grant steps are also shown 
-PASS no personal code stored yet on a fresh install 
-top =ActivityRecord{cbe1b85 u0 com.shemira.kodesh/com.uziel.robot.MasnenActivity t8}
-Traceback (most recent call last):
-  File "/home/runner/work/robot/robot/t.py", line 48, in <module>
-    dump=subprocess.run(['/home/claude/sdk/build-tools/'+sorted(__import__('os').listdir('/home/claude/sdk/build-tools'))[-1]+'/aapt','dump','badging','m/shemira.apk'],capture_output=True,text=True).stdout
-                                                                ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-FileNotFoundError: [Errno 2] No such file or directory: '/home/claude/sdk/build-tools'
+FAIL marketing credit shown []
+FAIL support phone shown []
+PASS code step still first 
+BAD ['marketing credit shown', 'support phone shown']
