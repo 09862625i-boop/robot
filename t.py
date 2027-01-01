@@ -46,7 +46,7 @@ ck('no "בחירת קוד אישי" in sold build', not any('בחירת קוד �
 shot('setup')
 
 # --- 2) tap enroll -> plants seeds, shows registration dialog ---
-tap('.*רישום המכשיר.*'); time.sleep(2)
+tap('[^"]*רישום המכשיר אצל נופך'); time.sleep(2)
 x=ui(); t=texts(x); print('ENROLL', t[:30], flush=True)
 ck('enrollment dialog (שליחה בוואטסאפ)', any('וואטסאפ' in z for z in t), t[:30])
 shot('enroll')
@@ -58,11 +58,11 @@ x=ui(); t=texts(x); print('EMG-A', t[:30], flush=True)
 ck('emergency gate shows "התחל המתנה"', any('התחל המתנה' in z for z in t), t[:30])
 f=front(); ck('EmergencyActivity is foreground (no finish/crash)', 'EmergencyActivity' in f, f)
 shot('emg-a')
-tap('.*התחל המתנה.*'); time.sleep(2)
+tap('[^"]*התחל המתנה[^"]*'); time.sleep(2)
 x=ui(); t=texts(x); print('EMG-B', t[:30], flush=True)
 ck('countdown state shows "ממתין"/"ביטול"', any('ממתין' in z or 'ביטול' in z for z in t), t[:30])
 shot('emg-b')
-tap('.*ביטול.*'); time.sleep(1)
+tap('[^"]*ביטול[^"]*'); time.sleep(1)
 
 # --- 4) block screen carries the visible emergency entry (parochet may be FLAG_SECURE -> check foreground+no crash) ---
 sh(f'am start -n {P2}/com.uziel.robot.BlockActivity --es pkg com.android.settings'); time.sleep(4)
