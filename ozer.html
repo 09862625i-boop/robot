@@ -5057,10 +5057,10 @@ if(window.ROBI_KIND === "ozer"){
         const key = list.map(x => (x.u.match(/\/mine[^#]*#([\w-]{16,})$/) || [])[1]).find(Boolean), R = window.RobiPhone;
         if(!key || !R || !R.selfUpdate || !R.otherVersion) return;
         const have = R.otherVersion("com.nofech.hanut") > 0, d = document.createElement("div"); d.style.cssText = "background:#fff;border-radius:16px;padding:16px;margin-top:16px;font-size:17px;line-height:1.6";
-        d.innerHTML = '<b style="font-size:20px">' + (have ? "האפליקציה החנות שלי מותקנת" : "אייקון משלה למסך של הטלפון") + '</b><div>' + (have ? "לחיצה אחת מחברת אותה לאתר. צריך רק פעם אחת." : "לפני ההתקנה פותחים את משמרת הקודש עם הקוד, כי היא מכסה את חלון ההתקנה.") + '</div><button style="width:100%;margin-top:12px;padding:16px;border:0;border-radius:14px;background:#008069;color:#fff;font-family:inherit;font-size:20px;font-weight:bold">' + (have ? "חיבור ופתיחה" : "התקנת החנות שלי") + '</button>';
+        d.innerHTML = '<b style="font-size:20px">' + (have ? "האפליקציה הנופך שלי מותקנת" : "אייקון משלה למסך של הטלפון") + '</b><div>' + (have ? "לחיצה אחת מחברת אותה לאתר. צריך רק פעם אחת." : "לפני ההתקנה פותחים את משמרת הקודש עם הקוד, כי היא מכסה את חלון ההתקנה.") + '</div><button style="width:100%;margin-top:12px;padding:16px;border:0;border-radius:14px;background:#008069;color:#fff;font-family:inherit;font-size:20px;font-weight:bold">' + (have ? "חיבור ופתיחה" : "התקנת הנופך שלי") + '</button>';
         d.querySelector("button").onclick = () => { if(have){ window.openOutside("nofechshop://connect#" + key); return; }
           const u = "https://raw.githubusercontent.com/09862625i-boop/robot/main/updates/hanut.apk?t=" + Date.now();
-          if(R.selfUpdate(u) === "needperm") alert("בחלון שנפתח: הדלק את המתג 'אפשר מהמקור הזה', חזור לכאן ולחץ שוב על ההתקנה."); else { o.remove(); toast("⬇️ מוריד את החנות שלי..."); } };
+          if(R.selfUpdate(u) === "needperm") alert("בחלון שנפתח: הדלק את המתג 'אפשר מהמקור הזה', חזור לכאן ולחץ שוב על ההתקנה."); else { o.remove(); toast("⬇️ מוריד את הנופך שלי..."); } };
         a.appendChild(d); return; }
       a.innerHTML = '<div style="background:#fff;border-radius:16px;padding:16px;margin-top:' + (list.length ? 16 : 0) + 'px"><b style="font-size:20px">' + (list.length ? "הוספת מסך" : "חיבור בפעם הראשונה") + '</b><div style="font-size:17px;line-height:1.6;margin-top:6px">' +
         (list.length ? "מדביקים קישור וכותבים שם." : "מדביקים כאן פעם אחת את הקישור הסודי של האתר, וכל המסכים יופיעו לבד.") + ' נשמר רק בטלפון הזה.</div><input class="u" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="קישור" placeholder="https://" style="' + inp + '"><input class="n" autocomplete="off" aria-label="שם" placeholder="שם המסך (לא חובה)" style="' + inp + '"><button class="go" style="width:100%;margin-top:12px;padding:16px;border:0;border-radius:14px;background:#008069;color:#fff;font-family:inherit;font-size:20px;font-weight:bold">הוספה</button></div>';
@@ -6459,7 +6459,7 @@ if(window.ROBI_KIND === "ozer"){
     }catch(e){ if(show) toast("לא הצלחתי לבדוק עדכון – אין אינטרנט?"); }
   }
   // 🔄 his other apps (installed from here too, no computer needed)
-  const OTHERS = [{pkg: "com.uziel.claude", file: "claude", name: "קלוד"}, {pkg: "com.uziel.talpiot", file: "talpiot", name: "תלפיות"}, {pkg: "com.uziel.chaniti", file: "chaniti", name: "חניתי"}, {pkg: "com.uziel.mazgan", file: "mazgan", name: "מזגן"}, {pkg: "com.uziel.googleai", file: "gai", name: "גוגל AI"}, {pkg: "com.nofech.hanut", file: "hanut", name: "החנות שלי"}];
+  const OTHERS = [{pkg: "com.uziel.claude", file: "claude", name: "קלוד"}, {pkg: "com.uziel.talpiot", file: "talpiot", name: "תלפיות"}, {pkg: "com.uziel.chaniti", file: "chaniti", name: "חניתי"}, {pkg: "com.uziel.mazgan", file: "mazgan", name: "מזגן"}, {pkg: "com.uziel.googleai", file: "gai", name: "גוגל AI"}, {pkg: "com.nofech.hanut", file: "hanut", name: "הנופך שלי"}];
   async function checkOthers(show){
     if(!RP().otherVersion) return false;
     for(const o of OTHERS){
