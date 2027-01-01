@@ -4997,9 +4997,11 @@ if(window.ROBI_KIND === "ozer"){
     const sq = (c, ic, tx, bg) => '<button class="' + c + '" style="aspect-ratio:1;min-width:0;padding:4px;border:0;border-radius:16px;background:' + bg + ';color:#fff;font-family:inherit;font-size:min(16px,4.6vw);font-weight:bold;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px"><span style="font-size:min(32px,9vw);line-height:1">' + ic + '</span>' + tx + '</button>';
     o.innerHTML = '<div style="box-sizing:border-box;background:#fff;border-radius:20px;padding:12px;width:min(94vw,360px,84vh + 24px);max-height:96vh;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:9px">' +
       sq("a", "🕊", "מקום בטוח", "#3b5bdb") + sq("b", "🔎", "חיפוש", "#008069") + sq("kd", "🔑", "הקודים שלי", "#8a6414") +
-      sq("bk", "📦", "גיבוי ושחזור", "#5f6f70") + sq("dc", "📖", "מילון מילים", "#7a4b8f") + sq("c", "✖", "סגור", "#a33a3a") + '</div>';
+      sq("bk", "📦", "גיבוי ושחזור", "#5f6f70") + sq("dc", "📖", "מילון מילים", "#7a4b8f") + sq("ms", "🖥", "המסכים שלי", "#0f4c3a") +
+      '<button class="c" style="grid-column:1/-1;min-height:46px;border:0;border-radius:16px;background:#a33a3a;color:#fff;font-family:inherit;font-size:17px;font-weight:bold">✖ סגור</button>' + '</div>';
     o.onclick = e => { if(e.target === o) o.remove(); };
     o.querySelector(".kd").onclick = () => { o.remove(); window.ozCodes(); };
+    o.querySelector(".ms").onclick = () => { o.remove(); window.ozScreens(); };
     o.querySelector(".bk").onclick = () => { o.remove(); try{ backupPanel(); }catch(e){ toast("לא נמצא"); } };
     o.querySelector(".dc").onclick = () => { o.remove(); window.dictPanel && window.dictPanel(); };
     o.querySelector(".a").onclick = () => { o.remove(); window.openRegesh && window.openRegesh(true); };
@@ -5009,6 +5011,63 @@ if(window.ROBI_KIND === "ozer"){
     o.querySelector(".c").onclick = () => o.remove();
     document.body.appendChild(o);
   };
+}
+</script>
+
+<script>
+// ================= 🖥 המסכים שלי – private links, kept only on this phone =================
+// This file is PUBLIC (GitHub): never write a private link or its key here. The user pastes his link once, on the phone.
+if(window.ROBI_KIND === "ozer"){
+(function(){
+  const db = () => new Promise((ok, no) => { const r = indexedDB.open("ozScreensDb", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("k"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const load = async () => { const d = await db(); return new Promise((ok, no) => { const q = d.transaction("k").objectStore("k").get("list"); q.onsuccess = () => { d.close(); ok(q.result); }; q.onerror = () => no(q.error); }); };
+  const save = async v => { const d = await db(); return new Promise((ok, no) => { const x = d.transaction("k", "readwrite"); x.objectStore("k").put(v, "list"); x.oncomplete = () => { d.close(); ok(); }; x.onerror = x.onabort = () => no(x.error); }); };
+  const close = () => document.querySelectorAll(".ozScr").forEach(x => x.remove());
+  // one private link of the shop -> all its screens
+  const shop = u => { const m = u.match(/^(https:\/\/[^\/?#]+)\/mine(?:\.html)?(?:\?[^#]*)?(#[\w-]{16,})$/); if(!m) return null;
+    const k = s => m[1] + "/mine?s=" + s + m[2];
+    return [{i:"✅", n:"הזמנות לאישור", u:k("orders")}, {i:"📊", n:"כניסות לאתר", u:k("visits")}, {i:"🔎", n:"מה חיפשו באתר", u:k("searches")}, {i:"⭐", n:"דירוגים והצעות", u:k("ratings")},
+      {i:"🗂", n:"הכול במסך אחד", u:m[1] + "/mine" + m[2]}, {i:"🏪", n:"החנות עצמה", u:m[1] + "/"}]; };
+  const link = t => { const m = String(t || "").match(/https?:\/\/\S+/); return m ? m[0] : ""; };
+  window.ozScreens = async function(){
+    close(); let list;
+    try{ list = await load(); }catch(e){ alert("לא הצלחתי לפתוח את המסכים. נסה שוב."); return; }
+    if(!Array.isArray(list)) list = [];
+    if(document.hidden) return;
+    try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
+    let edit = false;
+    const o = document.createElement("div"); o.className = "ozScr"; o.dataset.noBackBtn = "1";
+    o.style.cssText = "position:fixed;inset:0;z-index:100950;background:#f6efdc;direction:rtl;display:flex;flex-direction:column;font-family:inherit;color:#222";
+    o.innerHTML = '<div style="background:#0f4c3a;color:#fff;padding:14px 12px;display:flex;align-items:center;gap:10px"><button class="x" aria-label="סגירה" style="background:#fff3;border:0;border-radius:12px;color:#fff;font-size:20px;padding:12px 18px">✕</button><b style="font-size:23px;flex:1;white-space:nowrap">🖥 המסכים שלי</b><button class="ed" style="border:0;border-radius:12px;background:#fff3;color:#fff;font-size:18px;font-weight:bold;padding:12px 16px">עריכה</button></div>' +
+      '<div style="flex:1;overflow:auto;padding:16px"><div style="max-width:620px;margin:0 auto"><div class="gr" style="display:grid;grid-template-columns:1fr 1fr;gap:12px"></div><div class="ad"></div></div></div>';
+    ["click","touchstart","touchend","pointerdown","keydown"].forEach(ev => o.addEventListener(ev, e => e.stopPropagation()));
+    const keep = () => save(list).catch(() => alert("❌ השמירה לא הצליחה. נסה שוב."));
+    const inp = "width:100%;box-sizing:border-box;margin-top:10px;font:18px inherit;padding:14px;border:1px solid #999;border-radius:12px;background:#fff;color:#222";
+    const draw = () => {
+      const g = o.querySelector(".gr"), a = o.querySelector(".ad"); g.textContent = ""; a.textContent = "";
+      o.querySelector(".ed").style.display = list.length ? "" : "none"; o.querySelector(".ed").textContent = edit ? "סיום" : "עריכה";
+      list.forEach((x, i) => {
+        const b = document.createElement("button"); b.style.cssText = "min-height:112px;min-width:0;padding:10px;border:0;border-radius:18px;background:" + (edit ? "#a33a3a" : "#0f4c3a") + ";color:#fff;font-family:inherit;font-size:18px;font-weight:bold;line-height:1.25;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;overflow-wrap:anywhere";
+        const s = document.createElement("span"); s.style.cssText = "font-size:34px;line-height:1"; s.textContent = edit ? "🗑" : (x.i || "🔗"); b.append(s, x.n);
+        b.onclick = () => { if(!edit){ window.openOutside(x.u); return; } if(confirm("למחוק את '" + x.n + "'?")){ list.splice(i, 1); if(!list.length) edit = false; keep(); draw(); } };
+        g.appendChild(b); });
+      if(list.length && !edit) return;
+      a.innerHTML = '<div style="background:#fff;border-radius:16px;padding:16px;margin-top:' + (list.length ? 16 : 0) + 'px"><b style="font-size:20px">' + (list.length ? "הוספת מסך" : "חיבור בפעם הראשונה") + '</b><div style="font-size:17px;line-height:1.6;margin-top:6px">' +
+        (list.length ? "מדביקים קישור וכותבים שם." : "מדביקים כאן פעם אחת את הקישור הסודי של האתר, וכל המסכים יופיעו לבד.") + ' נשמר רק בטלפון הזה.</div><input class="u" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="קישור" placeholder="https://" style="' + inp + '"><input class="n" autocomplete="off" aria-label="שם" placeholder="שם המסך (לא חובה)" style="' + inp + '"><button class="go" style="width:100%;margin-top:12px;padding:16px;border:0;border-radius:14px;background:#008069;color:#fff;font-family:inherit;font-size:20px;font-weight:bold">הוספה</button></div>';
+      a.querySelector(".go").onclick = () => {
+        const u = link(a.querySelector(".u").value), n = a.querySelector(".n").value.trim();
+        if(!u){ alert("צריך להדביק קישור שמתחיל ב-https://"); return; }
+        const all = shop(u); let add = all || [{i:"🔗", n: n || u.replace(/^https?:\/\/(www\.)?/, "").split(/[\/?#]/)[0], u}];
+        add = add.filter(x => !list.some(y => y.u === x.u)); if(!add.length){ alert("הקישור הזה כבר נמצא כאן."); return; }
+        list.push(...add); edit = false; keep(); draw(); toast(all ? "✅ כל המסכים נוספו" : "✅ המסך נוסף"); };
+    };
+    o.querySelector(".ed").onclick = () => { edit = !edit; draw(); };
+    o.querySelector(".x").onclick = () => o.remove();
+    draw(); document.body.appendChild(o);
+  };
+  document.addEventListener("visibilitychange", () => { if(document.hidden) close(); });   // leaving the app closes it
+})();
 }
 </script>
 
