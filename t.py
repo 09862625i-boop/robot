@@ -34,12 +34,45 @@ def ck(n,ok,x=''):
 
 P2="com.shemira.kodesh"
 print(adb('install','-r','-g','m/shemira.apk')); sh(f'pm clear {P2}'); time.sleep(1)
+def crashed():
+    lg=adb('logcat','-d','-b','crash'); return 'FATAL EXCEPTION' in lg and P2 in lg, lg
+sh('logcat -c')
+
+# --- 1) setup screen shows enrollment, not code-choosing ---
 sh(f'am start -n {P2}/com.uziel.robot.MasnenActivity'); time.sleep(6)
-for _ in range(8): sh('input swipe 160 560 160 120'); time.sleep(.4)
-time.sleep(1); x=ui(); t=texts(x); print('BOTTOM', [z for z in t if any(k in z for k in ('נופך','תמיכה','058'))] or t[-10:])
-ck('marketing credit shown after scroll', any('משווקת על ידי אתר נופך' in z for z in t), [z for z in t if 'נופך' in z])
-ck('support phone shown', any('058-723-6165' in z for z in t), [z for z in t if '058' in z])
-# QR imageview present in hierarchy
-ck('QR image present', 'ImageView' in x and x.count('ImageView')>=1, 'imgs='+str(x.count('ImageView')))
-shot('bottom')
-print('BAD', bad)
+x=ui(); t=texts(x); print('SETUP', t[:30], flush=True)
+ck('setup shows "רישום המכשיר"', any('רישום המכשיר' in z for z in t), t[:30])
+ck('no "בחירת קוד אישי" in sold build', not any('בחירת קוד אישי' in z for z in t), t[:30])
+shot('setup')
+
+# --- 2) tap enroll -> plants seeds, shows registration dialog ---
+tap('.*רישום המכשיר.*'); time.sleep(2)
+x=ui(); t=texts(x); print('ENROLL', t[:30], flush=True)
+ck('enrollment dialog (שליחה בוואטסאפ)', any('וואטסאפ' in z for z in t), t[:30])
+shot('enroll')
+tap('סגור'); time.sleep(1)
+
+# --- 3) emergency screen: gate state (enrolled now) ---
+sh(f'am start -n {P2}/com.uziel.robot.EmergencyActivity'); time.sleep(3)
+x=ui(); t=texts(x); print('EMG-A', t[:30], flush=True)
+ck('emergency gate shows "התחל המתנה"', any('התחל המתנה' in z for z in t), t[:30])
+f=front(); ck('EmergencyActivity is foreground (no finish/crash)', 'EmergencyActivity' in f, f)
+shot('emg-a')
+tap('.*התחל המתנה.*'); time.sleep(2)
+x=ui(); t=texts(x); print('EMG-B', t[:30], flush=True)
+ck('countdown state shows "ממתין"/"ביטול"', any('ממתין' in z or 'ביטול' in z for z in t), t[:30])
+shot('emg-b')
+tap('.*ביטול.*'); time.sleep(1)
+
+# --- 4) block screen carries the visible emergency entry (parochet may be FLAG_SECURE -> check foreground+no crash) ---
+sh(f'am start -n {P2}/com.uziel.robot.BlockActivity --es pkg com.android.settings'); time.sleep(4)
+f=front(); print('BLOCK front', f, flush=True)
+ck('BlockActivity is foreground (no crash)', 'BlockActivity' in f, f)
+shot('block')
+
+# --- 5) no crashes anywhere ---
+cr,lg=crashed()
+ck('no FATAL crash in our app', not cr, lg[-400:] if cr else '')
+
+print('BAD', bad, flush=True)
+open('result.txt','a').write('\nSMOKE BAD='+str(bad)+'\n')
