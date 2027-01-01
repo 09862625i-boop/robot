@@ -5050,7 +5050,11 @@ if(window.ROBI_KIND === "ozer"){
       list.forEach((x, i) => {
         const b = document.createElement("button"); b.style.cssText = "min-height:112px;min-width:0;padding:10px;border:0;border-radius:18px;background:" + (edit ? "#a33a3a" : "#0f4c3a") + ";color:#fff;font-family:inherit;font-size:18px;font-weight:bold;line-height:1.25;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;overflow-wrap:anywhere";
         const s = document.createElement("span"); s.style.cssText = "font-size:34px;line-height:1"; s.textContent = edit ? "🗑" : (x.i || "🔗"); b.append(s, x.n);
-        b.onclick = () => { if(!edit){ window.openOutside(x.u); return; } if(confirm("למחוק את '" + x.n + "'?")){ list.splice(i, 1); if(!list.length) edit = false; keep(); draw(); } };
+        b.onclick = () => { if(!edit){
+            // from version 3 the private screens open inside הנופך שלי, behind its code
+            const m = x.u.match(/\/mine(?:\.html)?(?:\?s=(orders|visits|searches|ratings))?#([\w-]{16,})$/), P = window.RobiPhone;
+            if(m && P && P.otherVersion && P.otherVersion("com.nofech.hanut") >= 3){ window.openOutside("nofechshop://connect?go=" + (m[1] || "all") + "#" + m[2]); return; }
+            window.openOutside(x.u); return; } if(confirm("למחוק את '" + x.n + "'?")){ list.splice(i, 1); if(!list.length) edit = false; keep(); draw(); } };
         g.appendChild(b); });
       // the same screens as a small app of their own, with an icon
       if(list.length && !edit){
